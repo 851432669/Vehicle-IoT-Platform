@@ -1,0 +1,85 @@
+# 接口规范
+
+最后更新：2026-10-14
+
+## 当前状态
+TASK-023新增[公开官网前端路由/目录契约](../Web/G-BOS/api/contracts/public-website.md)：/vehicles及/vehicles/:id、分类和搜索仅本地公开静态目录，不是新增后端REST接口，不读取租户/车队数据或传递业务Token。验证码、认证、模拟业务及n8n契约不变。
+
+TASK-019只调整前端展示与公开介绍路由，两站/介绍页不调用私有API；登录继续使用各自auth/code、auth/tenant/list、auth/login及用户身份接口，私有工作台保持原守卫。指标/模拟业务/权限/n8n契约未变，19项两站独立会话与仅汇总通道复验通过。浏览器已验证真实验证码/密码登录及退出，详见[UI验证](ui-rollout.md)。
+
+TASK-017新增G-BOS[n8n本账号批次与回执](../Web/G-BOS/api/contracts/n8n.md)：GET status/batches/batches/{id}、POST创建/ZIP上传/受控提交。临时仅平台管理员+绑定租户，旧实际接入本地显式开启，正式分析/邮件关闭；没有虚构结果查询端点。
+
+TASK-016新增[模拟业务契约](../Web/G-BOS/api/contracts/simulation.md)，包括GET快照、五类资源CRUD及告警/机务/充电动作。真实用户/角色/组织接口通过新界面复用，密码重置加密；后端权限与企业边界经实际临时账号验证。模拟字段仅对本地演示有效，真实接入接口另行确认。
+
+TASK-014新增 [两站汇总流量契约](../Web/G-BOS/api/contracts/site-metrics.md)：总台/子站会话独立，专用只读指标与前端采集凭据分开。G-BOS新前端不读取RuoYi动态菜单，自己的路由不加载旧后台管理菜单；TASK-016业务与权限API见上文。
+
+G-BOS独立业务站（ADR-011）已复用账号密码+验证码认证及基础租户权限，自有接口见 [认证契约](../Web/G-BOS/api/contracts/auth.md)，新增业务契约待办和参考站只读记录分别位于 [API目录](../Web/G-BOS/api/README.md)。实际参考站API仍为0，按用户要求边开发边保留接口，后续补齐观察；不以自有接口充当抓包证据。
+
+后端RuoYi5.6.2；经/dev-api完成37项基础/中文/双租户检查，TASK-010新增动态路由确认无上游官网及未接入辅助后台。接口契约未改，车辆/导入API尚未设计；不把基础范围等同于全产品验收。
+
+## 本地已验证接口范围（TASK-005）
+GET /auth/code 保持验证码开启；POST /auth/login 使用 RSA 包裹的 UTF-8 AES 密钥和 AES/ECB/PKCS7 请求，并解析加密响应。GET /system/user/list、/system/user/getInfo、/system/user/{userId} 验证角色/租户边界；GET /system/config/configKey/vio.validation.marker 验证同名参数键 A/B 缓存隔离；POST /auth/logout 后旧 Token 被拒绝。
+
+匿名读取、缺少加密头登录、无写权限新增、猜测他租户用户ID、客户端自带 tenantId 和跨租户密码均被拒绝或保持调用者的原租户范围。测试只用自己创建的临时企业/账号/参数，结束后清理，报告不保存密码/Token。HTTP成功需进一步检查 R.code。详细运行与限制见 [本地平台](local-platform.md)。
+
+## 待确认规范
+| 项目 | 状态 |
+| --- | --- |
+| 接口协议、基础路径、版本策略 | 待确认 |
+| 身份认证、角色与数据权限 | 待确认 |
+| 请求/响应格式及字段命名 | 待确认 |
+| HTTP 状态码与业务错误码映射 | 待确认 |
+| 分页、筛选、排序 | 待确认 |
+| 时间格式、时区与单位 | 待确认 |
+| 实时通信及设备遥测接入 | 待确认 |
+| 幂等、限流、重试与超时 | 待确认 |
+| OpenAPI 文档与契约测试 | 待确认 |
+
+## 接口记录模板
+```markdown
+### 接口名称
+- 状态：草案 / 已确认 / 已实现
+- 关联需求与任务：REQ-XXX / TASK-XXX
+- 方法与路径：待确认
+- 用途及调用者：
+- 认证与权限：
+- 请求参数：名称、类型、必填、约束、单位
+- 请求示例：仅使用虚构数据和占位符
+- 响应字段与示例：
+- 错误处理：状态码、错误码、触发条件、客户端处理
+- 边界情况：空数据、非法输入、无权限、资源不存在、依赖失败
+- 分页/幂等/并发策略：按适用场景填写
+- 验证方式与结果：
+- 兼容性与变更记录：
+```
+
+涉及 API 的任务须同步本文件中的契约；确认后再编码。示例不得包含真实 Token、密码、设备敏感数据或车辆轨迹。
+
+## SaaS 契约设计检查点
+多企业 SaaS 定位已确认，具体路径、鉴权协议和接口实现尚未确定。设计时覆盖：
+- 从有效登录身份和企业成员关系确定租户；资源标识、查询参数或请求头不得单独作为访问授权依据。
+- 车辆、遥测、故障、导入、文件下载、报表导出和实时订阅均有租户及资源权限检查。
+- 导入需明确格式、单位、文件限制、处理状态、异常行、去重、重试与结果查询；不会预先假定已有上传接口。
+- 设备上报须验证设备与租户/车辆归属关系；REST 用户认证不能直接代替设备认证。
+- Agent 查询与写工具沿用调用者权限，记录工具与审批结果；通知和工单操作的审批策略待确认。
+- 异常契约需说明越权、资源不存在、无效数据、重复事件、限流与依赖失败；选择响应规范时避免泄露其他租户资源存在性。
+
+租户 A/B 的越权和订阅隔离用例将在实际 API 开发时执行；当前无实现，未验证。关联需求 REQ-009、012、015、016。
+
+## 旧 n8n 临时适配 API
+关联 REQ-005、REQ-009、REQ-015，决策 ADR-007。源码/专项模拟协议/旧服务历史健康及本次管理员禁用状态、普通租户拒绝已验证；实际创建批次、Redis 批次归属和正式分析未验证，接入与执行保持关闭。原流程与运行边界见 [接入说明](integrations/n8n.md)。
+
+统一要求：有效登录、superadmin 角色和对应权限；服务端管理员/绑定租户再次校验。请求中不接受 tenantId、任意 URL 或旧系统任意批次标识。
+
+| 方法与路径 | 请求 | data 回执 | 权限 |
+| --- | --- | --- | --- |
+| GET /integration/n8n/status | 无 | enabled、tenantConfigured、executionEnabled、ingestReachable、n8nReachable | integration:n8n:query |
+| POST /integration/n8n/batches | JSON count，1..150，受配置上限约束 | batchId、count、status=created | integration:n8n:upload |
+| POST /integration/n8n/batches/{batchId}/files/{index} | multipart 字段 file，ZIP；index 从 0 开始 | batchId、index、name、size | integration:n8n:upload |
+| POST /integration/n8n/batches/{batchId}/start | JSON confirmExternalEffects=true；执行开关还须启用 | batchId、count、status=submitted | integration:n8n:execute |
+
+batchId 是创建接口返回的 32 位小写十六进制标识；只能访问当前登录租户/用户登记的批次。索引必须小于该批次文件数，文件大小不超过 10MB（现有平台限制），ZIP 后缀及内容头必须有效。
+
+创建示例：`{"count":2}`；创建回执为 R.data 内的 `{"batchId":"0123456789abcdef0123456789abcdef","count":2,"status":"created"}`，示例标识不能用于真实调用。提交示例：`{"confirmExternalEffects":true}`，仅用于已明确确认真实执行效果的操作，不是默认参数。
+
+错误 code：400 参数/文件；403 权限/租户/执行确认；404 批次归属；503 禁用/配置/缓存；502 旧服务或回执；504 超时。按框架 R.code 判断业务结果，HTTP 状态不等于此业务 code。无自动重试、无执行完成查询接口；submitted 不能标为 completed。

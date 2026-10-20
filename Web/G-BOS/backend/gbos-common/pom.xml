@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>gbos-vue-plus</artifactId>
+        <groupId>org.dromara</groupId>
+        <version>${revision}</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <modules>
+        <module>gbos-common-bom</module>
+        <module>gbos-common-social</module>
+        <module>gbos-common-core</module>
+        <module>gbos-common-doc</module>
+        <module>gbos-common-excel</module>
+        <module>gbos-common-idempotent</module>
+        <module>gbos-common-job</module>
+        <module>gbos-common-log</module>
+        <module>gbos-common-mail</module>
+        <module>gbos-common-mybatis</module>
+        <module>gbos-common-oss</module>
+        <module>gbos-common-ratelimiter</module>
+        <module>gbos-common-redis</module>
+        <module>gbos-common-satoken</module>
+        <module>gbos-common-security</module>
+        <module>gbos-common-sms</module>
+        <module>gbos-common-web</module>
+        <module>gbos-common-translation</module>
+        <module>gbos-common-sensitive</module>
+        <module>gbos-common-json</module>
+        <module>gbos-common-encrypt</module>
+        <module>gbos-common-tenant</module>
+        <module>gbos-common-websocket</module>
+        <module>gbos-common-sse</module>
+    </modules>
+
+    <artifactId>gbos-common</artifactId>
+    <packaging>pom</packaging>
+
+    <description>
+        common 通用模块
+    </description>
+
+</project>

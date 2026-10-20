@@ -1,0 +1,140 @@
+[
+  {
+    "id": "electric-bus",
+    "source": "https://assets.wisdommotor.com.hk/website/img/wisdom-motor-photo-05.1791911850.jpg",
+    "sourcePage": "https://www.wisdommotor.com.hk/zh-HK/",
+    "retrieved": "2026-10-15",
+    "originalSize": [
+      2000,
+      1200
+    ],
+    "originalSha256": "905f82c8fc79ec13d6f04812cbe3e5d8506385dd6fd3e0b49a9f9f07aebe56e3",
+    "outputs": [
+      {
+        "file": "electric-bus.webp",
+        "bytes": 67990,
+        "sha256": "dc9539d26c74c965964d0ea276fb1967240c50976d25c02969fedcda6857c474"
+      },
+      {
+        "file": "electric-bus-thumb.webp",
+        "bytes": 18530,
+        "sha256": "46458fcdb55285b150adb0c6b5dadb5d31fdc25e3298f7b859865111bc891a72"
+      }
+    ]
+  },
+  {
+    "id": "hydrogen-minibus",
+    "source": "https://assets.wisdommotor.com.hk/website/img/wisdom-motor-photo-06.1791911047.jpg",
+    "sourcePage": "https://www.wisdommotor.com.hk/zh-HK/",
+    "retrieved": "2026-10-15",
+    "originalSize": [
+      2000,
+      1200
+    ],
+    "originalSha256": "574dc64606cf8c053230cadb222339948726d9be81a1ca81f8986d4032900184",
+    "outputs": [
+      {
+        "file": "hydrogen-minibus.webp",
+        "bytes": 73718,
+        "sha256": "bde10993445ee95d17ae7c20e196a39e086d94cfd581a8ecc5053f1be255bcf0"
+      },
+      {
+        "file": "hydrogen-minibus-thumb.webp",
+        "bytes": 17938,
+        "sha256": "fe98705d2f808a57d2fbe739290c8b493e657ffa2299b3cce1b14ba45706d89d"
+      }
+    ]
+  },
+  {
+    "id": "hydrogen-truck",
+    "source": "https://assets.wisdommotor.com.hk/website/img/wisdom-motor-photo-07.1791911630.jpg",
+    "sourcePage": "https://www.wisdommotor.com.hk/zh-HK/",
+    "retrieved": "2026-10-15",
+    "originalSize": [
+      2000,
+      1200
+    ],
+    "originalSha256": "bc73461fc3cfdcddfca67f1a28a75a33812b9ac9ed2b29291049803992bd7da3",
+    "outputs": [
+      {
+        "file": "hydrogen-truck.webp",
+        "bytes": 80752,
+        "sha256": "56d0e675b89194bcdd12b0da77648c68b7f1c43614c41e963c978ef13e76b7a1"
+      },
+      {
+        "file": "hydrogen-truck-thumb.webp",
+        "bytes": 19972,
+        "sha256": "93fbf74356aea18fc5558c3277bb31d11b983ed34c9d7190e8efdcef59fa94e6"
+      }
+    ]
+  },
+  {
+    "id": "hydrogen-bus",
+    "source": "https://assets.wisdommotor.com.hk/website/img/wisdom-motor-photo-08.1791911042.jpg",
+    "sourcePage": "https://www.wisdommotor.com.hk/zh-HK/",
+    "retrieved": "2026-10-15",
+    "originalSize": [
+      2000,
+      1200
+    ],
+    "originalSha256": "e366f55caa8b5be0a963f25bf4c9edb6d66c7ae2f4a7fba7fe76021e2e398cd7",
+    "outputs": [
+      {
+        "file": "hydrogen-bus.webp",
+        "bytes": 111168,
+        "sha256": "bef686a71636a8c6acb2bba66dc4d0d89775e77c08283ecd2894dd93333e7e10"
+      },
+      {
+        "file": "hydrogen-bus-thumb.webp",
+        "bytes": 23920,
+        "sha256": "13ef97b8d721f7d79f70b202db440651e6423c87ca5bf87df82ab0bd1defb62f"
+      }
+    ]
+  },
+  {
+    "id": "electric-van",
+    "source": "https://assets.wisdommotor.com.hk/website/img/wisdom-motor-photo-10.1791911964.jpg",
+    "sourcePage": "https://www.wisdommotor.com.hk/zh-HK/",
+    "retrieved": "2026-10-15",
+    "originalSize": [
+      2000,
+      1200
+    ],
+    "originalSha256": "c8c4660dae8b5d58776ae233e5b4990c6063922f7eee8b324bf03331e3378ead",
+    "outputs": [
+      {
+        "file": "electric-van.webp",
+        "bytes": 82970,
+        "sha256": "d3033653aab4955dc6c2d4f7e543e1dc01cccb58724693d87c741797cf618a21"
+      },
+      {
+        "file": "electric-van-thumb.webp",
+        "bytes": 22532,
+        "sha256": "59d7d74866b336fe97af30b8e6635c6007f460b712184e5eefe56925e07dcf52"
+      }
+    ]
+  },
+  {
+    "id": "special-vehicle",
+    "source": "https://assets.wisdommotor.com.hk/website/img/wisdom-motor-photo-14.1791911724.jpg",
+    "sourcePage": "https://www.wisdommotor.com.hk/zh-HK/",
+    "retrieved": "2026-10-15",
+    "originalSize": [
+      2000,
+      1200
+    ],
+    "originalSha256": "830eb0b78d841e703f585d65ecc8b604371538e6b6664f7d4287e14432b88fae",
+    "outputs": [
+      {
+        "file": "special-vehicle.webp",
+        "bytes": 63326,
+        "sha256": "61ac724ef406c2d814dc786b85258f2f630dce519bc02e0e76b3d2b774a298cf"
+      },
+      {
+        "file": "special-vehicle-thumb.webp",
+        "bytes": 13810,
+        "sha256": "1b508a1300181c6a2142ca16122d19a39d1f08f15572f60ece54b2c554c9e89d"
+      }
+    ]
+  }
+]

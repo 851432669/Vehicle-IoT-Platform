@@ -1,0 +1,450 @@
+.fleet-console {
+  grid-template-columns: 235px minmax(0, 1fr);
+}
+.group-nav {
+  overflow-y: auto;
+  padding-bottom: 20px;
+}
+.group-title {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  background: transparent;
+  color: #c6d9df;
+  padding: 14px 12px;
+  font-size: 13px;
+  text-align: left;
+}
+.group-nav section > div {
+  padding-left: 12px;
+  border-left: 1px solid #325663;
+  margin-left: 12px;
+}
+.group-nav section a {
+  font-size: 12px !important;
+  padding: 10px !important;
+}
+.simulation-banner {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 17px;
+  background: #fff6df;
+  border: 1px solid #f0e0b3;
+  border-radius: 7px;
+  font-size: 11px;
+  color: #8b723b;
+  margin-bottom: 22px;
+}
+.simulation-banner strong {
+  white-space: nowrap;
+}
+.simulation-banner button {
+  margin-left: auto;
+  padding: 5px 13px;
+  color: #8b723b;
+  background: #fff9ed;
+  border-radius: 4px;
+  border: 1px solid #ead9b4;
+}
+.map-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.map-summary article {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.map-summary span {
+  font-size: 11px;
+  color: #789099;
+}
+.map-summary strong {
+  font-size: 25px;
+  font-weight: 500;
+  color: #315a64;
+}
+.fleet-console .tracking-grid {
+  min-height: 560px;
+}
+.vehicle-list-row {
+  width: calc(100% - 20px);
+  margin: 9px 10px 0;
+  padding: 14px;
+  border-radius: 7px;
+  border: 1px solid #edf1f3;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  color: #4e707a;
+}
+.vehicle-list-row.selected {
+  border-color: #62aaa7;
+  background: #f0f9f8;
+}
+.vehicle-list-row small {
+  font-size: 10px;
+  color: #869ca3;
+}
+.fleet-map {
+  position: relative;
+  flex: 1;
+  min-height: 475px;
+}
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+  min-height: 475px;
+  background: #eef4f1;
+  z-index: 0;
+}
+.map-mode-label {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  background: #fffcf0;
+  padding: 8px 12px;
+  border-radius: 5px;
+  color: #977139;
+  font-size: 10px;
+}
+.map-fallback {
+  position: absolute;
+  bottom: 28px;
+  left: 10px;
+  z-index: 1;
+  font-size: 11px;
+  background: #fff8e8;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+.playback-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  font-size: 10px;
+  flex-wrap: wrap;
+}
+.playback-controls label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.playback-controls input[type='date'],
+.playback-controls select {
+  padding: 6px;
+  font-size: 10px;
+}
+.playback-controls .button {
+  padding: 7px 10px;
+  min-height: 30px;
+  font-size: 10px;
+}
+.playback-controls input[type='range'] {
+  flex: 1;
+  min-width: 90px;
+  padding: 0;
+}
+.map-no-data {
+  font-size: 11px;
+  margin: 12px;
+}
+.data-toolbar {
+  padding: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.data-toolbar input,
+.data-toolbar select {
+  font-size: 11px;
+  max-width: 170px;
+  padding: 9px;
+}
+.data-toolbar .button {
+  font-size: 11px;
+  padding: 9px 12px;
+  min-height: 35px;
+}
+.data-summary {
+  display: flex;
+  gap: 30px;
+  padding: 12px 4px 20px;
+  color: #80959d;
+  font-size: 12px;
+}
+.data-summary b {
+  font-weight: 600;
+  color: #385f69;
+  margin-left: 8px;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.data-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+}
+.data-table th {
+  background: #f8fbfc;
+  color: #718b94;
+  font-weight: 500;
+  padding: 17px 18px;
+  border-bottom: 1px solid #e1e9ec;
+}
+.data-table td {
+  padding: 15px 18px;
+  border-bottom: 1px solid #eff3f4;
+  color: #4b6b77;
+}
+.data-table tr:hover {
+  background: #f8fbfb;
+}
+.row-actions {
+  display: flex;
+  gap: 9px;
+}
+.row-actions button {
+  background: none;
+  color: #1a898b;
+  font-size: 11px;
+  padding: 0;
+}
+.row-actions .danger-text {
+  color: #bd675c;
+}
+.table-badge {
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #ecf5f4;
+  color: #397e7b;
+}
+.pagination {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 18px;
+  font-size: 11px;
+  color: #83959c;
+}
+.pagination button,
+.pagination select {
+  font-size: 11px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 5px;
+  color: #758d96;
+}
+.module-note {
+  font-size: 11px;
+}
+.sensor-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  margin-bottom: 22px;
+}
+.sensor-grid article {
+  border: 1px solid var(--line);
+  padding: 18px;
+  background: white;
+  border-radius: 8px;
+}
+.sensor-grid small {
+  font-size: 11px;
+  color: #7e969f;
+}
+.sensor-grid strong {
+  display: block;
+  font-size: 26px;
+  font-weight: 500;
+  margin: 20px 0;
+  color: #3b6570;
+}
+.sensor-grid span {
+  font-size: 9px;
+  color: #9aaeb4;
+}
+.record-modal {
+  width: 500px;
+  max-width: 100%;
+  max-height: 85vh;
+  overflow: auto;
+  background: white;
+  padding: 25px;
+  border-radius: 11px;
+}
+.record-modal header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.record-modal h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.record-modal header button {
+  font-size: 25px;
+  color: #7b9199;
+  background: none;
+}
+.record-modal p {
+  font-size: 11px;
+}
+.record-modal > label {
+  font-size: 12px;
+  display: block;
+  margin: 17px 0;
+}
+.record-modal > label > input,
+.record-modal > label > select {
+  width: 100%;
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  padding: 11px;
+}
+.record-modal > .button {
+  width: 100%;
+  margin-top: 18px;
+}
+.role-checks {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.role-checks h3 {
+  grid-column: 1/-1;
+  font-size: 13px;
+}
+.role-checks label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+}
+.record-details > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 15px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f4f5;
+  font-size: 12px;
+}
+.record-details dt {
+  color: #8da2aa;
+}
+.record-details dd {
+  margin: 0;
+  word-break: break-all;
+  color: #506f7b;
+}
+.toast-message {
+  font-size: 12px;
+  color: #29827a;
+  background: #edf9f5;
+  padding: 10px;
+  border-radius: 6px;
+}
+@media (max-width: 1100px) {
+  .sensor-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .fleet-console .tracking-grid {
+    grid-template-columns: 200px minmax(250px, 1fr);
+  }
+  .fleet-console .detail-panel {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .fleet-console {
+    grid-template-columns: 145px minmax(0, 1fr);
+  }
+  .fleet-console .product-rail {
+    padding: 20px 8px;
+  }
+  .fleet-console .wordmark {
+    font-size: 17px !important;
+  }
+  .fleet-console .group-title {
+    font-size: 11px;
+  }
+  .fleet-console .group-nav section a {
+    font-size: 10px !important;
+  }
+  .fleet-console .tracking-grid {
+    grid-template-columns: 1fr;
+  }
+  .fleet-console .fleet-list {
+    display: none;
+  }
+  .map-summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .simulation-banner span {
+    display: none;
+  }
+  .sensor-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .data-toolbar {
+    gap: 7px;
+  }
+}
+
+.workflow-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.workflow-upload,
+.workflow-explanation {
+  padding: 20px;
+}
+.workflow-workspace p,
+.workflow-workspace li {
+  font-size: 12px;
+  line-height: 1.9;
+  color: #607b84;
+}
+.workflow-upload input[type='file'] {
+  display: block;
+  max-width: 100%;
+  margin: 22px 0;
+}
+.workflow-upload ul,
+.workflow-explanation ol {
+  padding-left: 20px;
+  max-height: 210px;
+  overflow: auto;
+}
+.workflow-workspace .map-summary strong {
+  font-size: 19px;
+}
+@media (max-width: 900px) {
+  .workflow-grid {
+    grid-template-columns: 1fr;
+  }
+}

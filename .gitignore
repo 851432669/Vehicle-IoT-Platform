@@ -1,0 +1,26 @@
+# 本地配置与密钥（配置示例允许入库）
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 依赖与构建产物
+node_modules/
+target/
+dist/
+coverage/
+__pycache__/
+*.pyc
+
+# 本地工具与日志
+.idea/
+*.log
+.DS_Store
+Thumbs.db
+
+# 本机环境设置备份与执行结果
+/.local/

@@ -1,0 +1,49 @@
+name: vehicle-iot-dev
+services:
+  mysql:
+    image: mysql@sha256:b3b90af2a6552ae30c266fdb7d5dd55f3afb72404bb78d37fe8a23eb857fd3fb
+    container_name: vio-dev-mysql
+    ports:
+      - '127.0.0.1:13306:3306'
+    environment:
+      MYSQL_DATABASE: vehicle_iot_dev
+      MYSQL_USER: vio_app
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql_app_password
+      MYSQL_INITDB_SKIP_TZINFO: '1'
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ../../../.local/platform/mysql-init:/docker-entrypoint-initdb.d:ro
+    secrets: [mysql_root_password, mysql_app_password]
+    healthcheck:
+      test: ['CMD-SHELL', 'MYSQL_PWD="$$(cat /run/secrets/mysql_root_password)" mysqladmin ping -h127.0.0.1 -uroot --silent']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+  redis:
+    image: redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
+    container_name: vio-dev-redis
+    ports:
+      - '127.0.0.1:16379:6379'
+    command: ['redis-server', '/usr/local/etc/redis/redis.conf']
+    volumes:
+      - redis_data:/data
+      - ../../../.local/platform/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    secrets: [redis_password]
+    healthcheck:
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$(cat /run/secrets/redis_password)" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+volumes:
+  mysql_data:
+  redis_data:
+secrets:
+  mysql_root_password:
+    file: ../../../.local/platform/mysql-root-password
+  mysql_app_password:
+    file: ../../../.local/platform/mysql-app-password
+  redis_password:
+    file: ../../../.local/platform/redis-password
