@@ -27,6 +27,31 @@ import Layout from '@/presentation/layout/index.vue';
 // 公共路由
 export const constantRoutes: RouteRecordRaw[] = [
   {
+    path: '/traffic',
+    redirect: (to) => ({ path: '/index', query: to.query })
+  },
+  {
+    path: '/index',
+    name: 'Index',
+    component: () => import('@/presentation/views/saas/TrafficWorkspace.vue'),
+    props: { mode: 'flow' },
+    meta: { title: '流量运行总览', noCache: true }
+  },
+  {
+    path: '/traffic/globe',
+    name: 'TrafficGlobe',
+    component: () => import('@/presentation/views/saas/TrafficWorkspace.vue'),
+    props: { mode: 'globe' },
+    meta: { title: '地球星环', noCache: true }
+  },
+  {
+    path: '/traffic/original',
+    name: 'OriginalTrafficObservatory',
+    component: () => import('@/presentation/views/saas/OriginalTraffic.vue'),
+    hidden: true,
+    meta: { title: 'AgentCockpit原版预览', noCache: true }
+  },
+  {
     path: '/',
     name: 'SaasPortal',
     component: () => import('@/presentation/views/saas/Portal.vue'),
@@ -75,10 +100,16 @@ export const constantRoutes: RouteRecordRaw[] = [
     redirect: '/index',
     children: [
       {
-        path: '/index',
+        path: '/metrics',
         component: () => import('@/presentation/views/index.vue'),
-        name: 'Index',
+        name: 'Metrics',
         meta: { title: '运行总览', icon: 'dashboard', affix: true }
+      },
+      {
+        path: '/traffic/concept',
+        component: () => import('@/presentation/views/saas/Traffic.vue'),
+        name: 'TrafficObservatory',
+        meta: { title: '流量监控', noCache: true }
       }
     ]
   },

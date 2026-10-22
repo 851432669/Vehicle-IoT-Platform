@@ -38,5 +38,5 @@
     "eslint.config.ts",
     "src/**/*.d.ts"
   ],
-  "exclude": ["node_modules", "dist", "src/**/__tests__/*"]
+  "exclude": ["node_modules", "dist", "src/**/__tests__/*", "src/presentation/reference/agent-cockpit/**"]
 }

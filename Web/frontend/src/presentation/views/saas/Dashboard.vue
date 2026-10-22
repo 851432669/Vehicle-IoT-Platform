@@ -29,6 +29,7 @@
         ><small>实际HTTP状态，不等同业务错误码</small>
       </article>
     </section>
+    <TrafficPreview v-if="canViewTraffic" />
     <div class="total-workspace">
       <section class="total-card">
         <header>
@@ -107,6 +108,9 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { getGbosMetrics, type SiteMetrics } from '@/infrastructure/api/ops/metrics';
+import TrafficPreview from '@/presentation/components/traffic/TrafficPreview.vue';
+import { checkPermi } from '@/application/services/permission';
+const canViewTraffic = computed(() => checkPermi(['ops:site:view']));
 const metrics = ref<SiteMetrics | null>(null),
   error = ref(''),
   loading = ref(false);

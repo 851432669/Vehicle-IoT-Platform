@@ -30,3 +30,6 @@ components.d.ts
 
 # Keep the application dependency baseline reproducible.
 !package-lock.json
+
+# Generated isolated reference preview; rebuilt from vendored presentation sources.
+/public/agent-cockpit/

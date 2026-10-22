@@ -1,6 +1,8 @@
 # 基础平台开发入口
 
-最后更新：2026-10-15
+最后更新：2026-10-22
+
+TASK-028：[5173登录主页](http://127.0.0.1:5173/index)为模拟流量座舱，[地球星环](http://127.0.0.1:5173/traffic/globe)为子页；原真实累计指标管理移至/metrics。无需新增数据库/采集服务，新增性能/地区/历史/P95全为模拟。可直接预览[流量版](http://127.0.0.1:5173/agent-cockpit/index.html?view=flow)或[地球版](http://127.0.0.1:5173/agent-cockpit/index.html?view=globe)，原版参考为/agent-cockpit/original.html。Web/frontend执行npm ci后npm run dev即可自动构建展示产物；生产使用npm run build:prod。详见[数据与权限边界](traffic-operations.md)。
 
 TASK-023：[5174首页](http://127.0.0.1:5174/)已有产品图文菜单/精选轮播/搜索入口，[车型目录](http://127.0.0.1:5174/vehicles)及/vehicles/electric-bus等六个系列详情无需登录。图片为官网来源本地WebP，不需配置新服务或业务API。内部工作台仍独立认证，按路由加载；[公开目录与路由说明](../Web/G-BOS/api/contracts/public-website.md)。
 
