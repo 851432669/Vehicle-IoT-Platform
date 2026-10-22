@@ -94,8 +94,8 @@ Web/ 是实际网页工程目录；三个原有客户端目录仍为空。Git �
 - 用户要求创建名称：Vehicle-IoT-Platform。
 - 远程仓库：[851432669/Vehicle-IoT-Platform](https://github.com/851432669/Vehicle-IoT-Platform)，已创建并验证为私有空仓库。
 - 本地 origin：https://github.com/851432669/Vehicle-IoT-Platform.git；git ls-remote origin 已成功验证连接。
-- 本地分支：main；2026-10-20按用户授权建立首次本地提交，保存当前工程与文档。
-- 本次未推送GitHub，远程不含本次新提交；远程分支状态本轮未重新核查。
+- 首次本地基线：main上的3edf56f（2026-10-20），保存两站工程与文档。
+- 2026-10-22按用户授权首次推送；当前共享/工作分支：[codex/initial-platform](https://github.com/851432669/Vehicle-IoT-Platform/tree/codex/initial-platform)。遵守项目规则，不直接推远程主分支。
 
 ## 运行与测试
 基础框架已初始化并在本地运行；独立项目库/Redis、随机运行密钥已准备，登录/权限及双租户用户/缓存检查通过。运行方法及验证边界见 [本地平台运行](docs/local-platform.md)。车辆业务、文件及浏览器交互未验证。
