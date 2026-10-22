@@ -92,10 +92,10 @@ Web/ 是实际网页工程目录；三个原有客户端目录仍为空。Git �
 ## GitHub 连接状态
 - 已识别的 GitHub 账号：851432669。
 - 用户要求创建名称：Vehicle-IoT-Platform。
-- 远程仓库：[851432669/Vehicle-IoT-Platform](https://github.com/851432669/Vehicle-IoT-Platform)，已创建并验证为私有空仓库。
+- 远程仓库：[851432669/Vehicle-IoT-Platform](https://github.com/851432669/Vehicle-IoT-Platform)，已创建私有仓库并同步代码。
 - 本地 origin：https://github.com/851432669/Vehicle-IoT-Platform.git；git ls-remote origin 已成功验证连接。
-- 首次本地基线：main上的3edf56f（2026-10-20），保存两站工程与文档。
-- 2026-10-22按用户授权首次推送；当前共享/工作分支：[codex/initial-platform](https://github.com/851432669/Vehicle-IoT-Platform/tree/codex/initial-platform)。遵守项目规则，不直接推远程主分支。
+- 首次本地基线：3edf56f（2026-10-20），保存两站工程与文档，后续历史完整保留。
+- 当前分支：稳定/发布与GitHub默认为[master](https://github.com/851432669/Vehicle-IoT-Platform/tree/master)，日常开发与进度文档读取[dev](https://github.com/851432669/Vehicle-IoT-Platform/tree/dev)。本地默认dev，发布经确认从dev合入master，详见[分支约定](docs/git-workflow.md)。
 
 ## 运行与测试
 基础框架已初始化并在本地运行；独立项目库/Redis、随机运行密钥已准备，登录/权限及双租户用户/缓存检查通过。运行方法及验证边界见 [本地平台运行](docs/local-platform.md)。车辆业务、文件及浏览器交互未验证。
