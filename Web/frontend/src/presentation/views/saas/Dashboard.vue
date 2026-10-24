@@ -5,12 +5,13 @@
         <h1>站点运行总览</h1>
         <p>汇总各业务网站的访问与运行指标。</p>
       </div>
-      <el-button type="primary" :loading="loading" @click="refresh">刷新指标</el-button>
+      <el-button type="primary" :loading="loading" @click="refresh()">刷新指标</el-button>
     </header>
     <div class="total-context">
-      <span>独立指标总台 · 当前进程累计采样</span><span>最近成功读取：{{ metrics ? formatTime(metrics.collectedAt) : '—' }}</span>
+      <span>独立指标总台 · 当前进程累计采样</span
+      ><span>最近成功读取：{{ lastSuccessAt ? formatEpoch(lastSuccessAt) : '—' }}{{ isStale ? '（已陈旧）' : '' }}</span>
     </div>
-    <el-alert v-if="error" :title="error" type="warning" :closable="false" show-icon />
+    <el-alert v-if="channelAlert" :title="channelAlert.title" :type="channelAlert.type" :closable="false" show-icon />
     <section class="metric-grid">
       <article>
         <span>HTTP请求累计</span><strong>{{ metrics?.requests ?? '—' }}</strong
@@ -34,7 +35,7 @@
       <section class="total-card">
         <header>
           <h2>站点连接视野</h2>
-          <el-tag :type="error ? 'danger' : metrics ? 'success' : 'info'">{{ error ? '指标暂不可用' : metrics ? '通道已连接' : '正在读取' }}</el-tag>
+          <el-tag :type="channelTag.type">{{ channelTag.label }}</el-tag>
         </header>
         <div class="total-network">
           <svg viewBox="0 0 760 300" role="img" aria-label="指标总台与G-BOS的汇总指标连接">
@@ -93,7 +94,7 @@
           <dd>{{ metrics ? formatTime(metrics.sampleStartedAt) : '—' }}</dd>
         </div>
         <div>
-          <dt>最近成功读取</dt>
+          <dt>样本采集时间</dt>
           <dd>{{ metrics ? formatTime(metrics.collectedAt) : '—' }}</dd>
         </div>
         <div>
@@ -106,17 +107,48 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
-import { getGbosMetrics, type SiteMetrics } from '@/infrastructure/api/ops/metrics';
+import { computed } from 'vue';
+import { useMetricsPolling } from '@/application/hooks/useMetricsPolling';
 import TrafficPreview from '@/presentation/components/traffic/TrafficPreview.vue';
 import { checkPermi } from '@/application/services/permission';
 import { gbosWebsiteUrl } from '@/shared/config/site-links';
 const businessWebsite = gbosWebsiteUrl();
 const canViewTraffic = computed(() => checkPermi(['ops:site:view']));
-const metrics = ref<SiteMetrics | null>(null),
-  error = ref(''),
-  loading = ref(false);
-let timer: ReturnType<typeof setInterval> | undefined;
+const { metrics, lastSuccessAt, loading, status, refresh } = useMetricsPolling();
+const isStale = computed(() => status.value === 'stale');
+// 采集失败只说明总台读取受阻，不写成业务网站离线（ADR-012：两站独立运行）。
+const channelTag = computed(() => {
+  switch (status.value) {
+    case 'live':
+      return { type: 'success' as const, label: '通道已连接' };
+    case 'degraded':
+      return { type: 'warning' as const, label: '采集受阻 · 自动重试中' };
+    case 'stale':
+      return { type: 'warning' as const, label: '数据陈旧' };
+    case 'halted':
+      return { type: 'info' as const, label: '已停止读取' };
+    default:
+      return { type: 'info' as const, label: '正在读取' };
+  }
+});
+const channelAlert = computed(() => {
+  const last = lastSuccessAt.value ? formatEpoch(lastSuccessAt.value) : '';
+  switch (status.value) {
+    case 'degraded':
+      return metrics.value
+        ? {
+            type: 'warning' as const,
+            title: `G-BOS指标读取失败，正在自动重试；下方为最近成功数据（${last}）。业务网站独立运行，这不代表业务网站离线。`
+          }
+        : { type: 'warning' as const, title: '暂无成功样本：G-BOS指标读取失败，稍后自动重试。业务网站独立运行，这不代表业务网站离线。' };
+    case 'stale':
+      return { type: 'warning' as const, title: `最近成功读取于${last}，快照已陈旧仅供参考，仍在自动重试。业务网站独立运行，这不代表业务网站离线。` };
+    case 'halted':
+      return { type: 'info' as const, title: '已停止自动读取：缺少ops:site:view权限或登录状态已失效。业务网站独立运行。' };
+    default:
+      return null;
+  }
+});
 const statusRows = computed(() =>
   [
     ['2xx 成功响应', metrics.value?.statuses2xx ?? 0, ''],
@@ -132,25 +164,7 @@ const statusRows = computed(() =>
 function formatTime(value: string) {
   return new Date(value).toLocaleString('zh-CN');
 }
-async function refresh() {
-  if (loading.value) return;
-  loading.value = true;
-  try {
-    const response = await getGbosMetrics();
-    metrics.value = response.data;
-    error.value = '';
-  } catch {
-    error.value = 'G-BOS指标暂不可用。业务网站独立运行；恢复后可点击刷新。';
-    if (timer) clearInterval(timer);
-  } finally {
-    loading.value = false;
-  }
+function formatEpoch(value: number) {
+  return new Date(value).toLocaleString('zh-CN');
 }
-onMounted(() => {
-  refresh();
-  timer = setInterval(refresh, 10000);
-});
-onBeforeUnmount(() => {
-  if (timer) clearInterval(timer);
-});
 </script>
