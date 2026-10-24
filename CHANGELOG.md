@@ -22,3 +22,5 @@
 
 - [dev-r0003](docs/releases/dev-r0003.md)：PR #8 / TASK-036，车辆只读总览与租户/权限失效、键盘焦点修复。
 - [dev-r0004](docs/releases/dev-r0004.md)：PR #9 / TASK-037，指标恢复、业务403、撤权及陈旧时钟；合并后测试与49项历史类型门禁见TASK-038。
+
+- [dev-r0005](docs/releases/dev-r0005.md)：PR #10，补存A/B规划、集成审查与质量门禁、可复跑浏览器脚本；全项目类型门禁仍阻塞，不分配下一轮。

@@ -9,7 +9,7 @@
 - 用户要求测试完全通过再分配下一轮，故A/B当前均待分配，不创建新Issue/任务分支，不继续在已合并任务分支叠加功能。解除条件：修复历史类型问题，重验两站类型/测试/构建及涉及浏览器功能全部通过，再规划与分配。
 - 未验证：真实后端账号权限/完整租户安全、在线auth-live、实车/生产采集、部署与B电脑环境。后端未修改，Maven全量未重跑；无n8n分析/发送。
 - TASK-035规划已保存，[原计划及候选](../docs/next-iteration.md)仅作历史/后续方向，不代表新任务授权或开工。
-- master保持稳定发布基线，VERSION为0.1.0；本轮只集成dev，不发布master。当前记录维护通过独立协调者PR，同样不直推受控分支。
+- master保持稳定发布基线，VERSION为0.1.0；本轮只集成dev，不发布master。当前记录维护通过[协调者PR #10](https://github.com/851432669/Vehicle-IoT-Platform/pull/10)，对应dev-r0005；同样不直推受控分支。
 - 同机A必须使用.local/worktrees/zcode-a，不能与Codex共用工作目录/暂存区；B使用自己的克隆或worktree。[规则](../docs/git-workflow.md)、[交接](../docs/zcode-worktrees.md)。
 
 ## TASK-038验收
