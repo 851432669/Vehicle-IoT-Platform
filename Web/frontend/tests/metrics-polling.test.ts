@@ -405,3 +405,39 @@ describe('document visibility wiring', () => {
     expect(controller.setPaused).toHaveBeenCalledWith(true);
   });
 });
+
+describe('review regressions: authorization during polling', () => {
+  it('recognizes an HTTP 200 business 403 preserved by the shared interceptor', () => {
+    expect(isAuthMetricsFailure(Object.assign(new Error('forbidden'), { code: 403 }))).toBe(true);
+  });
+  it('drops an in-flight sample after permission revocation', async () => {
+    let allowed = true;
+    const pending = deferredSample();
+    const h = createHarness(
+      () => pending.promise,
+      () => allowed
+    );
+    h.controller.start();
+    await h.tick(0);
+    allowed = false;
+    pending.resolve(sampleMetrics(77));
+    await flush();
+    expect(h.controller.getState().snapshot).toBeNull();
+    expect(h.controller.getState().haltedReason).toBe('permission');
+    await h.tick(60000);
+    expect(h.calls).toHaveLength(1);
+  });
+  it('discards the old snapshot and a late response on identity invalidation', async () => {
+    const pending = deferredSample();
+    const h = createHarness((attempt) => (attempt === 1 ? ok(4)() : pending.promise));
+    h.controller.start();
+    await h.tick(0);
+    await h.tick(10000);
+    h.controller.invalidate('auth');
+    pending.resolve(sampleMetrics(77));
+    await flush();
+    expect(h.controller.getState().snapshot).toBeNull();
+    expect(h.controller.getState().haltedReason).toBe('auth');
+    expect(h.controller.getState().inFlight).toBe(false);
+  });
+});

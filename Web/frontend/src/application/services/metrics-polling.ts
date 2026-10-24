@@ -59,7 +59,8 @@ export function nextMetricsBackoffMs(consecutiveFailures: number): number {
  */
 export function isAuthMetricsFailure(error: unknown): boolean {
   const status = (error as { response?: { status?: number } } | null)?.response?.status;
-  if (status === 401 || status === 403) return true;
+  const code = (error as { code?: number } | null)?.code;
+  if (status === 401 || status === 403 || code === 401 || code === 403) return true;
   return typeof error === 'string' && error.includes('重新登录');
 }
 
@@ -98,6 +99,8 @@ export interface MetricsPollController {
   setPaused: (paused: boolean) => void;
   /** Stops everything (page unmount); late responses of a disposed session are dropped. */
   dispose: () => void;
+  /** Invalidates the current identity/permission and discards all cached and late samples. */
+  invalidate: (reason: MetricsHaltReason) => void;
   getState: () => MetricsPollState;
 }
 
@@ -135,6 +138,9 @@ export function createMetricsPolling<Handle>(deps: MetricsPollingDeps<Handle>): 
   function halt(reason: MetricsHaltReason, failureAt: number) {
     cancelTimer();
     update({
+      snapshot: null,
+      lastSuccessAt: null,
+      inFlight: false,
       haltedReason: reason,
       lastFailureAt: failureAt,
       lastFailureKind: reason === 'auth' ? 'auth' : state.lastFailureKind,
@@ -153,6 +159,10 @@ export function createMetricsPolling<Handle>(deps: MetricsPollingDeps<Handle>): 
     fetchMetrics().then(
       (sample) => {
         if (disposed || attemptSession !== session) return;
+        if (!canRequest()) {
+          halt('permission', now());
+          return;
+        }
         update({
           inFlight: false,
           snapshot: sample,
@@ -164,6 +174,10 @@ export function createMetricsPolling<Handle>(deps: MetricsPollingDeps<Handle>): 
       },
       (error: unknown) => {
         if (disposed || attemptSession !== session) return;
+        if (!canRequest()) {
+          halt('permission', now());
+          return;
+        }
         const at = now();
         if (isAuthMetricsFailure(error)) {
           update({ inFlight: false });
@@ -208,6 +222,10 @@ export function createMetricsPolling<Handle>(deps: MetricsPollingDeps<Handle>): 
         const due = state.scheduledAt ?? now();
         scheduleNext(Math.max(0, due - now()));
       }
+    },
+    invalidate(reason) {
+      session += 1;
+      halt(reason, now());
     },
     dispose() {
       if (disposed) return;

@@ -1,4 +1,5 @@
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useUserStore } from '@/application/store/modules/user';
 import { getGbosMetrics } from '@/infrastructure/api/ops/metrics';
 import { checkPermi } from '@/application/services/permission';
 import {
@@ -17,8 +18,9 @@ import {
  */
 export function useMetricsPolling() {
   const state = ref<MetricsPollState>(initialMetricsPollState());
-  // Time-derived status (stale) is recomputed on every controller transition.
-  const tick = ref(0);
+  const user = useUserStore();
+  const now = ref(Date.now());
+  let clock: ReturnType<typeof setInterval> | undefined;
   const controller = createMetricsPolling<ReturnType<typeof setTimeout>>({
     fetchMetrics: async () => (await getGbosMetrics()).data,
     canRequest: () => checkPermi(['ops:site:view']),
@@ -27,21 +29,29 @@ export function useMetricsPolling() {
     cancel: (handle) => clearTimeout(handle),
     onStateChange: (next) => {
       state.value = next;
-      tick.value += 1;
+      now.value = Date.now();
     }
   });
+  watch(
+    () => [user.token, user.userId, user.tenantId, checkPermi(['ops:site:view'])],
+    () => controller.invalidate(checkPermi(['ops:site:view']) ? 'auth' : 'permission'),
+    { flush: 'sync' }
+  );
   let disconnectVisibility: (() => void) | undefined;
   onMounted(() => {
     disconnectVisibility = connectDocumentVisibility(controller, document);
+    clock = setInterval(() => {
+      now.value = Date.now();
+    }, 1_000);
     controller.start();
   });
   onBeforeUnmount(() => {
     disconnectVisibility?.();
+    if (clock !== undefined) clearInterval(clock);
     controller.dispose();
   });
   const status = computed<MetricsPollStatus>(() => {
-    void tick.value;
-    return deriveMetricsStatus(state.value, Date.now());
+    return deriveMetricsStatus(state.value, now.value);
   });
   return {
     metrics: computed(() => state.value.snapshot),
