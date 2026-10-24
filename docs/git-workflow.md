@@ -74,6 +74,6 @@ pre-push拒绝直推/删除dev/master、删除引用、非快进更新和移动�
 
 ## 本次迁移与发布
 
-TASK-033本地固定devA/devB方案被本次ADR-018替代；旧分支没有新提交，不再使用。既有master/dev不重建。本轮先将所有项目代码/文档及规则经维护PR集成dev，创建dev-r0001，再经发布PR合master并标记0.1.0。提交前检查忽略规则和敏感值，配置备份、凭据、依赖和生成物留在本机。
+TASK-033本地固定devA/devB方案被ADR-018替代，两个无独立提交的旧本地分支已安全清理。既有master/dev未重建。维护PR #2已集成dev并创建dev-r0001；发布PR #3已合master，0.1.0附注标签与GitHub Release已创建。dev-r0002用于回填实际发布与验收文档，不更改正式软件版本。配置备份、凭据、依赖和生成物留在本机；A的独立worktree与角色已准备，但应用依赖、B电脑安装和服务端身份隔离仍需另行验证。
 
 [master](https://github.com/851432669/Vehicle-IoT-Platform/tree/master)、[dev](https://github.com/851432669/Vehicle-IoT-Platform/tree/dev)、[版本说明](../CHANGELOG.md)。

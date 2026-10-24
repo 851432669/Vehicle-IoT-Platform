@@ -3,7 +3,7 @@
 最后更新：2026-10-24
 
 ## 当前阶段
-TASK-034进行中：按用户明确授权发布当前项目到master，采用ADR-018替代固定devA/devB：ZCode A/B每任务使用dev-a/...、dev-b/...，同机A与Codex独立worktree；Git角色配置改为worktree级。Codex统一维护开发集成dev-r0001和首次正式代码基线0.1.0的VERSION/CHANGELOG/附注标签；本轮维护PR及发布PR正在准备，真实生产部署仍不在本次范围。
+最新TASK-034：按用户明确授权完成当前项目代码基线发布，PR #2已合dev，集成提交8c9f21d和dev-r0001附注标签；PR #3已合master，发布提交e2042c9、v0.1.0附注标签和GitHub Release已创建。ADR-018使用ZCode A/B短任务分支及同机独立worktree，角色按worktree隔离；56项离线检查、2305文件索引敏感扫描、文档/脚本语法/差异检查通过，发布树与审查dev树一致。A实际工作目录及角色隔离已验证；未安装A应用依赖，B电脑与服务端身份隔离未验证。当前dev-r0002为发布事实回填，应用代码未变，不重跑业务测试；49项历史类型错误、真实车辆和生产部署仍未验证。[归档](../tasks/completed/TASK-034.md)、[版本说明](../CHANGELOG.md)，下一TASK-035。
 
 最新TASK-033：用户明确改为master→dev→devA/devB的设备/agent复用分支模型（ADR-017，替代ADR-016）。开发agent可为分配任务提交/推送自己分支及提PR；当前对话Codex为指定协调者，审查通过即可合dev，发布指令触发时仅由协调者执行dev→master。两类PR采用merge commit；取消直推dev例外，统一编号分配和进度汇总，已推送分支不rebase。本地钩子按角色/分支防误操作，34项离线检查通过（包含真实Git向本地裸仓库推送）；本机devA/devB初始化、协调者钩子已安装。本轮文档/钩子未提交推送，远程devA/devB与首个PR、笔记本安装、独立GitHub身份/服务端保护未验证；没有实际合并或发布。[当前规则](git-workflow.md)、[归档](../tasks/completed/TASK-033.md)，下一TASK-034。
 
