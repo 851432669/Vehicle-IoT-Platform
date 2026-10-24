@@ -1,8 +1,24 @@
 # 开发进度
 
-最后更新：2026-10-22
+最后更新：2026-10-24
 
 ## 当前阶段
+TASK-034进行中：按用户明确授权发布当前项目到master，采用ADR-018替代固定devA/devB：ZCode A/B每任务使用dev-a/...、dev-b/...，同机A与Codex独立worktree；Git角色配置改为worktree级。Codex统一维护开发集成dev-r0001和首次正式代码基线0.1.0的VERSION/CHANGELOG/附注标签；本轮维护PR及发布PR正在准备，真实生产部署仍不在本次范围。
+
+最新TASK-033：用户明确改为master→dev→devA/devB的设备/agent复用分支模型（ADR-017，替代ADR-016）。开发agent可为分配任务提交/推送自己分支及提PR；当前对话Codex为指定协调者，审查通过即可合dev，发布指令触发时仅由协调者执行dev→master。两类PR采用merge commit；取消直推dev例外，统一编号分配和进度汇总，已推送分支不rebase。本地钩子按角色/分支防误操作，34项离线检查通过（包含真实Git向本地裸仓库推送）；本机devA/devB初始化、协调者钩子已安装。本轮文档/钩子未提交推送，远程devA/devB与首个PR、笔记本安装、独立GitHub身份/服务端保护未验证；没有实际合并或发布。[当前规则](git-workflow.md)、[归档](../tasks/completed/TASK-033.md)，下一TASK-034。
+
+最新TASK-032：按用户确认将分支管理细化为任务分支+PR流程（ADR-016）：master/dev长期分支不变，功能/修复任务从最新dev建立feat/fix/TASK-XXX短命分支，PR经Codex第一道审查、用户最终审批后squash合入dev；发布dev→master走PR并打tag。任务分支按任务不按机器划分，两台设备可并行或经GitHub接力；小型纯文档修正可授权后直接提交dev。GitHub分支保护待配置。仅文档变更，未改业务代码，未提交/推送，[分支约定](git-workflow.md)、[归档](../tasks/completed/TASK-032.md)。当前待分配，下一TASK-033。
+
+最新TASK-031：核实Docker依赖仅回环绑定，起初两站网页/后端未运行。增加前端-Lan启动参数并启动两站，5173/5174监听0.0.0.0，后端8080/8081及项目Docker数据库/Redis仍127.0.0.1；跨站按钮按浏览器主机跳转，保留用户已有Vite配置修改。宿主通过10.1.10.11完成6项HTTP与Chrome页面/验证码/链接检查，未更改现有关闭的Windows防火墙。另一笔记本访问和真实跨设备登录未验证；[局域网说明](lan-access.md)、[归档](../tasks/completed/TASK-031.md)。当前待分配，下一TASK-032；本轮未提交/推送，未重跑全量生产构建或业务测试。
+
+最新TASK-030已完成：为5173流量座舱与地球星环增加按单站模拟指标判断的分级视觉。响应异常使用红色彗星/ATTENTION/警戒环，高峰和高延迟使用琥珀色，断流灰化，恢复观察三个新样本。已读不清除异常；无异常站点不误报恢复；两页共享告警状态。24项测试、36项浏览器检查、最终生产构建和文档检查通过，桌面/手机截图已查看；类型检查仍为49项既有错误，与TASK-028逐项差异0。全部为模拟，浏览器身份/权限使用fixture，真实采集/登录/后端权限完整回归未验证。[归档](../tasks/completed/TASK-030.md)，当前待分配，下一TASK-031。本轮未改5174或后端，未提交/推送。
+
+最新TASK-029：按用户“先提交一版git”授权，将TASK-027原版效果、TASK-028流量主页/地球星环、模拟指标、测试和相关文档保存为本地dev版本。提交前核对暂存范围、忽略规则、已知本机运行凭据及常见密钥模式，完成文档检查和暂存差异检查；未推送远程，master不变。本次仅Git与记录维护，沿用前次功能验证结果，未重复运行应用构建/业务测试。[归档](../tasks/completed/TASK-029.md)，当前待分配，后续编号TASK-030。
+
+最新TASK-028：按用户确认先完成5173地球星环，再将登录主页/index改为青蓝/薄荷色流量座舱，保留原飞轮/光纤/彗星，移除Agent/代码语义。/traffic/globe支持球面旋转、缩放、地区聚焦与星环；两页共享模拟站点/场景/5-15-60分钟窗口/暂停状态，底部五项运维面板含服务器资源。新增服务器/地区/历史/P95全部模拟，不新增真实采集API或5174业务通道；P95合并直方图计算，地区计数守恒。保留/metrics真实累计指标管理、/traffic/original和/concept参考。17项单元/状态测试、71项浏览器检查、Canvas不可用降级及生产构建通过；vue-tsc仍49项，与TASK-027基线逐项一致。浏览器身份/权限为fixture，本轮未做真实登录/后端多租户回归。更新ADR-015、来源与[使用说明](traffic-operations.md)，[归档](../tasks/completed/TASK-028.md)；dev未提交/推送，当前待分配。
+
+最新TASK-027：按用户要求先实现AgentCockpit原版视觉。5173 `/traffic` 默认原版Canvas飞轮/密集光纤/数据彗星/冲击波与五面板，运行总览新增原版截图入口，支持暂停、深浅色、速度/视觉设置和全屏；概念稿保留 `/traffic/concept`。MIT固定源码与许可归档，字体内嵌、浏览器模拟和独立沙箱，不接本机监听或5174业务内容。8项状态测试、29项原版浏览器检查通过；生产构建通过；vue-tsc仍49项既有错误，逐项与本轮基线相同，新增文件无类型报错。UI身份/权限由测试fixture模拟，未冒称真实登录和生产权限全量回归。详见[效果说明](traffic-observatory.md)、[归档](../tasks/completed/TASK-027.md)。未提交/推送；地球星环版TASK-028待开始。
+
 最新TASK-026：按用户纠正统一master/dev长期分支：master稳定/发布且为GitHub默认，dev日常开发且为本地工作分支；初始两者同一基线，旧main/临时分支在提交已被完整包含后清理。更新AGENTS与ADR-014并保留提交历史，不改业务代码。[归档](../tasks/completed/TASK-026.md)、[分支约定](git-workflow.md)。本轮仅Git/文档检查，未重跑应用构建/业务测试。
 
 最新TASK-025：用户明确要求推送，已将首次基线3edf56f及同步记录推送到GitHub的codex/initial-platform分支，遵守不直接推远程主分支规则。已核对远程SHA与本地HEAD一致，工作区干净；当前待分配，后续TASK-026。[归档](../tasks/completed/TASK-025.md)。本轮未改业务代码，未重跑应用构建/业务测试。
@@ -124,6 +140,17 @@ TASK-013独立工程与基础认证已完成并 [归档](../tasks/completed/TASK
 - RuoYi 5.6.2、配套前端与 Java 21 基线已初始化；按新授权临时适配旧 n8n（ADR-007），其余 AI/部署设计仍待确认。
 
 ## 最近开发记录
+### 2026-10-24 / TASK-032补充 分支保护实测与本地钩子
+- 实测GitHub免费私有仓库：经典分支保护与rulesets API均返回403"Upgrade to GitHub Pro or make this repository public"，服务端保护不可用（修正此前"免费版可用"的口头判断）；用户选择本地钩子方案。
+- 新增scripts/hooks/pre-push与scripts/install-git-hooks.ps1并随仓库版本化；台式机已设core.hooksPath=scripts/hooks。模拟四场景验证：直推master拒绝、直推dev无变量拒绝、ALLOW_DEV_PUSH=1放行、任务分支放行。笔记本克隆后执行一次安装脚本即生效。
+- 同步git-workflow.md保护与授权、ADR-016实施状态与current.md。未改业务代码，未产生推送或远程分支，未提交。
+
+### 2026-10-24 / TASK-032 任务分支与PR流程约定
+- 按用户设想讨论并确认：在ADR-014的master/dev之上，功能/修复任务从最新dev建立feat/fix/TASK-XXX-描述短命分支，完成后PR合入dev；分支按任务而非机器/助手划分，两台设备可并行不同任务分支或推送后接力同一分支。
+- 审查与合并：Codex第一道审查（代码与任务文档一致性），最终审批与合并授权归用户；任务分支→dev用squash merge保持一任务一提交，dev→master发布用merge commit并打tag；hotfix从master分支经PR回master再合入dev。docs/progress.md与tasks/current.md为共享冲突热点，收尾更新前先同步dev。
+- 重写git-workflow.md（分支模型/工作流程/共享文档冲突/保护与授权/历史基线），新增ADR-016；小型纯文档修正仍可授权后直接提交dev。GitHub分支保护尚未配置，配置后回填。本轮仅文档变更，未改业务代码，未重跑构建/测试，未提交/推送；dev上TASK-030/031改动仍待用户审阅提交。
+- [TASK-032](../tasks/completed/TASK-032.md)归档，当前待分配，下一TASK-033。
+
 ### 2026-10-14 / TASK-020 三种Stylekit候选
 - 保留03布局和配色；三份附件原文进入样例references，新增06/07/08两站工作台/登录12屏。默认四套16屏比较，历史八套32屏可回看，不改业务工程、会话、数据库或工作流。
 - 06固定原创SVG背景、全屏分区和粘性内容，工作台3区/登录2区，手机与减少动态下常规滚动；07蓝白/单层工作区/短动画与偏移焦点；08低饱和紫色/实体大圆角/柔光按压，不套用渐变玻璃。

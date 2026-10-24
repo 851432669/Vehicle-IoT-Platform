@@ -6,7 +6,8 @@
         <div>Vehicle IoT<small>站点运行工作空间</small></div></router-link
       >
       <nav class="corporate-main-nav" aria-label="工作台导航">
-        <router-link to="/index">运行总览</router-link><router-link to="/index#sites">站点视野</router-link
+        <router-link to="/index">运行总览</router-link><router-link v-if="canViewTraffic" to="/traffic">流量监控</router-link
+        ><router-link to="/traffic/globe">地球星环</router-link><router-link to="/metrics#sites">站点视野</router-link
         ><router-link to="/">SaaS介绍 ↗</router-link>
       </nav>
       <div class="corporate-account">
@@ -28,6 +29,8 @@ import { useRouter, type RouteRecordRaw } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/application/store/modules/user';
 import { usePermissionStore } from '@/application/store/modules/permission';
+import { checkPermi } from '@/application/services/permission';
+const canViewTraffic = computed(() => checkPermi(['ops:site:view']));
 const user = useUserStore(),
   permission = usePermissionStore(),
   router = useRouter(),

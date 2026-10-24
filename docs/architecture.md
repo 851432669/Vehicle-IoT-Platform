@@ -1,6 +1,10 @@
 # 系统架构与技术选型
 
-项目协作分支按ADR-014使用master（稳定/发布、GitHub默认）和dev（日常开发）；本地默认dev，应用架构不变。[分支说明](git-workflow.md)。
+TASK-028 / ADR-015：5173登录主页改为流量座舱，星环地球位于/traffic/globe，原真实指标管理视图保留/metrics。所有新增主机/地区/历史/P95数据先模拟，继续Vue主工程+隔离展示产物，无新增后端采集或业务数据通道；[模型与运行边界](traffic-operations.md)。
+
+TASK-027展示增量：5173 `/traffic` 通过opaque-origin沙箱加载AgentCockpit固定MIT前端源码的独立浏览器预览。React仅为该展示产物的构建依赖，总台主工程保持Vue，不新增Go/Wails运行时、后端、数据库或业务访问；全部数据模拟，来源/构建/消息边界见[效果契约](traffic-observatory.md)。
+
+项目协作按ADR-018使用master（稳定/发布、GitHub默认）、dev（集成）与每任务从最新origin/dev新建的dev-a/...、dev-b/...短分支。A/B均为ZCode，同机A与Codex使用独立worktree，角色配置按worktree隔离。Codex审查通过后squash合dev并维护dev-rNNNN附注标签；用户批准发布后dev→master使用merge commit，正式版本独立维护。目前本地钩子仅防误操作，同账号尚无服务端agent身份隔离；应用架构不变。[分支与版本说明](git-workflow.md)。
 
 TASK-023官网增量：5174新增公开车型目录/详情、产品图文导航、精选轮播与本地公开搜索；六类产品图片核对官网来源并优化为本地素材。仅前端页面路由与公开目录，未新增API、业务表或身份通道；内部工作台按需加载且守卫保留。具体数据/边界见[公开官网契约](../Web/G-BOS/api/contracts/public-website.md)，不改变既有已接受架构决策。
 

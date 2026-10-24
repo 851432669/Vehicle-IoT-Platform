@@ -5,6 +5,14 @@
 产品定位已确认：面向多家企业的 SaaS。首期先做基础平台，采用 RuoYi-Vue-Plus，复用租户、登录和权限；后续阶段按路线图推进。
 
 ## 当前实际状态
+协作规则TASK-034 / ADR-018：A/B均为ZCode，每任务从origin/dev新建dev-a/...或dev-b/...分支，同机与Codex使用不同worktree。Codex审查PR并维护dev-rNNNN集成标签、VERSION及CHANGELOG；正式发布按用户指令执行。[分支与工作区](docs/git-workflow.md)、[版本说明](CHANGELOG.md)。0.1.0为模拟平台首个代码基线，不代表生产上线。
+
+最新TASK-030：流量座舱支持异常红色彗星、节点ATTENTION、地球警戒环、高峰/高延迟琥珀提示、采样中断灰化与绿色恢复过渡。顶部场景可切换体验；已读不解除异常，站点筛选和两页切换保持正确状态。全部为模拟规则，详见[异常视觉与边界](docs/traffic-operations.md)。
+
+最新TASK-028：[5173流量主页](http://127.0.0.1:5173/index)采用飞轮/光纤座舱并替换Agent语义，[地球星环](http://127.0.0.1:5173/traffic/globe)为子页，主机/地区/历史/P95先模拟。两页共用站点/场景/窗口/暂停状态；底部运维事件、吞吐、响应质量、站点与服务器性能。17项测试、71项浏览器检查和生产构建通过，既有49项类型错误无新增；[使用与边界](docs/traffic-operations.md)。原真实指标/metrics与原版参考/traffic/original保留。
+
+最新TASK-027：5173新增[AgentCockpit原版预览](http://127.0.0.1:5173/traffic)，工作台“流量监控”进入。直接复用MIT原版Canvas飞轮/光纤/数据彗星与五面板，保留黑绿/浅色和视觉控制；全部模拟，不监听本机AI/文件或业务数据。概念稿保留/traffic/concept；[构建与边界](docs/traffic-observatory.md)。地球星环版待TASK-028。
+
 最新TASK-023：按用户要求联网收集威驰腾六类官方产品参考图，5174官网首轮补齐产品图文菜单、精选轮播、[车型目录/独立详情](http://127.0.0.1:5174/vehicles)、公开搜索和滚动入场；仅公开目录，不查内部车队。图片/规格边界见[官网契约](Web/G-BOS/api/contracts/public-website.md)。类型/构建、20项前端测试及70项浏览器检查通过，乘用车型/具体参数与支持中心后续完善。
 
 最新TASK-021：G-BOS统一简体中文文案及字体优先级，企业介绍更换三套本地原创场景背景；类型、构建及28项浏览器检查通过。[界面说明](docs/ui-rollout.md)。

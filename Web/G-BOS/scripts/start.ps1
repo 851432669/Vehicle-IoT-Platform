@@ -1,5 +1,6 @@
-param([ValidateSet('backend','frontend','dependencies')][string]$Component = 'backend')
+param([ValidateSet('backend','frontend','dependencies')][string]$Component = 'backend', [switch]$Lan)
 $ErrorActionPreference = 'Stop'
+if ($Lan -and $Component -ne 'frontend') { throw '-Lan applies only to frontend; keep backend and dependencies local.' }
 $siteRoot = Split-Path -Parent $PSScriptRoot
 $repoRoot = Split-Path -Parent (Split-Path -Parent $siteRoot)
 $compose = Join-Path $siteRoot 'backend/dev/compose.yml'
@@ -10,7 +11,8 @@ if ($Component -eq 'dependencies') {
 }
 if ($Component -eq 'frontend') {
     Set-Location (Join-Path $siteRoot 'frontend')
-    & npm.cmd run dev
+    if ($Lan) { & npm.cmd run dev -- --host 0.0.0.0 --strictPort }
+    else { & npm.cmd run dev }
     exit $LASTEXITCODE
 }
 $envFile = Join-Path $repoRoot '.local/gbos/backend.env'
