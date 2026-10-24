@@ -144,6 +144,9 @@
               ><router-link class="detail-link" :to="'/workspace/' + (page.id === 'monitor' ? 'playback' : 'monitor')"
                 >{{ page.id === 'monitor' ? '回放行车轨迹' : '返回监控中心' }} →</router-link
               >
+              <button v-if="canRead && chosen" class="button secondary" type="button" @click="overviewVehicleId = String(chosen.id)">
+                查看车辆详情</button
+              >
               <div class="notice">{{ point?.time ?? '未选择样本' }}<br />此位置是模拟点，不是实际车辆。</div>
             </section>
           </div></template
@@ -201,7 +204,7 @@
                       ><template v-else>{{ format(row, column.key) }}</template>
                     </td>
                     <td class="row-actions">
-                      <button @click="details = row">详情</button
+                      <button @click="openDetails(row)">详情</button
                       ><button v-if="page.id === 'alarms' && row.status === '待确认' && canWrite" @click="act('ackAlarm', row)">确认报警</button
                       ><button v-if="page.id === 'maintenance' && row.status !== '已完成' && canWrite" @click="act('finishMaintenance', row)">
                         完成机务</button
@@ -318,6 +321,7 @@
             </dl>
           </section>
         </div>
+        <VehicleOverviewDrawer :open="overviewVehicleId !== null" :vehicle-id="overviewVehicleId" @close="overviewVehicleId = null" />
       </main>
     </div>
   </div>
@@ -331,6 +335,7 @@ import { useSimulation } from '@/application/gbos/simulation';
 import { apiRequest } from '@/infrastructure/gbos/auth';
 import { pages, filteredRows, csvCell, permission, type Row, type Field } from '@/shared/gbos/catalog';
 import FleetMap from './FleetMap.vue';
+import VehicleOverviewDrawer from './vehicle/VehicleOverviewDrawer.vue';
 import WorkflowPanel from './WorkflowPanel.vue';
 const route = useRoute(),
   router = useRouter(),
@@ -378,6 +383,7 @@ const editing = ref(false),
   roleDeptIds = ref<string[]>([]),
   existingUserRoles = ref<string[]>([]),
   roleScope = ref('1');
+const overviewVehicleId = ref<string | null>(null);
 const passwordTarget = ref<Row | null>(null),
   newPassword = ref('');
 const formReady = ref(true);
@@ -446,6 +452,10 @@ const totals = computed(() => {
 });
 function rowId(row: Row) {
   return String(row.id ?? row.userId ?? row.roleId ?? row.deptId);
+}
+function openDetails(row: Row) {
+  if (page.value.id === 'vehicles') overviewVehicleId.value = rowId(row);
+  else details.value = row;
 }
 function protectedRow(row: Row) {
   return (
@@ -691,6 +701,7 @@ watch(
     passwordTarget.value = null;
     newPassword.value = '';
     details.value = null;
+    overviewVehicleId.value = null;
     error.value = '';
     message.value = '';
     await reload();
