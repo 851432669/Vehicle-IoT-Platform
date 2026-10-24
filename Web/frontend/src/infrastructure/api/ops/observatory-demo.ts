@@ -1,5 +1,5 @@
 /** Synthetic operations data. No requests, visitor IPs, credentials or business payloads. */
-export type ObservationScenario = 'normal' | 'peak' | 'fault' | 'offline';
+export type ObservationScenario = 'normal' | 'peak' | 'latency' | 'fault' | 'offline';
 export type ObservationHealth = 'normal' | 'busy' | 'error' | 'unknown';
 export type LatencyBucket = { upperMs: number; count: number };
 export interface ObservationSite {
@@ -50,6 +50,7 @@ export const OBSERVATION_REGIONS = [
 export const OBSERVATION_SCENARIOS: { id: ObservationScenario; name: string }[] = [
   { id: 'normal', name: '平稳运行' },
   { id: 'peak', name: '访问高峰' },
+  { id: 'latency', name: '高延迟' },
   { id: 'fault', name: '站点异常' },
   { id: 'offline', name: '采集中断' }
 ];
@@ -65,7 +66,8 @@ export function createObservation(tick: number, scenario: ObservationScenario, a
     const wave = 1 + Math.sin(tick * 0.31 + index * 1.6) * 0.19 + Math.sin(tick * 0.079 + index) * 0.08;
     const requests = scenario === 'offline' ? 0 : Math.round(definition.base * wave * (scenario === 'peak' ? 2.8 : 1) * 2);
     const failed = scenario === 'fault' && index === 0;
-    const weights = failed ? [1, 2, 6, 14, 22, 28, 18, 9] : scenario === 'peak' ? [1, 5, 18, 35, 25, 12, 3, 1] : [5, 20, 38, 30, 6, 1, 0, 0];
+    const slow = scenario === 'latency' && index === 0;
+    const weights = failed ? [1, 2, 6, 14, 22, 28, 18, 9] : slow ? [1, 4, 10, 20, 25, 25, 12, 3] : scenario === 'peak' ? [1, 5, 18, 35, 25, 12, 3, 1] : [5, 20, 38, 30, 6, 1, 0, 0];
     const counts = distribute(requests, weights);
     return {
       ...definition,
@@ -73,7 +75,7 @@ export function createObservation(tick: number, scenario: ObservationScenario, a
       responseBytes: requests * (1240 + index * 181),
       errors: Math.round(requests * (failed ? 0.12 : 0.002)),
       histogram: bounds.map((upperMs, i) => ({ upperMs, count: counts[i] })),
-      health: (scenario === 'offline' ? 'unknown' : failed ? 'error' : scenario === 'peak' ? 'busy' : 'normal') as ObservationHealth,
+      health: (scenario === 'offline' ? 'unknown' : failed ? 'error' : slow || scenario === 'peak' ? 'busy' : 'normal') as ObservationHealth,
       regions: distribute(
         requests,
         OBSERVATION_REGIONS.map((region, i) => region.share * (1 + Math.sin(index + i) * 0.2))

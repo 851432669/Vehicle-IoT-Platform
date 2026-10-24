@@ -1,6 +1,8 @@
 # 基础平台开发入口
 
-最后更新：2026-10-22
+最后更新：2026-10-24
+
+TASK-031：已增加前端-Lan启动选项，支持同网络笔记本通过宿主IP访问5173/5174；后端和Docker依赖继续走回环代理。当前地址、命令及排障见[局域网访问](lan-access.md)。
 
 TASK-028：[5173登录主页](http://127.0.0.1:5173/index)为模拟流量座舱，[地球星环](http://127.0.0.1:5173/traffic/globe)为子页；原真实累计指标管理移至/metrics。无需新增数据库/采集服务，新增性能/地区/历史/P95全为模拟。可直接预览[流量版](http://127.0.0.1:5173/agent-cockpit/index.html?view=flow)或[地球版](http://127.0.0.1:5173/agent-cockpit/index.html?view=globe)，原版参考为/agent-cockpit/original.html。Web/frontend执行npm ci后npm run dev即可自动构建展示产物；生产使用npm run build:prod。详见[数据与权限边界](traffic-operations.md)。
 

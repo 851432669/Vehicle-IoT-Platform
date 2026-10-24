@@ -63,7 +63,7 @@
               <span class="intro-entry-mark alternate">G</span>
               <h3>G-BOS 业务站</h3>
               <p>独立的企业车联网平台。<br />业务账号与权限由业务站管理。</p>
-              <a class="corporate-button secondary" href="http://127.0.0.1:5174" target="_blank" rel="noopener noreferrer">打开业务网站 ↗</a>
+              <a class="corporate-button secondary" :href="businessWebsite" target="_blank" rel="noopener noreferrer">打开业务网站 ↗</a>
             </article>
           </div>
         </div>
@@ -74,6 +74,8 @@
 </template>
 <script setup lang="ts">
 import NetworkIllustration from './NetworkIllustration.vue';
+import { gbosWebsiteUrl } from '@/shared/config/site-links';
+const businessWebsite = gbosWebsiteUrl();
 const features = [
   { icon: '↗', title: '站点自主', text: '业务站独立登录和运行，按自身需求组织业务内容。' },
   { icon: '◎', title: '汇总运行视野', text: '总台汇总访问、输出流量、耗时及响应状态，关注运行质量。' },

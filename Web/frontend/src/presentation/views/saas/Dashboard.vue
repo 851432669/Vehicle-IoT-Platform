@@ -85,7 +85,7 @@
             <small>独立网站 · 独立账号与权限</small>
           </div>
         </div>
-        <a href="http://127.0.0.1:5174" target="_blank" rel="noopener noreferrer">独立打开业务网站 ↗</a>
+        <a :href="businessWebsite" target="_blank" rel="noopener noreferrer">独立打开业务网站 ↗</a>
       </div>
       <dl class="total-sample-info">
         <div>
@@ -110,6 +110,8 @@ import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { getGbosMetrics, type SiteMetrics } from '@/infrastructure/api/ops/metrics';
 import TrafficPreview from '@/presentation/components/traffic/TrafficPreview.vue';
 import { checkPermi } from '@/application/services/permission';
+import { gbosWebsiteUrl } from '@/shared/config/site-links';
+const businessWebsite = gbosWebsiteUrl();
 const canViewTraffic = computed(() => checkPermi(['ops:site:view']));
 const metrics = ref<SiteMetrics | null>(null),
   error = ref(''),

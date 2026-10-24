@@ -4,6 +4,8 @@ import landDots from '@/shared/assets/maps/earth-dots.json';
 import { globeArc, globeProject, globeVector, type Vector3 } from '@/shared/utils/globe';
 import { OBSERVATION_REGIONS } from '@/infrastructure/api/ops/observatory-demo';
 import type { selectObservation } from '@/application/services/observatory';
+import type { TrafficAlert } from '@/application/services/traffic-alerts';
+import { alertColor } from './traffic-effects';
 
 type TrafficView = ReturnType<typeof selectObservation>;
 const coastlines = (land as number[][][][]).flatMap((polygon) => polygon.map((ring) => ring.map(([lon, lat]) => globeVector(lon, lat))));
@@ -22,11 +24,11 @@ const stars = Array.from({ length: 180 }, (_, index) => ({
   alpha: 0.12 + (index % 5) * 0.06
 }));
 
-export function GlobeStage({ view, paused, theme }: { view: TrafficView; paused: boolean; theme: string }) {
+export function GlobeStage({ view, paused, theme, alert }: { view: TrafficView; paused: boolean; theme: string; alert: TrafficAlert }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const container = useRef<HTMLDivElement>(null);
-  const settings = useRef({ view, paused, theme });
-  settings.current = { view, paused, theme };
+  const settings = useRef({ view, paused, theme, alert });
+  settings.current = { view, paused, theme, alert };
   const rotation = useRef({ yaw: 105, pitch: 17, zoom: 1, dragging: false, x: 0, y: 0, moved: false, selected: '', dirty: true });
   const hits = useRef<{ x: number; y: number; index: number }[]>([]);
   const [selected, setSelected] = useState('');
@@ -36,7 +38,7 @@ export function GlobeStage({ view, paused, theme }: { view: TrafficView; paused:
   rotating.current = autoRotate;
   useEffect(() => {
     rotation.current.dirty = true;
-  }, [view, theme]);
+  }, [view, theme, alert]);
   function focus(index: number) {
     const region = OBSERVATION_REGIONS[index];
     rotation.current.yaw = region.lon;
@@ -95,6 +97,8 @@ export function GlobeStage({ view, paused, theme }: { view: TrafficView; paused:
         if (!r.dragging && rotating.current) r.yaw += dt * 2.2;
       }
       const dark = state.theme !== 'light';
+      const alerting = state.alert.tone !== 'normal';
+      const warningColor = alertColor(state.alert.tone, dark);
       const cx = width * (width < 700 ? 0.5 : 0.515),
         cy = height * (width < 700 ? 0.35 : 0.51),
         radius = Math.min(height * 0.42, width * (width < 700 ? 0.34 : 0.275)) * r.zoom;
@@ -136,21 +140,23 @@ export function GlobeStage({ view, paused, theme }: { view: TrafficView; paused:
           if (!step) c.moveTo(p.x, p.y);
           else c.lineTo(p.x, p.y);
         }
-        c.strokeStyle = index === 1 ? '#6593ce' : line;
-        c.globalAlpha = front ? 0.52 : 0.2;
-        c.lineWidth = index === 1 ? 0.7 : 1;
+        c.strokeStyle = alerting && index === 1 ? warningColor : index === 1 ? '#6593ce' : line;
+        c.setLineDash(state.alert.tone === 'unknown' ? [5, 10] : []);
+        c.globalAlpha = alerting && index === 1 ? (front ? 0.85 : 0.35) : front ? 0.52 : 0.2;
+        c.lineWidth = index === 1 ? (alerting ? 1.4 : 0.7) : 1;
         c.stroke();
+        c.setLineDash([]);
         if (state.view.available)
           for (let particle = 0; particle < 6; particle++) {
             const t = (time * 0.24 + (particle / 6) * Math.PI * 2 + index) % (Math.PI * 2);
             if (Math.sin(t) >= 0 !== front) continue;
             const p = point(t);
             c.globalAlpha = front ? 0.9 : 0.25;
-            c.fillStyle = index === 1 ? '#8cadfc' : '#a2ffe6';
+            c.fillStyle = alerting && (index === 1 || particle % 3 === 0) ? warningColor : index === 1 ? '#8cadfc' : '#a2ffe6';
             c.shadowBlur = 10;
-            c.shadowColor = line;
+            c.shadowColor = alerting ? warningColor : line;
             c.beginPath();
-            c.arc(p.x, p.y, 1.6, 0, Math.PI * 2);
+            c.arc(p.x, p.y, alerting && index === 1 ? 2.4 : 1.6, 0, Math.PI * 2);
             c.fill();
             c.shadowBlur = 0;
           }
@@ -288,6 +294,15 @@ export function GlobeStage({ view, paused, theme }: { view: TrafficView; paused:
         c.fillText(region.name, p.x + 12, p.y - 8);
       });
       [0, 1, 2].forEach((index) => ring(index, true));
+      if (alerting) {
+        c.strokeStyle = warningColor;
+        c.globalAlpha = 0.22 + Math.sin(time * 2) * 0.08;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(cx, cy, radius * 1.08, time * 0.12, time * 0.12 + Math.PI * 1.6);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
       c.strokeStyle = dark ? '#224357' : '#b1cbd4';
       c.lineWidth = 1;
       for (const direction of [-1, 1]) {
@@ -302,7 +317,7 @@ export function GlobeStage({ view, paused, theme }: { view: TrafficView; paused:
       c.fillStyle = dark ? '#668c9e' : '#416a7b';
       c.font = '8px Consolas,monospace';
       c.textAlign = 'center';
-      c.fillText('REGIONAL AGGREGATES / SYNTHETIC ACCESS ORIGINS', cx, height - 19);
+      c.fillText(alerting ? '站点告警同步 · 星环颜色不表示地区故障定位' : 'REGIONAL AGGREGATES / SYNTHETIC ACCESS ORIGINS', cx, height - 19);
     }
     frame = requestAnimationFrame(paint);
     return () => {

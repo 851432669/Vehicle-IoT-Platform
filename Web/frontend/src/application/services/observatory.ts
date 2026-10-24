@@ -72,7 +72,7 @@ export class ObservatorySession {
     if ([5, 15, 60].includes(minutes)) this.publish({ ...this.state, minutes: minutes as 5 | 15 | 60 });
   }
   setScenario(scenario: ObservationScenario) {
-    if (!['normal', 'peak', 'fault', 'offline'].includes(scenario)) return;
+    if (!['normal', 'peak', 'latency', 'fault', 'offline'].includes(scenario)) return;
     this.publish({ ...this.state, scenario, snapshot: createObservation(this.state.snapshot.tick, scenario, this.state.snapshot.at) });
   }
   setPaused(paused: boolean) {

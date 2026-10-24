@@ -4,6 +4,7 @@ import { DashboardContext } from '../src/context/DashboardContext';
 import { MainStage } from '../src/components/Stage/MainStage';
 import { GlobeStage } from './GlobeStage';
 import { ObservatorySession, selectObservation, type ObservationState } from '@/application/services/observatory';
+import { assessTraffic, updateTrafficAlert } from '@/application/services/traffic-alerts';
 import { OBSERVATION_SITES, OBSERVATION_SCENARIOS, type ObservationScenario } from '@/infrastructure/api/ops/observatory-demo';
 
 const session = new ObservatorySession();
@@ -45,6 +46,7 @@ function OperationsPanels({
 }) {
   const [hostId, setHostId] = useState('edge-01');
   const host = view.hosts.find((host) => host.id === hostId) ?? view.hosts[0];
+  const signal = assessTraffic(view);
   const events = history.slice(-6).reverse();
   return (
     <section className="panels obs-panels" aria-label="流量与服务器模拟指标">
@@ -59,17 +61,9 @@ function OperationsPanels({
           {events.map((event, index) => (
             <li key={event.at}>
               <time>{time(event.at)}</time>
-              <span className={`obs-event-dot ${state.scenario}`} />
+              <span className={`obs-event-dot ${signal.tone}`} />
               <div>
-                <b>
-                  {state.scenario === 'offline'
-                    ? '指标采集中断'
-                    : state.scenario === 'fault' && view.sites.some((site) => site.health === 'error')
-                      ? 'G-BOS 响应异常'
-                      : state.scenario === 'peak'
-                        ? '站点访问高峰'
-                        : ['站点汇总更新', '运行指标采样', '区域分布更新'][index % 3]}
-                </b>
+                <b>{signal.kind !== 'normal' ? signal.title : ['站点汇总更新', '运行指标采样', '区域分布更新'][index % 3]}</b>
                 <small>{event.available ? `${fmt(event.qps)} req/s · ${view.sites.length} 个站点` : '无样本，业务状态待确认'}</small>
               </div>
             </li>
@@ -206,6 +200,11 @@ function TrafficApp() {
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const view = useMemo(() => selectObservation(state.snapshot, state.siteId), [state.snapshot, state.siteId]);
   const history = useMemo(() => session.history(), [state]);
+  const signal = useMemo(() => assessTraffic(view), [view]);
+  const [alert, setAlert] = useState(() => updateTrafficAlert(null, signal, state.siteId, state.snapshot.tick));
+  useEffect(() => {
+    setAlert((previous) => updateTrafficAlert(previous, signal, state.siteId, state.snapshot.tick));
+  }, [signal, state.siteId, state.snapshot.tick]);
   const [mode, setMode] = useState<'flow' | 'globe'>(query.get('view') === 'globe' ? 'globe' : 'flow');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [speed, setSpeed] = useState(1);
@@ -319,6 +318,7 @@ function TrafficApp() {
         ])
       },
       realStageData: {
+        trafficAlert: alert,
         totalEvents: view.requests,
         activeAgents: view.sites.length,
         totalSources: view.sites.length * 3,
@@ -342,13 +342,13 @@ function TrafficApp() {
           id: `HUB-0${index + 1}`,
           name,
           subtitle: ['站点汇总接入', '延迟与响应质量', '运维态势展示'][index],
-          status: view.available ? 'SAMPLING' : 'NO DATA',
+          status: signal.kind === 'normal' ? 'SAMPLING' : signal.kind === 'unknown' ? 'NO DATA' : 'ATTENTION',
           q: 1 - (view.errorPercent ?? 0) / 100,
           eventsCount: view.requests
         }))
       }
     }),
-    [state.snapshot, view, history, theme, paused, speed, hoverHub, impacts]
+    [state.snapshot, view, history, theme, paused, speed, hoverHub, impacts, alert, signal]
   );
   async function fullscreen() {
     try {
@@ -370,7 +370,7 @@ function TrafficApp() {
   ] as const;
   return (
     <DashboardContext.Provider value={context as unknown as NonNullable<React.ComponentProps<typeof DashboardContext.Provider>['value']>}>
-      <div className="obs-app">
+      <div className="obs-app" data-tone={alert.tone} data-condition={signal.kind} data-motion={paused ? 'paused' : 'running'}>
         <header className="obs-header">
           <div className="obs-brand">
             <span>
@@ -404,7 +404,7 @@ function TrafficApp() {
         </header>
         <section className="obs-toolbar">
           <div>
-            <span className={`obs-led ${view.available ? 'normal' : 'unknown'}`} />
+            <span className={`obs-led ${signal.tone === 'critical' ? 'error' : signal.tone === 'warning' ? 'busy' : signal.tone}`} />
             <b>{mode === 'flow' ? '站点流量 · 运行总览' : '全球访问 · 地球星环'}</b>
             <small>
               {view.sites.length} 个站点 / {view.hosts.length} 台关联服务器
@@ -462,7 +462,15 @@ function TrafficApp() {
         </section>
         <section className="obs-metrics" aria-label="当前汇总指标">
           {metrics.map(([name, value, unit, title], index) => (
-            <article key={name} title={title}>
+            <article
+              key={name}
+              title={title}
+              data-alert={
+                (index === 4 && signal.kind === 'error') ||
+                (index === 3 && ['error', 'latency'].includes(signal.kind)) ||
+                (index === 0 && signal.kind === 'surge')
+              }
+            >
               <span>
                 {name}
                 <small>0{index + 1}</small>
@@ -477,15 +485,54 @@ function TrafficApp() {
             </article>
           ))}
         </section>
+        <section className="obs-alert-band" aria-label="流量监控告警" data-acknowledged={alert.acknowledged}>
+          <div className="obs-alert-symbol" aria-hidden="true">
+            {alert.tone === 'normal' || alert.tone === 'recovery' ? '✓' : signal.kind === 'unknown' ? '∅' : '!'}
+          </div>
+          <div className="obs-alert-copy">
+            <span className="obs-alert-code">
+              {alert.tone === 'recovery'
+                ? 'RECOVERY / 信号恢复'
+                : alert.tone === 'normal'
+                  ? 'SYSTEM NOMINAL / 运行平稳'
+                  : signal.kind === 'unknown'
+                    ? 'SIGNAL LOST / 采样缺失'
+                    : 'ATTENTION / 监控关注'}
+            </span>
+            <strong role="status" aria-live="polite">
+              {alert.tone === 'recovery' ? '模拟指标恢复正常 · 持续观察' : signal.title}
+            </strong>
+            <p>{alert.tone === 'recovery' ? '连续采样继续观测，三个新样本后退出恢复提示。' : signal.detail}</p>
+          </div>
+          <div className="obs-alert-actions">
+            <span>演示规则 · {signal.sites.length ? `${signal.sites.length} 个站点需关注` : '当前筛选范围'}</span>
+            {signal.kind !== 'normal' && (
+              <button disabled={alert.acknowledged} onClick={() => setAlert((previous) => ({ ...previous, acknowledged: true }))}>
+                {alert.acknowledged ? '已读 · 持续监控' : '确认已读'}
+              </button>
+            )}
+            {signal.sites.length > 0 && state.siteId === 'all' && <button onClick={() => session.setSite(signal.sites[0])}>定位关注站点 ↗</button>}
+          </div>
+        </section>
         <div className={`obs-main ${mode}`} data-available={view.available}>
           {mode === 'globe' ? (
-            <GlobeStage view={view} paused={paused} theme={theme} />
+            <GlobeStage view={view} paused={paused} theme={theme} alert={alert} />
           ) : (
             <>
               <div className="obs-flow-caption">
                 <span>FLOW INTELLIGENCE / 01</span>
-                <h1>看见每个站点的运行脉搏</h1>
-                <p>站点 → 指标接入 → 汇总监测 → 运维视野</p>
+                <h1>
+                  {signal.kind === 'error'
+                    ? '异常正在穿过流量网络'
+                    : signal.kind === 'latency'
+                      ? '捕捉响应变慢的瞬间'
+                      : signal.kind === 'surge'
+                        ? '访问高峰，保持关注'
+                        : signal.kind === 'unknown'
+                          ? '等待遥测信号恢复'
+                          : '看见每个站点的运行脉搏'}
+                </h1>
+                <p>{signal.kind === 'normal' ? '站点 → 指标接入 → 汇总监测 → 运维视野' : '告警粒子为视觉提示 · 不代表逐请求抓包或攻击判定'}</p>
               </div>
               <div className="stage-wrapper">
                 <MainStage />

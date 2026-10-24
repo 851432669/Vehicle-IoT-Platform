@@ -1,5 +1,6 @@
-param([ValidateSet('backend','frontend','dependencies')][string]$Component = 'backend')
+param([ValidateSet('backend','frontend','dependencies')][string]$Component = 'backend', [switch]$Lan)
 $ErrorActionPreference = 'Stop'
+if ($Lan -and $Component -ne 'frontend') { throw '-Lan applies only to frontend; keep backend and dependencies local.' }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 if ($Component -eq 'dependencies') {
     & docker compose -f (Join-Path $projectRoot 'Web/backend/dev/compose.yml') up -d --wait --wait-timeout 180
@@ -8,7 +9,8 @@ if ($Component -eq 'dependencies') {
 }
 if ($Component -eq 'frontend') {
     Set-Location (Join-Path $projectRoot 'Web/frontend')
-    & npm.cmd run dev
+    if ($Lan) { & npm.cmd run dev -- --host 0.0.0.0 --strictPort }
+    else { & npm.cmd run dev }
     exit $LASTEXITCODE
 }
 $envFile = Join-Path $projectRoot '.local/platform/backend.env'

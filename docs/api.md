@@ -3,6 +3,8 @@
 最后更新：2026-10-22
 
 ## 当前状态
+TASK-030新增高延迟模拟场景、前端TrafficSignal/TrafficAlert与已读/恢复展示；阈值、优先级和刷新重置行为见[异常视觉规则](traffic-operations.md)。无新增HTTP告警确认接口，不写服务端告警状态，不代表生产规则检测。
+
 TASK-028流量主页与星环地球共用前端合成数据模型，服务器/地区/历史/P95未接真实采集，非新增REST契约。父子页面消息/字段/权限见[展示契约](traffic-operations.md)；原GET /ops/sites/gbos与两站白名单保持不变。
 
 TASK-027新增5173 `/traffic` 原版视觉预览与 `/traffic/concept` 概念稿，不新增REST接口。均为显著标注的前端模拟；原版沙箱不持真实凭据、不调用业务API，有限视觉消息协议和本地模型见[效果契约](traffic-observatory.md)。原GET /ops/sites/gbos保持不变；没有把逐条业务请求或车辆位置引入总台。

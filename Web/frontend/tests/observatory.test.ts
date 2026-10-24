@@ -5,7 +5,7 @@ import { globeArc, globeProject, globeVector } from '../src/shared/utils/globe';
 
 describe('synthetic operations consistency', () => {
   it('conserves region and histogram counts for all scenarios and site selections', () => {
-    for (const scene of ['normal', 'peak', 'fault', 'offline'] as const)
+    for (const scene of ['normal', 'peak', 'latency', 'fault', 'offline'] as const)
       for (const tick of [0, 7, 41]) {
         const snapshot = createObservation(tick, scene, 100000);
         for (const site of snapshot.sites) {

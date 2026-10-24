@@ -67,10 +67,18 @@ for (const traffic of [false, true]) {
                 'Quality:': 'Success ratio:'
               };
               for (const [from, to] of Object.entries(replacements)) contents = contents.split(from).join(to);
+              const inject = (anchor, replacement) => {
+                if (contents.split(anchor).length !== 2) throw new Error(`Traffic effect anchor changed: ${anchor}`);
+                contents = contents.replace(anchor, replacement);
+              };
+              contents = `import { drawTrafficEffects } from '../../../browser/traffic-effects';\n` + contents;
+              inject('// 9. Dark Mode Scanline Glitch', `drawTrafficEffects(c, realStageDataRef.current?.trafficAlert, pkts, hubsRef.current, G, t, P.dark, bez);
+      // 9. Dark Mode Scanline Glitch`);
               contents = contents.replace(
                 'const pkts = packetsRef.current;',
                 `const pkts = packetsRef.current;
-          const desired = Math.min(168, Math.max(18, Math.round((realStageDataRef.current?.totalEvents || 0) / 80)));
+          const events = realStageDataRef.current?.totalEvents || 0;
+          const desired = events ? Math.min(168, Math.max(18, Math.round(events / 80))) : 0;
           if (pkts.length > desired) pkts.length = desired;
           while (pkts.length < desired) { const packet = newPacket(true); if (!packet) break; pkts.push(packet); }`
               );
