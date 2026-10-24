@@ -5,6 +5,8 @@
 产品定位已确认：面向多家企业的 SaaS。首期先做基础平台，采用 RuoYi-Vue-Plus，复用租户、登录和权限；后续阶段按路线图推进。
 
 ## 当前实际状态
+最新TASK-038：A/B车辆总览与指标恢复已合dev（dev-r0003/0004）；合并后75项单元测试通过、1项在线用例跳过、56项浏览器检查通过，两站构建通过。总台仍有49项历史类型错误，全项目门禁未通过，下一轮任务暂不分配。[审查与验证](docs/reviews/TASK-038.md)、[复跑方法](docs/qa-platform.md)。本轮未发布master。
+
 协作规则TASK-034 / ADR-018：A/B均为ZCode，每任务从origin/dev新建dev-a/...或dev-b/...分支，同机与Codex使用不同worktree。Codex审查PR并维护dev-rNNNN集成标签、VERSION及CHANGELOG；正式发布按用户指令执行。[分支与工作区](docs/git-workflow.md)、[版本说明](CHANGELOG.md)。0.1.0为模拟平台首个代码基线，不代表生产上线。
 
 最新TASK-030：流量座舱支持异常红色彗星、节点ATTENTION、地球警戒环、高峰/高延迟琥珀提示、采样中断灰化与绿色恢复过渡。顶部场景可切换体验；已读不解除异常，站点筛选和两页切换保持正确状态。全部为模拟规则，详见[异常视觉与边界](docs/traffic-operations.md)。

@@ -55,3 +55,7 @@ G-BOS模拟业务缺少面向车辆的聚合视图。本任务将已存在的车
 集成候选验证：G-BOS 31项单元测试通过；既有auth-live 1项跳过（依赖本地后端及会写入测试档案，未启用）。类型检查0错误、生产构建通过。Chrome fixture检查覆盖车辆/监控两入口、只读/无权限、账号/租户切换、权限撤回、ESC恢复焦点、双向Tab和390px抽屉，交互无业务写请求。浏览器使用合成身份/业务快照，不能作为真实后端多租户授权审计。后续以协调者TASK-038合并后结果为准。
 
 新增改动：application/gbos/simulation.ts、tests/simulation-scope.test.ts；既有simulation.test.ts补齐读取权限fixture。未更改服务端API/数据库/会话协议。
+
+## 合并后回执
+
+PR #8已合dev，dev-r0003；与PR #9集成后的实际e7921af复验：G-BOS31项单测/类型/构建通过，既有auth-live跳过；全仓56项浏览器检查通过。原记录中的浏览器未验证由TASK-038的fixture验收补充，真实后端账号/授权仍未验证。完整[审查结果](../../docs/reviews/TASK-038.md)。

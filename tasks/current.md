@@ -1,23 +1,24 @@
 # 当前开发任务
 
-最后更新：2026-10-24
+最后更新：2026-10-24（Asia/Shanghai）。
 
-- 状态：待分配。
-- 最近完成：[TASK-034：发布与ZCode短任务分支](completed/TASK-034.md)，[Issue #1](https://github.com/851432669/Vehicle-IoT-Platform/issues/1)：PR #2已集成dev，dev-r0001已创建；PR #3已发布master，版本v0.1.0及GitHub Release已创建。dev-r0002用于本轮发布事实回填，不改变正式软件版本。
-- 最近完成：[TASK-033：devA/devB与指定协调者](completed/TASK-033.md)（ADR-017）：开发agent在分配分支提交/推送并提PR；当前对话Codex审查通过后可合dev，发布指令触发时仅由协调者合dev→master。34项离线钩子/安装器检查通过，本机devA/devB已初始化，协调者钩子已安装；本轮规则未提交/推送，远程分支、笔记本安装及服务端身份隔离未验证。
-- 旧方案：[TASK-032：任务短分支约定](completed/TASK-032.md)已被ADR-017替代；直推dev例外和ALLOW_DEV_PUSH不再适用。开发机安装时须指定developer与devA/devB，详见[当前规则](../docs/git-workflow.md)。
-- 最近完成：[TASK-031：局域网网页访问](completed/TASK-031.md)，两站前端-Lan、按访问主机跳转业务站；10.1.10.11:5173/5174及两站验证码代理已宿主自检。另一笔记本实际访问/登录待人工验证，[命令与排障](../docs/lan-access.md)。
-- 最近完成：[TASK-030：异常粒子与告警视觉](completed/TASK-030.md)，REQ-031追加验收：红色彗星/ATTENTION、琥珀高峰/高延迟、断流及恢复，已读不清除异常，筛选与两页状态同步。
-- TASK-030验证：24项测试、36项浏览器检查、最终生产构建和文档检查通过，类型检查49项既有错误无新增。真实采集/登录/后端授权完整回归未验证；这些历史成果已在此前提交/推送，本轮未重跑。
-- 最近提交：[TASK-029：本地版本提交](completed/TASK-029.md)，5b4046b在dev保存TASK-027/028成果，不推送远程。
-- 最近功能：[TASK-028：地球星环与流量主页](completed/TASK-028.md)，REQ-031 / ADR-015；[当前页面、模型与边界](../docs/traffic-operations.md)。
-- 当前：5173/index为保留原飞轮动效的流量主页，/traffic/globe为地球星环子页。服务器/地区/历史/P95全部模拟，站点/场景/窗口/暂停状态共用。/metrics保留真实累计指标及管理入口，/traffic/original与/concept保留参考。
-- 验证：17项测试、71项浏览器检查和Canvas不可用降级、生产构建通过；49项历史类型错误与TASK-027基线一致。真实采集、真实登录/后端授权和多租户完整回归未验证；本轮未改后端或5174。
-- 前次归档：[TASK-027原版浏览器效果](completed/TASK-027.md)。
-- 分支：master稳定/发布、dev集成；每任务从最新origin/dev新建dev-a/...或dev-b/...。A/B均为ZCode，固定devA/devB已被ADR-018替代；[规则](../docs/git-workflow.md)、[工作区交接](../docs/zcode-worktrees.md)。
-- 授权：ZCode可为分配任务提交/推送自身任务分支并提PR；Codex审查通过可合dev；正式版本/日志由Codex维护，发布master以用户批准说明和发布指令触发。本轮发布已获授权，未绕过钩子或直推受控分支。
-- 当前功能：[TASK-023](completed/TASK-023.md)威驰腾官网交互/六类图片；[公开官网契约](../Web/G-BOS/api/contracts/public-website.md)。
-- 后续可按用户反馈调整视觉/交互；真实主机/地区/历史采集协议、权限和存储需要单独确认，不把模拟展示模型直接用作生产API。
-- 后续方向：实车型号参数/素材、乘用车、技术服务/下载、多语言/联系/内容后台、实车/AI/报告。
-- 持续调研：[TASK-012](research/TASK-012.md)，外部站点保持只读。
-- 后续新任务从TASK-035递增，由Codex分配Issue/TASK及执行方。A工作区为.local/worktrees/zcode-a，detached等待实际任务；B电脑安装和两机实际协作尚未验证，不预先堆积任务分支。
+- 当前：TASK-038 / Codex协调者，状态：阻塞（全项目测试门禁）；[完整审查与测试](../docs/reviews/TASK-038.md)。
+- 已完成：A的TASK-036 / Issue #6 / PR #8 → dev-r0003 / 966c77b；B的TASK-037 / Issue #7 / PR #9 → dev-r0004 / e7921af。修复已回填原PR，按最新head校验后squash合dev。[A归档](completed/TASK-036.md)、[B归档](completed/TASK-037.md)。
+- 合并后实际代码：dev/e7921af；总台44项单测通过，G-BOS31项通过/1项auth-live跳过；两站构建、G-BOS类型及相关格式/ESLint通过；20项本轮+36项原大屏浏览器检查通过。
+- 阻塞：总台vue-tsc仍失败，49项历史错误与TASK-030诊断一致，无新增。[逐项清单](../docs/reviews/typecheck-baseline-038.md)。不能宣称全项目测试完全通过。
+- 用户要求测试完全通过再分配下一轮，故A/B当前均待分配，不创建新Issue/任务分支，不继续在已合并任务分支叠加功能。解除条件：修复历史类型问题，重验两站类型/测试/构建及涉及浏览器功能全部通过，再规划与分配。
+- 未验证：真实后端账号权限/完整租户安全、在线auth-live、实车/生产采集、部署与B电脑环境。后端未修改，Maven全量未重跑；无n8n分析/发送。
+- TASK-035规划已保存，[原计划及候选](../docs/next-iteration.md)仅作历史/后续方向，不代表新任务授权或开工。
+- master保持稳定发布基线，VERSION为0.1.0；本轮只集成dev，不发布master。当前记录维护通过[协调者PR #10](https://github.com/851432669/Vehicle-IoT-Platform/pull/10)，对应dev-r0005；同样不直推受控分支。
+- 同机A必须使用.local/worktrees/zcode-a，不能与Codex共用工作目录/暂存区；B使用自己的克隆或worktree。[规则](../docs/git-workflow.md)、[交接](../docs/zcode-worktrees.md)。
+
+## TASK-038验收
+
+- [x] 获取A/B最新PR，检查范围、分支、权限及测试证据，隔离审查环境。
+- [x] 复现6项回归失败，修复并推回原PR；检查敏感信息和最新head。
+- [x] 按head校验合入dev，创建dev-r0003/0004附注标签；在实际合入提交复验。
+- [x] 如实记录成功、失败、跳过和未验证项目，维护归档与版本说明。
+- [ ] 全项目门禁通过：总台49项历史类型错误尚待修复；auth-live等在线范围明确未验证。
+- [ ] 门禁通过后规划并分配下一轮A/B任务；当前不启动。
+
+任务记录暂不移入completed，以保留阻塞与解除条件。后续任务编号从TASK-039递增，尚未分配。
