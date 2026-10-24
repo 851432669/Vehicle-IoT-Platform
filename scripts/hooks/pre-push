@@ -1,0 +1,21 @@
+#!/bin/sh
+# 本地分支保护钩子（TASK-032 / ADR-016）。
+# 直推 master 一律拒绝（仅经 dev→master 的 PR 合入）；直推 dev 需 ALLOW_DEV_PUSH=1 显式确认。
+# 安装：每台机器执行一次 scripts/install-git-hooks.ps1，或 git config core.hooksPath scripts/hooks。
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/master)
+      echo "pre-push: 直推 master 已被拒绝。master 仅经 dev→master 的 PR 审查合入（ADR-016）。" >&2
+      echo "pre-push: 如属知情人工兜底，可 git push --no-verify 绕过，但不改写历史、不强推。" >&2
+      exit 1
+      ;;
+    refs/heads/dev)
+      if [ "$ALLOW_DEV_PUSH" != "1" ]; then
+        echo "pre-push: 直推 dev 需显式确认。常规改动请走任务分支+PR（ADR-016）。" >&2
+        echo "pre-push: 小型文档修正等确需直推时使用：ALLOW_DEV_PUSH=1 git push origin dev" >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+exit 0

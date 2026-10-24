@@ -202,3 +202,13 @@
 - 实施：保留原版飞轮/光纤算法与来源，构建衍生流量版文案/配色/粒子密度，自有Canvas地球使用本地Natural Earth陆地数据；主工程仍Vue，复用既有opaque-origin展示边界，不引入Go/Wails或新业务服务。
 - 保留：/metrics保留原真实累计指标和授权管理，/traffic/original保留原版参考，/traffic/concept保留概念稿。生产采集器、地区来源、直方图及历史持久化另行确认，不把演示模型当生产API。
 - 关联：REQ-031 / TASK-028，[展示契约](traffic-operations.md)。
+
+## ADR-016：任务分支与PR审查的分支协作流程
+- 日期：2026-10-24
+- 状态：已接受
+- 类型：分支与协作流程
+- 确认来源：用户提出master由Codex管理、dev下两台设备各建A/B分支开发feat/fix并提PR的设想；经讨论确认改为按任务划分短命分支、Codex作第一道审查、用户最终审批，用户认可后写入文档。
+- 决定：在ADR-014的master/dev长期分支之上，功能与修复任务从最新dev建立feat/fix/TASK-XXX-描述短命分支，完成后经PR合入dev；任务分支按任务而非机器/助手划分，两台设备可并行使用不同任务分支或推送后接力同一分支。任务分支→dev使用squash merge保持一任务一提交；dev→master发布走PR、merge commit并打tag；线上紧急修复从master拉hotfix分支，合回master后再合入dev。小型纯文档修正可在授权后直接提交dev。
+- 审查与授权：Codex作为PR第一道审查（代码与任务文档一致性）及合并动作执行者，最终审批与合并授权归用户；AI不自动commit/push/merge，与AGENTS.md一致。docs/progress.md与tasks/current.md为共享冲突热点，收尾更新前先同步dev。
+- 实施状态：仅约定与文档更新，未改业务代码。2026-10-24实测免费私有仓库的分支保护与规则集API均403（需Pro或转公开），经用户确认改用版本化pre-push本地钩子：scripts/hooks/pre-push + scripts/install-git-hooks.ps1（每台机器安装一次），直推master拒绝、直推dev需ALLOW_DEV_PUSH=1；台式机已安装并四场景验证。服务端保护待升级Pro后另行配置。
+- 关联：ADR-014，TASK-032，[分支使用说明](git-workflow.md)。
