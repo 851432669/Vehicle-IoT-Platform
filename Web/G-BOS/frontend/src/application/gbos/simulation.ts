@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { apiRequest } from '@/infrastructure/gbos/auth';
-import type { Row, Simulation } from '@/shared/gbos/catalog';
+import { permission, type Row, type Simulation } from '@/shared/gbos/catalog';
 import { useGbosSession } from './session';
 export const useSimulation = defineStore('simulation', () => {
   const data = ref<Simulation | null>(null);
@@ -13,6 +13,12 @@ export const useSimulation = defineStore('simulation', () => {
     const user = useGbosSession().identity?.user;
     return user ? user.tenantId + ':' + user.userName : '';
   }
+  const canRead = () => permission(useGbosSession().identity?.permissions || [], 'gbos:simulation:read');
+  watch(
+    () => [scope(), canRead()],
+    () => reset(),
+    { flush: 'sync' }
+  );
   function reset() {
     generation++;
     data.value = null;
@@ -22,7 +28,7 @@ export const useSimulation = defineStore('simulation', () => {
   }
   async function load() {
     const current = scope();
-    if (!current) {
+    if (!current || !canRead()) {
       reset();
       return;
     }
@@ -33,7 +39,7 @@ export const useSimulation = defineStore('simulation', () => {
     error.value = '';
     try {
       const result = (await apiRequest<Simulation>('/gbos/simulation')).data;
-      if (version === generation && scope() === current) data.value = result;
+      if (version === generation && scope() === current && canRead()) data.value = result;
     } catch (e) {
       if (version === generation) {
         data.value = null;

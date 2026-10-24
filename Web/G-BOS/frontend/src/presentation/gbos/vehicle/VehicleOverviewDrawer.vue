@@ -24,20 +24,44 @@
         <section class="vo-card" aria-label="车辆档案">
           <h3>车辆档案</h3>
           <dl class="vo-grid">
-            <div><dt>车辆编号</dt><dd>{{ text(overview.vehicle.plate) }}</dd></div>
-            <div><dt>当前状态</dt><dd>{{ text(overview.vehicle.status) }}</dd></div>
-            <div><dt>累计里程 km</dt><dd>{{ text(overview.vehicle.mileage) }}</dd></div>
-            <div><dt>SOC %</dt><dd>{{ text(overview.vehicle.soc) }}</dd></div>
+            <div>
+              <dt>车辆编号</dt>
+              <dd>{{ text(overview.vehicle.plate) }}</dd>
+            </div>
+            <div>
+              <dt>当前状态</dt>
+              <dd>{{ text(overview.vehicle.status) }}</dd>
+            </div>
+            <div>
+              <dt>累计里程 km</dt>
+              <dd>{{ text(overview.vehicle.mileage) }}</dd>
+            </div>
+            <div>
+              <dt>SOC %</dt>
+              <dd>{{ text(overview.vehicle.soc) }}</dd>
+            </div>
           </dl>
         </section>
 
         <section class="vo-card" aria-label="关联终端">
           <h3>关联终端</h3>
           <dl v-if="overview.terminal" class="vo-grid">
-            <div><dt>终端名称</dt><dd>{{ text(overview.terminal.name) }}</dd></div>
-            <div><dt>设备编号</dt><dd>{{ text(overview.terminal.serial) }}</dd></div>
-            <div><dt>通信状态</dt><dd>{{ text(overview.terminal.status) }}</dd></div>
-            <div><dt>版本</dt><dd>{{ text(overview.terminal.version) }}</dd></div>
+            <div>
+              <dt>终端名称</dt>
+              <dd>{{ text(overview.terminal.name) }}</dd>
+            </div>
+            <div>
+              <dt>设备编号</dt>
+              <dd>{{ text(overview.terminal.serial) }}</dd>
+            </div>
+            <div>
+              <dt>通信状态</dt>
+              <dd>{{ text(overview.terminal.status) }}</dd>
+            </div>
+            <div>
+              <dt>版本</dt>
+              <dd>{{ text(overview.terminal.version) }}</dd>
+            </div>
           </dl>
           <p v-else class="vo-empty-row">暂无关联终端记录</p>
         </section>
@@ -45,10 +69,22 @@
         <section class="vo-card" aria-label="关联业务人员">
           <h3>关联业务人员</h3>
           <dl v-if="overview.staff" class="vo-grid">
-            <div><dt>姓名</dt><dd>{{ text(overview.staff.name) }}</dd></div>
-            <div><dt>岗位</dt><dd>{{ text(overview.staff.job) }}</dd></div>
-            <div><dt>联系资料</dt><dd>{{ text(overview.staff.phone) }}</dd></div>
-            <div><dt>状态</dt><dd>{{ text(overview.staff.status) }}</dd></div>
+            <div>
+              <dt>姓名</dt>
+              <dd>{{ text(overview.staff.name) }}</dd>
+            </div>
+            <div>
+              <dt>岗位</dt>
+              <dd>{{ text(overview.staff.job) }}</dd>
+            </div>
+            <div>
+              <dt>联系资料</dt>
+              <dd>{{ text(overview.staff.phone) }}</dd>
+            </div>
+            <div>
+              <dt>状态</dt>
+              <dd>{{ text(overview.staff.status) }}</dd>
+            </div>
           </dl>
           <p v-else class="vo-empty-row">暂无关联人员记录</p>
           <p class="vo-note">业务人员是模拟档案，不是登录账号。</p>
@@ -57,12 +93,30 @@
         <section class="vo-card" aria-label="最新定位">
           <h3>最新定位</h3>
           <dl v-if="overview.latestPosition" class="vo-grid">
-            <div><dt>定位时间</dt><dd>{{ text(overview.latestPosition.time) }}</dd></div>
-            <div><dt>速度 km/h</dt><dd>{{ text(overview.latestPosition.speed) }}</dd></div>
-            <div><dt>SOC %</dt><dd>{{ text(overview.latestPosition.soc) }}</dd></div>
-            <div><dt>当日累计 km</dt><dd>{{ text(overview.latestPosition.distanceKm) }}</dd></div>
-            <div><dt>纬度 WGS84</dt><dd>{{ text(overview.latestPosition.lat) }}</dd></div>
-            <div><dt>经度 WGS84</dt><dd>{{ text(overview.latestPosition.lng) }}</dd></div>
+            <div>
+              <dt>定位时间</dt>
+              <dd>{{ text(overview.latestPosition.time) }}</dd>
+            </div>
+            <div>
+              <dt>速度 km/h</dt>
+              <dd>{{ text(overview.latestPosition.speed) }}</dd>
+            </div>
+            <div>
+              <dt>SOC %</dt>
+              <dd>{{ text(overview.latestPosition.soc) }}</dd>
+            </div>
+            <div>
+              <dt>当日累计 km</dt>
+              <dd>{{ text(overview.latestPosition.distanceKm) }}</dd>
+            </div>
+            <div>
+              <dt>纬度 WGS84</dt>
+              <dd>{{ text(overview.latestPosition.lat) }}</dd>
+            </div>
+            <div>
+              <dt>经度 WGS84</dt>
+              <dd>{{ text(overview.latestPosition.lng) }}</dd>
+            </div>
           </dl>
           <p v-else class="vo-empty-row">暂无定位记录</p>
           <p class="vo-note">演示坐标，不是实际车辆位置。</p>
@@ -72,7 +126,8 @@
           <h3>待确认报警（{{ overview.pendingAlarms.length }}）</h3>
           <ul v-if="overview.pendingAlarms.length" class="vo-list">
             <li v-for="alarm in overview.pendingAlarms" :key="String(alarm.id)">
-              <span>{{ text(alarm.name) }}</span><small>{{ text(alarm.level) }} · {{ text(alarm.time) }}</small>
+              <span>{{ text(alarm.name) }}</span
+              ><small>{{ text(alarm.level) }} · {{ text(alarm.time) }}</small>
             </li>
           </ul>
           <p v-else class="vo-empty-row">暂无待确认报警</p>
@@ -82,7 +137,8 @@
           <h3>待处理机务（{{ overview.pendingMaintenance.length }}）</h3>
           <ul v-if="overview.pendingMaintenance.length" class="vo-list">
             <li v-for="item in overview.pendingMaintenance" :key="String(item.id)">
-              <span>{{ text(item.name) }}</span><small>{{ text(item.date) }} · {{ text(item.assignee) }}</small>
+              <span>{{ text(item.name) }}</span
+              ><small>{{ text(item.date) }} · {{ text(item.assignee) }}</small>
             </li>
           </ul>
           <p v-else class="vo-empty-row">暂无待处理机务</p>
@@ -99,6 +155,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { useGbosSession } from '@/application/gbos/session';
+import { permission } from '@/shared/gbos/catalog';
 import { useSimulation } from '@/application/gbos/simulation';
 import { buildVehicleOverview } from '@/application/gbos/vehicle-overview';
 
@@ -106,14 +164,49 @@ const props = defineProps<{ open: boolean; vehicleId: string | null }>();
 const emit = defineEmits<{ close: [] }>();
 const store = useSimulation();
 const panel = ref<HTMLElement | null>(null);
-const overview = computed(() => buildVehicleOverview(store.data, props.vehicleId));
+const session = useGbosSession();
+const overview = computed(() =>
+  permission(session.identity?.permissions || [], 'gbos:simulation:read') ? buildVehicleOverview(store.data, props.vehicleId) : null
+);
+watch(
+  () => [session.identity?.user.tenantId, session.identity?.user.userName, session.identity?.permissions.join(',')],
+  () => {
+    if (props.open) close();
+  },
+  { flush: 'sync' }
+);
 let restoreFocus: HTMLElement | null = null;
+let previousOverflow: string | undefined;
+function releaseModal() {
+  document.removeEventListener('keydown', onKeydown);
+  if (previousOverflow !== undefined) document.body.style.overflow = previousOverflow;
+  previousOverflow = undefined;
+  if (restoreFocus?.isConnected) restoreFocus.focus();
+  restoreFocus = null;
+}
 
 function close() {
   emit('close');
 }
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && props.open) close();
+  if (!props.open) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    close();
+  }
+  if (event.key === 'Tab' && panel.value) {
+    const elements = Array.from(panel.value.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]'));
+    const first = elements[0] || panel.value;
+    const last = elements[elements.length - 1] || panel.value;
+    if (
+      !panel.value.contains(document.activeElement) ||
+      document.activeElement === panel.value ||
+      (event.shiftKey ? document.activeElement === first : document.activeElement === last)
+    ) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
 }
 function text(value: unknown) {
   return value == null || value === '' ? '—' : String(value);
@@ -123,18 +216,18 @@ watch(
   async (open) => {
     if (open) {
       restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
       document.addEventListener('keydown', onKeydown);
       await nextTick();
-      panel.value?.focus();
+      if (props.open) panel.value?.focus();
     } else {
-      document.removeEventListener('keydown', onKeydown);
-      restoreFocus?.focus?.();
-      restoreFocus = null;
+      releaseModal();
     }
   },
   { immediate: true }
 );
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown));
+onBeforeUnmount(releaseModal);
 </script>
 
 <style scoped>
