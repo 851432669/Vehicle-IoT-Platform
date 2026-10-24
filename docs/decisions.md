@@ -205,10 +205,30 @@
 
 ## ADR-016：任务分支与PR审查的分支协作流程
 - 日期：2026-10-24
-- 状态：已接受
+- 状态：已替代（ADR-017）
 - 类型：分支与协作流程
 - 确认来源：用户提出master由Codex管理、dev下两台设备各建A/B分支开发feat/fix并提PR的设想；经讨论确认改为按任务划分短命分支、Codex作第一道审查、用户最终审批，用户认可后写入文档。
 - 决定：在ADR-014的master/dev长期分支之上，功能与修复任务从最新dev建立feat/fix/TASK-XXX-描述短命分支，完成后经PR合入dev；任务分支按任务而非机器/助手划分，两台设备可并行使用不同任务分支或推送后接力同一分支。任务分支→dev使用squash merge保持一任务一提交；dev→master发布走PR、merge commit并打tag；线上紧急修复从master拉hotfix分支，合回master后再合入dev。小型纯文档修正可在授权后直接提交dev。
 - 审查与授权：Codex作为PR第一道审查（代码与任务文档一致性）及合并动作执行者，最终审批与合并授权归用户；AI不自动commit/push/merge，与AGENTS.md一致。docs/progress.md与tasks/current.md为共享冲突热点，收尾更新前先同步dev。
 - 实施状态：仅约定与文档更新，未改业务代码。2026-10-24实测免费私有仓库的分支保护与规则集API均403（需Pro或转公开），经用户确认改用版本化pre-push本地钩子：scripts/hooks/pre-push + scripts/install-git-hooks.ps1（每台机器安装一次），直推master拒绝、直推dev需ALLOW_DEV_PUSH=1；台式机已安装并四场景验证。服务端保护待升级Pro后另行配置。
 - 关联：ADR-014，TASK-032，[分支使用说明](git-workflow.md)。
+
+## ADR-017：devA/devB开发与指定协调者合并
+- 日期：2026-10-24
+- 状态：已替代（ADR-018）
+- 确认来源：用户明确要求master派生dev，A/B电脑开发agent从dev建立devA/devB，可推送各自分支；合dev必须提PR，由当前对话中的Codex审查，没问题即可合并；只有该协调者可执行dev合master。
+- 决定：保留master/dev并采用复用devA/devB分支，取消默认按任务短分支、直推dev小改动例外及hotfix直达master路径；两类PR使用merge commit保留复用分支共同历史。开发agent获授权为明确任务提交/推送自身分支及提PR，不能合并。协调者审查通过已获合dev授权；发布master仍以用户发布指令触发，不因集成自动发布。
+- 审查与同步：任务编号由协调者分配，开发agent维护任务独立记录，协调者汇总共享进度；审查需覆盖范围/边界/测试/文档，合并校验最新head，新增提交重审。共享或已推送分支只合入origin/dev，不rebase或强推。
+- 防护：本地钩子拒绝直推dev/master、删除及非快进；developer只允许自身配置分支，coordinator配置不能代替身份认证。同账号/令牌与可修改钩子不能强制隔离agent；服务端保护和独立身份尚未实施，不改变仓库可见性或购买计划。
+- 实施：本轮只更新规则、安装器、钩子与本地检查，不自动提交/推送本轮规则、不创建远程devA/devB，也不合并或发布现有分支。下一步按授权共享规则、两机安装钩子并验证首个PR。
+- 关联：替代ADR-016，扩展ADR-014；TASK-033，[分支说明](git-workflow.md)。
+
+## ADR-018：ZCode短任务分支、worktree与双层版本记录
+- 日期：2026-10-24
+- 状态：已接受
+- 确认来源：用户明确要求当前项目提交并发布master，说明A/B均为ZCode且A与Codex同目录；指定dev-a/fix/<Issue号>-描述、dev-b/test/...，每任务从最新origin/dev新建，不保留固定devA/devB；Codex审查PR、统一维护每次dev集成编号及正式版本说明。
+- 决定：master/dev保留；ZCode A/B各自一个短任务分支、一个待合并任务。任务PR→dev采用squash，合入后Codex为实际合入提交创建递增dev-rNNNN附注标签；正式发布单独经dev→master merge commit并创建vX.Y.Z附注标签。VERSION/CHANGELOG/docs/releases由Codex维护，正式修复patch、小功能minor。首次基线采用0.1.0，用户本次明确发布指令为授权依据。
+- 隔离：同机A必须用独立worktree，B使用自身克隆；Git对象和一般配置共享，启用extensions.worktreeConfig，将角色、agent和hooksPath写入worktree配置，不用--local共享角色。工作目录不共享未跟踪凭据/依赖或构建产物，端口/数据库并发需另行协调。
+- 授权：开发者可提交/推送自身前缀任务分支与提PR，不合并、不维护版本或发布标签；Codex审查最新head和开发说明通过可合dev，master发布需用户批准。共用GitHub身份和本地钩子仍不等于服务端强制身份隔离，不擅自升级计划或公开仓库。
+- 本次实施：包括TASK-033未提交规则，更新钩子/安装器/离线测试、版本及说明；经维护PR集成dev并创建dev-r0001，再发布master的0.1.0代码基线。A的worktree准备在忽略的.local/worktrees/zcode-a，初始detached等待实际任务，不编造Issue或提前开发业务。
+- 关联：替代ADR-017；TASK-034，Issue #1，[分支与版本说明](git-workflow.md)。

@@ -1,21 +1,54 @@
 #!/bin/sh
-# 本地分支保护钩子（TASK-032 / ADR-016）。
-# 直推 master 一律拒绝（仅经 dev→master 的 PR 合入）；直推 dev 需 ALLOW_DEV_PUSH=1 显式确认。
-# 安装：每台机器执行一次 scripts/install-git-hooks.ps1，或 git config core.hooksPath scripts/hooks。
+# ADR-018: worktree-scoped mistake prevention, not authentication.
+enabled=$(git config --local --get extensions.worktreeConfig 2>/dev/null || :)
+role=$(git config --worktree --get vehicleiot.role 2>/dev/null || :)
+agent=$(git config --worktree --get vehicleiot.agent 2>/dev/null || :)
+zero=0000000000000000000000000000000000000000
 while read -r local_ref local_sha remote_ref remote_sha; do
   case "$remote_ref" in
-    refs/heads/master)
-      echo "pre-push: 直推 master 已被拒绝。master 仅经 dev→master 的 PR 审查合入（ADR-016）。" >&2
-      echo "pre-push: 如属知情人工兜底，可 git push --no-verify 绕过，但不改写历史、不强推。" >&2
-      exit 1
-      ;;
-    refs/heads/dev)
-      if [ "$ALLOW_DEV_PUSH" != "1" ]; then
-        echo "pre-push: 直推 dev 需显式确认。常规改动请走任务分支+PR（ADR-016）。" >&2
-        echo "pre-push: 小型文档修正等确需直推时使用：ALLOW_DEV_PUSH=1 git push origin dev" >&2
-        exit 1
-      fi
-      ;;
+    refs/heads/master|refs/heads/dev)
+      echo "pre-push: dev/master accept reviewed PR merges only (ADR-018); direct push denied." >&2
+      exit 1 ;;
   esac
+  if [ "$enabled" != "true" ]; then
+    echo "pre-push: enable worktree-scoped roles with install-git-hooks.ps1 first." >&2
+    exit 1
+  fi
+  case "$role" in
+    developer)
+      case "$agent" in a|b) ;; *) echo "pre-push: configure the assigned ZCode agent (a or b)." >&2; exit 1 ;; esac
+      if ! printf '%s\n' "$remote_ref" | grep -Eq "^refs/heads/dev-$agent/(feat|fix|docs|refactor|test|chore)/[1-9][0-9]*-[a-z0-9][a-z0-9-]*$"; then
+        echo "pre-push: ZCode $agent may only push dev-$agent/<type>/<issue>-<description>." >&2
+        exit 1
+      fi ;;
+    coordinator) ;;
+    *) echo "pre-push: local role is unconfigured; install the hooks for your assigned role first." >&2; exit 1 ;;
+  esac
+  if [ "$local_sha" = "$zero" ]; then
+    echo "pre-push: ref deletion is disabled by the local collaboration policy." >&2
+    exit 1
+  fi
+  case "$remote_ref" in
+    refs/tags/*)
+      if [ "$remote_sha" != "$zero" ] && [ "$remote_sha" != "$local_sha" ]; then
+        echo "pre-push: existing release tags must not be moved." >&2
+        exit 1
+      fi ;;
+  esac
+  if [ "$role" = "developer" ]; then
+    base=$(git merge-base refs/remotes/origin/dev "$local_sha" 2>/dev/null) || {
+      echo "pre-push: fetch origin/dev before pushing a task branch." >&2
+      exit 1
+    }
+    version_changes=$(git diff --name-only "$base" "$local_sha" -- VERSION CHANGELOG.md docs/releases) || exit 1
+    if [ -n "$version_changes" ]; then
+      echo "pre-push: VERSION, CHANGELOG.md and docs/releases are maintained by the Codex coordinator." >&2
+      exit 1
+    fi
+  fi
+  if [ "$remote_sha" != "$zero" ] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "pre-push: non-fast-forward update denied; fetch origin and merge without rewriting shared history." >&2
+    exit 1
+  fi
 done
 exit 0

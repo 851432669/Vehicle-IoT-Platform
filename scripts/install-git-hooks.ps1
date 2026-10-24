@@ -1,11 +1,31 @@
-# 安装本地分支保护钩子（TASK-032 / ADR-016）。
-# 将 git hooks 目录指向仓库内 scripts/hooks；每台机器（台式机/笔记本）克隆后各执行一次。
-# 效果：直推 master 一律拒绝；直推 dev 需要 ALLOW_DEV_PUSH=1 显式确认。
+# Worktree configuration is a mistake guard, not proof of the assigned identity.
+param(
+    [ValidateSet('developer','coordinator')][string]$Role = 'developer',
+    [ValidateSet('a','b')][string]$Agent
+)
+$ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
-git -C $repoRoot config core.hooksPath scripts/hooks
-if ($LASTEXITCODE -ne 0) {
-  Write-Error "git config 失败，请确认已安装 Git 且在仓库内运行。"
-  exit 1
+if ($Role -eq 'developer' -and -not $Agent) { throw 'Provide the assigned ZCode agent: -Agent a or -Agent b.' }
+if ($Role -eq 'coordinator' -and $Agent) { throw 'Agent applies only to the developer role.' }
+$previousPath = git -C $repoRoot config --get core.hooksPath
+if ($previousPath -and $previousPath -ne 'scripts/hooks') { throw 'A different hooksPath is already configured; inspect and preserve it before installing.' }
+if ((git -C $repoRoot config --local --get core.worktree) -or (git -C $repoRoot config --local --get core.bare) -eq 'true') { throw 'Move repository-specific core.worktree/core.bare configuration before enabling worktreeConfig.' }
+git -C $repoRoot config --local extensions.worktreeConfig true
+if ($LASTEXITCODE -ne 0) { throw 'Cannot enable per-worktree configuration.' }
+git -C $repoRoot config --worktree core.hooksPath scripts/hooks
+if ($LASTEXITCODE -ne 0) { throw 'Cannot configure hooksPath.' }
+git -C $repoRoot config --worktree vehicleiot.role $Role
+if ($LASTEXITCODE -ne 0) { throw 'Cannot configure local role.' }
+if ($Role -eq 'developer') {
+    git -C $repoRoot config --worktree vehicleiot.agent $Agent.ToLowerInvariant()
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot configure assigned branch.' }
+} else {
+    git -C $repoRoot config --worktree --unset-all vehicleiot.agent 2>$null
+    if ($LASTEXITCODE -notin 0,5) { throw 'Cannot clear obsolete branch assignment.' }
 }
-Write-Host "已安装 pre-push 钩子：core.hooksPath=scripts/hooks"
-Write-Host "直推 master 将被拒绝；直推 dev 需要 ALLOW_DEV_PUSH=1。详见 docs/git-workflow.md。"
+foreach ($key in @('vehicleiot.role','vehicleiot.agent','vehicleiot.developmentBranch')) {
+    git -C $repoRoot config --local --unset-all $key 2>$null
+    if ($LASTEXITCODE -notin 0,5) { throw 'Cannot remove obsolete shared role configuration.' }
+}
+Write-Output "Worktree hooks installed for role=$Role agent=$Agent. Direct dev/master pushes are denied; local role settings are not authentication."
+exit 0

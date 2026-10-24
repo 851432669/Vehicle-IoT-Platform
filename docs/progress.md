@@ -3,6 +3,10 @@
 最后更新：2026-10-24
 
 ## 当前阶段
+TASK-034进行中：按用户明确授权发布当前项目到master，采用ADR-018替代固定devA/devB：ZCode A/B每任务使用dev-a/...、dev-b/...，同机A与Codex独立worktree；Git角色配置改为worktree级。Codex统一维护开发集成dev-r0001和首次正式代码基线0.1.0的VERSION/CHANGELOG/附注标签；本轮维护PR及发布PR正在准备，真实生产部署仍不在本次范围。
+
+最新TASK-033：用户明确改为master→dev→devA/devB的设备/agent复用分支模型（ADR-017，替代ADR-016）。开发agent可为分配任务提交/推送自己分支及提PR；当前对话Codex为指定协调者，审查通过即可合dev，发布指令触发时仅由协调者执行dev→master。两类PR采用merge commit；取消直推dev例外，统一编号分配和进度汇总，已推送分支不rebase。本地钩子按角色/分支防误操作，34项离线检查通过（包含真实Git向本地裸仓库推送）；本机devA/devB初始化、协调者钩子已安装。本轮文档/钩子未提交推送，远程devA/devB与首个PR、笔记本安装、独立GitHub身份/服务端保护未验证；没有实际合并或发布。[当前规则](git-workflow.md)、[归档](../tasks/completed/TASK-033.md)，下一TASK-034。
+
 最新TASK-032：按用户确认将分支管理细化为任务分支+PR流程（ADR-016）：master/dev长期分支不变，功能/修复任务从最新dev建立feat/fix/TASK-XXX短命分支，PR经Codex第一道审查、用户最终审批后squash合入dev；发布dev→master走PR并打tag。任务分支按任务不按机器划分，两台设备可并行或经GitHub接力；小型纯文档修正可授权后直接提交dev。GitHub分支保护待配置。仅文档变更，未改业务代码，未提交/推送，[分支约定](git-workflow.md)、[归档](../tasks/completed/TASK-032.md)。当前待分配，下一TASK-033。
 
 最新TASK-031：核实Docker依赖仅回环绑定，起初两站网页/后端未运行。增加前端-Lan启动参数并启动两站，5173/5174监听0.0.0.0，后端8080/8081及项目Docker数据库/Redis仍127.0.0.1；跨站按钮按浏览器主机跳转，保留用户已有Vite配置修改。宿主通过10.1.10.11完成6项HTTP与Chrome页面/验证码/链接检查，未更改现有关闭的Windows防火墙。另一笔记本访问和真实跨设备登录未验证；[局域网说明](lan-access.md)、[归档](../tasks/completed/TASK-031.md)。当前待分配，下一TASK-032；本轮未提交/推送，未重跑全量生产构建或业务测试。

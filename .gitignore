@@ -24,3 +24,6 @@ Thumbs.db
 
 # 本机环境设置备份与执行结果
 /.local/
+
+# Local editor backup retained on this machine, not part of the application.
+/Web/frontend/vite.config.ts.bak
