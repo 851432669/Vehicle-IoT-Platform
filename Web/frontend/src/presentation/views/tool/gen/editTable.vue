@@ -179,7 +179,7 @@ const close = () => {
     redirectedFrom: undefined,
     query: { t: Date.now().toString(), pageNum: route.query.pageNum }
   };
-  proxy?.$tab.closeOpenPage(obj);
+  proxy?.$tab.closeOpenPage({ path: obj.path || '/', query: obj.query, hash: obj.hash });
 };
 
 (async () => {

@@ -24,3 +24,11 @@ node scripts/qa/platform-review.cjs
 QA_TOTAL_URL、QA_GBOS_URL可覆盖本地测试地址；脚本会拦截/dev-api，不填客户/生产地址。不输入真实账号、Token或客户数据。QA_OUTPUT默认.local/qa-platform，保存逐项JSON及390px截图；失败返回非0。20项断言覆盖车辆详情和指标恢复/授权/陈旧状态，需另行跑既有大屏回归及单元测试。
 
 auth-live默认跳过；启用前另行准备隔离后端、测试账号和数据清理，它会创建/修改/删除人员测试档案。当前审查未启用。完整结果见[审查记录](reviews/TASK-038.md)。
+
+## TASK-039旧组件回归
+
+2026-10-26起总台历史49项类型错误已修复，当前候选两站类型0错误；上文历史失败描述保留作前序记录，实际状态见[TASK-039](reviews/TASK-039.md)。
+
+在上述5183服务启动后，用相同PLAYWRIGHT_MODULE/CHROME_PATH运行node scripts/qa/typecheck-regression.cjs；输出目录可用QA_OUTPUT覆盖。测试通过Vite加载Web/frontend/tests/browser/legacy-harness.js来挂载真实旧组件，29项断言；API全部拦截为合成fixture，批量删除只验证拦截到的URL，不访问真实服务。该helper不是产品路由，不能连接客户/生产地址。
+
+单元测试可用vitest run --maxWorkers=1避免同机冷启动资源竞争；保留原超时和全部断言，auth-live仍按既有配置跳过。Canvas像素测试曾首轮失败、独立复跑通过，需保留日志并继续治理时序敏感，不应仅增加固定sleep或反复重试冒充修复。

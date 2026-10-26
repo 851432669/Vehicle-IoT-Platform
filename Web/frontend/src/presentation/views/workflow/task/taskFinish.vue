@@ -93,7 +93,7 @@ const queryFormRef = ref<ElFormInstance>();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status'));
 const { wf_task_status } = toRefs<any>(proxy?.useDict('wf_task_status'));
-import UserSelect from '@/presentation/components/UserSelect';
+import UserSelect from '@/presentation/components/UserSelect/index.vue';
 import { ref } from 'vue';
 import { UserVO } from '@/infrastructure/api/system/user/types';
 
@@ -177,7 +177,7 @@ const userSelectCallBack = (data: UserVO[]) => {
   if (data && data.length > 0) {
     userSelectCount.value = data.length;
     selectUserIds.value = data.map((item) => item.userId);
-    queryParams.value.createByIds = selectUserIds.value;
+    queryParams.value.createByIds = selectUserIds.value.map(String);
   }
 };
 onMounted(() => {

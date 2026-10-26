@@ -45,16 +45,24 @@
                 <el-button v-hasPermi="['workflow:definition:add']" type="primary" icon="Plus" @click="handleAdd()">添加</el-button>
               </el-col>
               <el-col :span="1.5">
-                <el-button v-hasPermi="['workflow:definition:edit']" type="success" icon="Edit" :disabled="single" @click="handleUpdate()">修改</el-button>
+                <el-button v-hasPermi="['workflow:definition:edit']" type="success" icon="Edit" :disabled="single" @click="handleUpdate()"
+                  >修改</el-button
+                >
               </el-col>
               <el-col :span="1.5">
-                <el-button v-hasPermi="['workflow:definition:remove']" type="danger" icon="Delete" :disabled="multiple" @click="handleDelete()">删除</el-button>
+                <el-button v-hasPermi="['workflow:definition:remove']" type="danger" icon="Delete" :disabled="multiple" @click="handleDelete()"
+                  >删除</el-button
+                >
               </el-col>
               <el-col :span="1.5">
-                <el-button v-hasPermi="['workflow:definition:import']" type="primary" icon="UploadFilled" @click="uploadDialog.visible = true">部署流程文件</el-button>
+                <el-button v-hasPermi="['workflow:definition:import']" type="primary" icon="UploadFilled" @click="uploadDialog.visible = true"
+                  >部署流程文件</el-button
+                >
               </el-col>
               <el-col :span="1.5">
-                <el-button v-hasPermi="['workflow:definition:export']" type="warning" icon="Download" :disabled="single" @click="handleExportDef">导出</el-button>
+                <el-button v-hasPermi="['workflow:definition:export']" type="warning" icon="Download" :disabled="single" @click="handleExportDef"
+                  >导出</el-button
+                >
               </el-col>
               <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
             </el-row>
@@ -93,21 +101,61 @@
                 <template #default="scope">
                   <el-row :gutter="10" class="mb8">
                     <el-col :span="1.5">
-                      <el-button v-hasPermi="['workflow:definition:remove']" link type="primary" size="small" icon="Delete" @click="handleDelete(scope.row)">删除流程</el-button>
+                      <el-button
+                        v-hasPermi="['workflow:definition:remove']"
+                        link
+                        type="primary"
+                        size="small"
+                        icon="Delete"
+                        @click="handleDelete(scope.row)"
+                        >删除流程</el-button
+                      >
                     </el-col>
                     <el-col :span="1.5">
-                      <el-button v-hasPermi="['workflow:definition:copy']" link type="primary" size="small" icon="CopyDocument" @click="handleCopyDef(scope.row)">复制流程</el-button>
+                      <el-button
+                        v-hasPermi="['workflow:definition:copy']"
+                        link
+                        type="primary"
+                        size="small"
+                        icon="CopyDocument"
+                        @click="handleCopyDef(scope.row)"
+                        >复制流程</el-button
+                      >
                     </el-col>
                   </el-row>
                   <el-row :gutter="10" class="mb8">
                     <el-col :span="1.5">
-                      <el-button v-hasPermi="['workflow:definition:query']" link type="primary" v-if="scope.row.isPublish === 0" icon="Pointer" size="small" @click="design(scope.row)"
+                      <el-button
+                        v-hasPermi="['workflow:definition:query']"
+                        link
+                        type="primary"
+                        v-if="scope.row.isPublish === 0"
+                        icon="Pointer"
+                        size="small"
+                        @click="design(scope.row)"
                         >流程设计</el-button
                       >
-                      <el-button v-hasPermi="['workflow:definition:query']" link type="primary" v-else icon="View" size="small" @click="designView(scope.row)">查看流程</el-button>
+                      <el-button
+                        v-hasPermi="['workflow:definition:query']"
+                        link
+                        type="primary"
+                        v-else
+                        icon="View"
+                        size="small"
+                        @click="designView(scope.row)"
+                        >查看流程</el-button
+                      >
                     </el-col>
                     <el-col v-if="scope.row.isPublish !== 1" :span="1.5">
-                      <el-button v-hasPermi="['workflow:definition:publish']" link type="primary" size="small" icon="CircleCheck" @click="handlePublish(scope.row)">发布流程</el-button>
+                      <el-button
+                        v-hasPermi="['workflow:definition:publish']"
+                        link
+                        type="primary"
+                        size="small"
+                        icon="CircleCheck"
+                        @click="handlePublish(scope.row)"
+                        >发布流程</el-button
+                      >
                     </el-col>
                   </el-row>
                 </template>
@@ -208,7 +256,18 @@
 </template>
 
 <script setup name="processDefinition" lang="ts">
-import { listDefinition, deleteDefinition, active, importDef, unPublishList, publish, add, edit, getInfo, copy } from '@/infrastructure/api/workflow/definition';
+import {
+  listDefinition,
+  deleteDefinition,
+  active,
+  importDef,
+  unPublishList,
+  publish,
+  add,
+  edit,
+  getInfo,
+  copy
+} from '@/infrastructure/api/workflow/definition';
 import { categoryTree } from '@/infrastructure/api/workflow/category';
 import { CategoryTreeVO } from '@/infrastructure/api/workflow/category/types';
 import { FlowDefinitionQuery, FlowDefinitionVo, FlowDefinitionForm } from '@/infrastructure/api/workflow/definition/types';
@@ -353,7 +412,7 @@ const handleSelectionChange = (selection: any) => {
 const getPageList = async () => {
   const query = proxy.$route.query;
   if (query.activeName) {
-    activeName.value = query.activeName;
+    activeName.value = Array.isArray(query.activeName) ? query.activeName[0] || '0' : query.activeName;
     proxy.$route.query.activeName = '';
   }
   if (activeName.value === '0') {
@@ -462,7 +521,7 @@ const design = async (row: FlowDefinitionVo) => {
     path: `/workflow/design/index`,
     query: {
       definitionId: row.id,
-      disabled: false,
+      disabled: 'false',
       activeName: activeName.value
     }
   });
@@ -477,7 +536,7 @@ const designView = async (row: FlowDefinitionVo) => {
     path: `/workflow/design/index`,
     query: {
       definitionId: row.id,
-      disabled: true,
+      disabled: 'true',
       activeName: activeName.value
     }
   });
@@ -493,7 +552,7 @@ const reset = () => {
 const handleAdd = async () => {
   reset();
   if (queryParams.value.category != '') {
-    form.value.category = queryParams.value.category;
+    form.value.category = queryParams.value.category == null ? '' : String(queryParams.value.category);
   }
   form.value.modelValue = 'CLASSICS';
   form.value.formCustom = 'N';
@@ -521,8 +580,7 @@ const handleSubmit = async () => {
   defFormRef.value.validate(async (valid: boolean) => {
     if (valid) {
       loading.value = true;
-      const ext = {};
-      ext.autoPass = autoPass.value;
+      const ext = { autoPass: autoPass.value };
       form.value.ext = JSON.stringify(ext);
       if (form.value.id) {
         await edit(form.value).finally(() => (loading.value = false));
