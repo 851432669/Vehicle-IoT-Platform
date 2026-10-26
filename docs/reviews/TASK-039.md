@@ -3,7 +3,7 @@
 - 日期：2026-10-26（Asia/Shanghai）。负责人：Codex协调者。
 - Issue：[#11](https://github.com/851432669/Vehicle-IoT-Platform/issues/11)。
 - 分支：codex/TASK-039-typecheck-repair，从origin/dev / 1188e88建立；[PR #12](https://github.com/851432669/Vehicle-IoT-Platform/pull/12)。
-- 状态：代码验收通过，等待PR合入后的最终回执；开发集成编号dev-r0006，合入提交以附注标签为准。
+- 状态：已完成；PR #12 / dev-r0006已合入并复验，实际提交e88e6db，最终回执见文末。
 - 用户授权：修完49项历史类型错误，验证后更新dev版本并添加日志；不发布master。
 
 ## 基线与修复
@@ -46,3 +46,13 @@
 未验证：既有在线auth-live（依赖隔离后端且会写测试人员档案）、真实后端账号/租户完整安全审计、生产部署、实车/生产采集器、B电脑环境及未修改后端的Maven全量测试。因此结论限定于本轮前端离线类型/测试/构建/合成浏览器门禁，不是生产验收。
 
 TASK-038的类型阻塞由本次解除；按用户前序要求，实际合并后门禁通过再规划A/B下一轮，不在待验证时启动新功能。
+
+## 2026-10-26最终集成回执
+
+PR #12已按head 359c53d536256859dea579a983a0d555e7687ee1校验后squash合入dev，实际提交e88e6dbe5dd9598ba991e469cd226258dd43f253；dev-r0006附注标签已推送。实际合入树与候选在Web/frontend、Web/G-BOS/frontend及原QA脚本完全一致；两站构建复用该同一应用树的通过结果。
+
+合并后重跑：总台vue-tsc与G-BOS typecheck均0错误，总台44项/G-BOS31项单测通过，既有auth-live 1项跳过；旧组件29项、平台20项浏览器通过。旧大屏脚本首轮出现未加载iframe的undefined访问，已改FrameLocator等待；像素检查补充fonts.ready与两次requestAnimationFrame绘制就绪，保留全部原功能/像素断言。就绪修正版36项连续两次通过，0运行时错误，并固化为scripts/qa/observatory-alerts.cjs；不是提高超时、减少断言或修改生产Canvas来隐藏失败。合计85项独立浏览器检查通过。复跑方法见docs/qa-platform.md。
+
+本次前端离线门禁已解除，TASK-038后续规划完成：A领取TASK-040 / Issue #13（历史回放时间筛选），B领取TASK-041 / Issue #14（真实汇总指标契约设计，仅候选文档）；均待开始，从最新origin/dev建新短任务分支。没有替A/B创建工作分支或启动业务开发。下一任务从TASK-042编号。
+
+最终验收/脚本/分工通过协调者独立PR回填，开发集成dev-r0007；该回填不修改应用源码。master仍68b0227，VERSION仍0.1.0，未创建正式发布。在线认证、真实后端授权/租户安全、实车/生产采集/部署、B电脑环境及Maven全量仍未验证。
