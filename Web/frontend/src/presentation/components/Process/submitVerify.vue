@@ -152,7 +152,7 @@ import {
   currentTaskAllUser,
   getNextNodeList
 } from '@/infrastructure/api/workflow/task';
-import UserSelect from '@/presentation/components/UserSelect';
+import UserSelect from '@/presentation/components/UserSelect/index.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 import { FlowCopyVo, FlowTaskVO, TaskOperationBo } from '@/infrastructure/api/workflow/task/types';

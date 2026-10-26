@@ -50,7 +50,9 @@
           <template #header>
             <el-row :gutter="10" class="mb8">
               <el-col :span="1.5">
-                <el-button v-hasPermi="['workflow:instance:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete">删除</el-button>
+                <el-button v-hasPermi="['workflow:instance:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()"
+                  >删除</el-button
+                >
               </el-col>
               <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
             </el-row>
@@ -75,7 +77,14 @@
               <el-table-column align="center" prop="version" label="版本号" width="90">
                 <template #default="scope"> v{{ scope.row.version }}.0</template>
               </el-table-column>
-              <el-table-column v-if="tab === 'running'" v-hasPermi="['workflow:instance:active']" align="center" prop="isSuspended" label="状态" min-width="70">
+              <el-table-column
+                v-if="tab === 'running'"
+                v-hasPermi="['workflow:instance:active']"
+                align="center"
+                prop="isSuspended"
+                label="状态"
+                min-width="70"
+              >
                 <template #default="scope">
                   <el-tag v-if="!scope.row.isSuspended" type="success">激活</el-tag>
                   <el-tag v-else type="danger">挂起</el-tag>
@@ -104,15 +113,27 @@
                       </el-popover>
                     </el-col>
                     <el-col :span="1.5">
-                      <el-button v-hasPermi="['workflow:instance:remove']" type="danger" size="small" icon="Delete" @click="handleDelete(scope.row)">删除 </el-button>
+                      <el-button v-hasPermi="['workflow:instance:remove']" type="danger" size="small" icon="Delete" @click="handleDelete(scope.row)"
+                        >删除
+                      </el-button>
                     </el-col>
                   </el-row>
                   <el-row :gutter="10" class="mb8">
                     <el-col :span="1.5">
-                      <el-button v-hasPermi="['workflow:instance:query']" type="primary" size="small" icon="View" @click="handleView(scope.row)">查看</el-button>
+                      <el-button v-hasPermi="['workflow:instance:query']" type="primary" size="small" icon="View" @click="handleView(scope.row)"
+                        >查看</el-button
+                      >
                     </el-col>
                     <el-col :span="1.5">
-                      <el-button v-hasPermi="['workflow:instance:variableQuery']" type="primary" size="small" icon="Document" @click="handleInstanceVariable(scope.row)"> 变量 </el-button>
+                      <el-button
+                        v-hasPermi="['workflow:instance:variableQuery']"
+                        type="primary"
+                        size="small"
+                        icon="Document"
+                        @click="handleInstanceVariable(scope.row)"
+                      >
+                        变量
+                      </el-button>
                     </el-col>
                   </el-row>
                 </template>
@@ -193,6 +214,7 @@ import {
   updateVariable
 } from '@/infrastructure/api/workflow/instance';
 import { categoryTree } from '@/infrastructure/api/workflow/category';
+import type { TabsPaneContext } from 'element-plus';
 import { CategoryTreeVO } from '@/infrastructure/api/workflow/category/types';
 import { FlowInstanceQuery, FlowInstanceVO } from '@/infrastructure/api/workflow/instance/types';
 import workflowCommon from '@/infrastructure/api/workflow/workflowCommon';
@@ -241,19 +263,13 @@ const processDefinitionName = ref();
 // 模型定义表格数据
 const processInstanceList = ref<FlowInstanceVO[]>([]);
 const processDefinitionHistoryList = ref<Array<any>>([]);
-const categoryOptions = ref<CategoryOption[]>([]);
+const categoryOptions = ref<CategoryTreeVO[]>([]);
 const categoryName = ref('');
 
 const processDefinitionDialog = reactive<DialogOption>({
   visible: false,
   title: '流程定义'
 });
-
-type CategoryOption = {
-  id: string;
-  categoryName: string;
-  children?: CategoryOption[];
-};
 
 const tab = ref('running');
 // 作废原因
@@ -283,9 +299,9 @@ const handleNodeClick = (data: CategoryTreeVO) => {
   handleQuery();
 };
 /** 通过条件过滤节点  */
-const filterNode = (value: string, data: any) => {
+const filterNode = (value: string, data: CategoryTreeVO) => {
   if (!value) return true;
-  return data.categoryName.indexOf(value) !== -1;
+  return data.label.includes(value);
 };
 /** 根据名称筛选部门树 */
 watchEffect(
@@ -348,8 +364,8 @@ const getProcessInstanceFinishList = () => {
 };
 
 /** 删除按钮操作 */
-const handleDelete = async (row: FlowInstanceVO) => {
-  const instanceIdList = row.id || instanceIds.value;
+const handleDelete = async (row?: FlowInstanceVO) => {
+  const instanceIdList = row?.id ?? instanceIds.value;
   await proxy?.$modal.confirm('是否确认删除？');
   loading.value = true;
   if ('running' === tab.value) {
@@ -361,7 +377,7 @@ const handleDelete = async (row: FlowInstanceVO) => {
   }
   proxy?.$modal.msgSuccess('删除成功');
 };
-const changeTab = async (data: string) => {
+const changeTab = async (data: TabsPaneContext) => {
   processInstanceList.value = [];
   queryParams.value.pageNum = 1;
   if ('running' === data.paneName) {
@@ -438,7 +454,7 @@ const userSelectCallBack = (data: UserVO[]) => {
   if (data && data.length > 0) {
     userSelectCount.value = data.length;
     selectUserIds.value = data.map((item) => item.userId);
-    queryParams.value.createByIds = selectUserIds.value;
+    queryParams.value.createByIds = selectUserIds.value.map(String);
   }
 };
 const rules = reactive<Record<string, any>>({

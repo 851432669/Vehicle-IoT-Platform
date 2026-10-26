@@ -1,8 +1,9 @@
 # 当前开发任务
 
-最后更新：2026-10-24（Asia/Shanghai）。
+最后更新：2026-10-26（Asia/Shanghai）。
 
-- 当前：TASK-038 / Codex协调者，状态：阻塞（全项目测试门禁）；[完整审查与测试](../docs/reviews/TASK-038.md)。
+- 当前：TASK-039 / Codex协调者，状态：进行中（候选类型0错误，等待PR合入后复验）；[TASK-039记录](../docs/reviews/TASK-039.md)，[Issue #11](https://github.com/851432669/Vehicle-IoT-Platform/issues/11)。用户已授权修复49项历史类型错误、验证并通过PR更新dev集成版本及日志。修复范围为总台旧组件/路由/工作流类型，不发布master。
+- 前序：TASK-038 / Codex协调者，状态：等待TASK-039解除全项目类型门禁；[完整审查与测试](../docs/reviews/TASK-038.md)。
 - 已完成：A的TASK-036 / Issue #6 / PR #8 → dev-r0003 / 966c77b；B的TASK-037 / Issue #7 / PR #9 → dev-r0004 / e7921af。修复已回填原PR，按最新head校验后squash合dev。[A归档](completed/TASK-036.md)、[B归档](completed/TASK-037.md)。
 - 合并后实际代码：dev/e7921af；总台44项单测通过，G-BOS31项通过/1项auth-live跳过；两站构建、G-BOS类型及相关格式/ESLint通过；20项本轮+36项原大屏浏览器检查通过。
 - 阻塞：总台vue-tsc仍失败，49项历史错误与TASK-030诊断一致，无新增。[逐项清单](../docs/reviews/typecheck-baseline-038.md)。不能宣称全项目测试完全通过。
@@ -22,3 +23,7 @@
 - [ ] 门禁通过后规划并分配下一轮A/B任务；当前不启动。
 
 任务记录暂不移入completed，以保留阻塞与解除条件。后续任务编号从TASK-039递增，尚未分配。
+
+## TASK-039候选验证（2026-10-26）
+
+两站类型0错误；44+31项单测通过/1项auth-live跳过；两站构建、相关ESLint/格式通过；29+20+36项浏览器独立复跑通过，首轮大屏像素失败仍记时序敏感。dev-r0006待PR合入后创建；合并后复验通过再完成归档/安排下一轮。原TASK-038阻塞文字为历史基线，当前类型修复以TASK-039为准。

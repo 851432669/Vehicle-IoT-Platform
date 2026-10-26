@@ -27,10 +27,22 @@
       <template #header>
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5" v-if="tab === 'waiting'">
-            <el-button class="todo-action-btn todo-action-btn--primary" type="primary" plain icon="Edit" :disabled="multiple" @click="handleUserOpen()"
+            <el-button
+              class="todo-action-btn todo-action-btn--primary"
+              type="primary"
+              plain
+              icon="Edit"
+              :disabled="multiple"
+              @click="handleUserOpen()"
               >修改办理人
             </el-button>
-            <el-button class="todo-action-btn todo-action-btn--warning" type="warning" plain icon="Bell" :disabled="multiple" @click="handleUrgeTaskOpen()"
+            <el-button
+              class="todo-action-btn todo-action-btn--warning"
+              type="warning"
+              plain
+              icon="Bell"
+              :disabled="multiple"
+              @click="handleUrgeTaskOpen()"
               >催办
             </el-button>
           </el-col>
@@ -116,12 +128,12 @@
 
 <script setup lang="ts">
 import { pageByAllTaskWait, pageByAllTaskFinish, updateAssignee, urgeTask } from '@/infrastructure/api/workflow/task';
-import UserSelect from '@/presentation/components/UserSelect';
+import UserSelect from '@/presentation/components/UserSelect/index.vue';
 import { TaskQuery } from '@/infrastructure/api/workflow/task/types';
 import workflowCommon from '@/infrastructure/api/workflow/workflowCommon';
 import { RouterJumpVo } from '@/infrastructure/api/workflow/workflowCommon/types';
-import processMeddle from '@/presentation/components/Process/processMeddle';
-import messageType from '@/presentation/components/Process/MessageType';
+import processMeddle from '@/presentation/components/Process/processMeddle.vue';
+import messageType from '@/presentation/components/Process/MessageType.vue';
 import { UserVO } from '@/infrastructure/api/system/user/types';
 import { TabsPaneContext } from 'element-plus';
 //选人组件
@@ -274,7 +286,7 @@ const userSelectCallBack = (data: UserVO[]) => {
   if (data && data.length > 0) {
     userSelectCount.value = data.length;
     selectUserIds.value = data.map((item) => item.userId);
-    queryParams.value.createByIds = selectUserIds.value;
+    queryParams.value.createByIds = selectUserIds.value.map(String);
   }
 };
 onMounted(() => {
