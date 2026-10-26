@@ -2,7 +2,18 @@
 
 日期：2026-10-24。规划TASK-035；依据dev / bbbbe41与0.1.0基线，非功能已实现声明。
 
-## 2026-10-24审查后的门禁
+## 2026-10-26：门禁解除后的第二轮分配
+
+TASK-039已实际合dev/e88e6db（dev-r0006），两站类型0错误、75项单测通过/1项在线用例跳过、85项合成浏览器检查通过；两站构建通过。原大屏测试就绪等待已修正并连续两轮通过，未变更生产Canvas。当前验证限定为前端离线范围，真实后端/生产等边界仍未验证。
+
+| 执行方 | 当前任务 | 新分支 | 范围 |
+| --- | --- | --- | --- |
+| ZCode A | TASK-040 / [Issue #13](https://github.com/851432669/Vehicle-IoT-Platform/issues/13) | dev-a/feat/13-playback-time-window | [同日回放时间筛选、有效轨迹点与时间摘要](../tasks/planned/TASK-040.md)，仅当前租户模拟快照 |
+| ZCode B | TASK-041 / [Issue #14](https://github.com/851432669/Vehicle-IoT-Platform/issues/14) | dev-b/docs/14-traffic-metrics-contract | [真实累计指标和opaque iframe白名单消息契约候选](../tasks/planned/TASK-041.md)，仅文档设计，未批准架构/协议实施 |
+
+状态均待开始；开工前fetch最新origin/dev（含本次分配回执），不继续使用第一轮已合并分支，不共用Codex目录/索引。A/B不修改共享进度与版本，由Codex核对PR。下方保留最初规划/历史阻塞，当前状态以上述第二轮为准。
+
+## 2026-10-24审查后的门禁（历史）
 
 第一轮TASK-036/037已由PR #8/#9合dev并完成集成复验，dev-r0003/0004；[完整结果](reviews/TASK-038.md)。总台仍有49项历史类型错误，按用户“测试完全通过再安排”要求，下一轮A/B任务暂不分配，不新建Issue/分支。下面第一轮描述保留为原始分工依据，后续轮次仅候选；修复门禁后重新核对优先级，不能直接开工。
 

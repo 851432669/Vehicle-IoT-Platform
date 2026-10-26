@@ -32,3 +32,7 @@ auth-live默认跳过；启用前另行准备隔离后端、测试账号和数�
 在上述5183服务启动后，用相同PLAYWRIGHT_MODULE/CHROME_PATH运行node scripts/qa/typecheck-regression.cjs；输出目录可用QA_OUTPUT覆盖。测试通过Vite加载Web/frontend/tests/browser/legacy-harness.js来挂载真实旧组件，29项断言；API全部拦截为合成fixture，批量删除只验证拦截到的URL，不访问真实服务。该helper不是产品路由，不能连接客户/生产地址。
 
 单元测试可用vitest run --maxWorkers=1避免同机冷启动资源竞争；保留原超时和全部断言，auth-live仍按既有配置跳过。Canvas像素测试曾首轮失败、独立复跑通过，需保留日志并继续治理时序敏感，不应仅增加固定sleep或反复重试冒充修复。
+
+## 流量大屏36项回归
+
+运行node scripts/qa/observatory-alerts.cjs（同样使用5183、PLAYWRIGHT_MODULE、CHROME_PATH与QA_OUTPUT）。此脚本从TASK-030本机验收固化；FrameLocator等待iframe，Canvas像素采样先等字体与两次绘制帧，保留红色/琥珀、暂停、断流/恢复、筛选、移动/浅色/减少动态和沙箱断言。TASK-039两轮连续通过，初始脚本的失败保留在审查记录；测试就绪修复不改变生产动画/粒子或降低断言。
