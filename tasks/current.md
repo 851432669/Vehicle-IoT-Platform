@@ -7,7 +7,7 @@
 - 新任务均从最新origin/dev建立；A使用自己的.local/worktrees/zcode-a，B自己的克隆/worktree，不复用已合并TASK-036/037分支。没有替A/B开分支、改工作目录或启动功能开发。
 - 已完成[TASK-039](completed/TASK-039.md)：49项历史类型错误清零；[PR #12](https://github.com/851432669/Vehicle-IoT-Platform/pull/12)合dev/e88e6db，dev-r0006标签已推送。原诊断保留为历史，不代表当前仍失败。
 - 合并后前端离线门禁：两站类型0错误；总台44项/G-BOS31项单测通过，1项既有auth-live跳过；两站构建通过（候选/合入应用树一致）；29+20+36项浏览器检查通过。大屏测试补绘制/字体/iframe就绪后连续两轮36项通过，保留初始失败与修复证据。
-- [TASK-038](completed/TASK-038.md)审查与后续分配已归档；[完整修复回执](../docs/reviews/TASK-039.md)、[复跑方法](../docs/qa-platform.md)。验收回填集成编号dev-r0007，不修改应用源码。
+- [TASK-038](completed/TASK-038.md)审查与后续分配已归档；[完整修复回执](../docs/reviews/TASK-039.md)、[复跑方法](../docs/qa-platform.md)。验收回填[PR #15](https://github.com/851432669/Vehicle-IoT-Platform/pull/15)，集成编号dev-r0007，不修改应用源码。
 - 未验证：在线认证、真实后端账号/完整租户安全、实车/生产采集/部署、B电脑环境；未改后端，Maven全量未重跑。未执行n8n分析/发送。
 - master仍稳定基线，正式VERSION为0.1.0；本轮仅dev开发集成，不发布master。[Git规则](../docs/git-workflow.md)。
 - 后续新任务从TASK-042编号；A/B各最多一个待合并任务，未经审查不合dev。
