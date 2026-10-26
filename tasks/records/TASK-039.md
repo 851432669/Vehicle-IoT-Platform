@@ -2,7 +2,7 @@
 
 - 日期：2026-10-26（Asia/Shanghai）。负责人：Codex协调者。
 - Issue：[#11](https://github.com/851432669/Vehicle-IoT-Platform/issues/11)。
-- 分支：codex/TASK-039-typecheck-repair，从origin/dev / 1188e88建立。
+- 分支：codex/TASK-039-typecheck-repair，从origin/dev / 1188e88建立；[PR #12](https://github.com/851432669/Vehicle-IoT-Platform/pull/12)。
 - 状态：代码验收通过，等待PR合入后的最终回执；开发集成编号dev-r0006，合入提交以附注标签为准。
 - 用户授权：修完49项历史类型错误，验证后更新dev版本并添加日志；不发布master。
 
