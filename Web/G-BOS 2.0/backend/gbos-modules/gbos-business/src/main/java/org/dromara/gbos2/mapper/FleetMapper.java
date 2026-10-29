@@ -1,0 +1,81 @@
+package org.dromara.gbos2.mapper;
+import org.apache.ibatis.annotations.*;
+import org.dromara.gbos2.domain.*;
+import java.time.Instant;
+import java.util.List;
+/** 档案与绑定持久化，范围谓词不由调用端传入。 */
+@Mapper
+public interface FleetMapper {
+    /** 读取单车档案并校验范围。 */
+    @Select("SELECT id,tenant_id,dept_id,vin,plate_no,energy_type,version FROM gb2_vehicle WHERE tenant_id=#{tenant} AND dept_id=#{dept} AND id=#{id}")
+    Vehicle vehicle(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("id")String id);
+    /** 创建车辆，由唯一键阻止同租户重复VIN。 */
+    @Insert("INSERT INTO gb2_vehicle(id,tenant_id,dept_id,vin,plate_no,energy_type,version) VALUES(#{id},#{tenantId},#{deptId},#{vin},#{plateNo},#{energyType},0)")
+    void insertVehicle(Vehicle vehicle);
+    /** 创建独立设备档案。 */
+    @Insert("INSERT INTO gb2_terminal(id,tenant_id,dept_id,terminal_no,protocol_type,version) VALUES(#{id},#{tenantId},#{deptId},#{terminalNo},#{protocolType},0)")
+    void insertTerminal(Terminal terminal);
+    /** 串行化同一终端的写入，避免并发双重绑定或删除与绑定竞争。 */
+    @Select("SELECT id,tenant_id,dept_id,terminal_no,protocol_type,version FROM gb2_terminal WHERE tenant_id=#{tenant} AND dept_id=#{dept} AND id=#{id} FOR UPDATE")
+    Terminal lockTerminal(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("id")String id);
+    /** 检查新开放区间与历史区间的交集，不仅检查当前绑定。 */
+    @Select("SELECT count(*) FROM gb2_binding WHERE tenant_id=#{tenant} AND terminal_id=#{terminal} AND (ends_at IS NULL OR ends_at>#{start})")
+    long overlapping(@Param("tenant")String tenant,@Param("terminal")String terminal,@Param("start")Instant start);
+    /** 新建半开绑定区间，由事务锁保护。 */
+    @Insert("INSERT INTO gb2_binding(id,tenant_id,dept_id,vehicle_id,terminal_id,starts_at) VALUES(#{id},#{tenant},#{dept},#{vehicle},#{terminal},#{start})")
+    void bind(@Param("id")String id,@Param("tenant")String tenant,@Param("dept")Long dept,@Param("vehicle")String vehicle,@Param("terminal")String terminal,@Param("start")Instant start);
+
+    /** 列表和导出复用同一筛选谓词，通配符以感叹号转义。 */
+    @Select({"<script>SELECT id,tenant_id,dept_id,vin,plate_no,energy_type,version FROM gb2_vehicle WHERE tenant_id=#{tenant} AND dept_id=#{dept}",
+      "<if test='q != null and q != &quot;&quot;'> AND (vin LIKE CONCAT('%',#{q},'%') ESCAPE '!' OR plate_no LIKE CONCAT('%',#{q},'%') ESCAPE '!')</if>",
+      "<if test='energy != null and energy != &quot;&quot;'> AND energy_type=#{energy}</if>",
+      "ORDER BY id LIMIT #{limit} OFFSET #{offset}</script>"})
+    List<Vehicle> search(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("q")String q,@Param("energy")String energy,@Param("limit")int limit,@Param("offset")long offset);
+    /** 总数与分页数据保持相同筛选条件。 */
+    @Select({"<script>SELECT count(*) FROM gb2_vehicle WHERE tenant_id=#{tenant} AND dept_id=#{dept}",
+      "<if test='q != null and q != &quot;&quot;'> AND (vin LIKE CONCAT('%',#{q},'%') ESCAPE '!' OR plate_no LIKE CONCAT('%',#{q},'%') ESCAPE '!')</if>",
+      "<if test='energy != null and energy != &quot;&quot;'> AND energy_type=#{energy}</if></script>"})
+    long searchCount(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("q")String q,@Param("energy")String energy);
+    /** 编辑、删除及绑定使用同一车辆锁，避免删除与建立引用竞争。 */
+    @Select("SELECT id,tenant_id,dept_id,vin,plate_no,energy_type,version FROM gb2_vehicle WHERE tenant_id=#{tenant} AND dept_id=#{dept} AND id=#{id} FOR UPDATE")
+    Vehicle lockVehicle(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("id")String id);
+    /** 使用版本谓词更新白名单字段。 */
+    @Update("UPDATE gb2_vehicle SET vin=#{v.vin},plate_no=#{v.plateNo},energy_type=#{v.energyType},version=version+1 WHERE tenant_id=#{v.tenantId} AND dept_id=#{v.deptId} AND id=#{v.id} AND version=#{v.version}")
+    int updateVehicle(@Param("v")Vehicle vehicle);
+    /** 所有历史绑定和报警引用都会阻止物理删除，不级联删除业务事实。 */
+    @Select("SELECT (SELECT count(*) FROM gb2_binding WHERE tenant_id=#{tenant} AND vehicle_id=#{id}) + (SELECT count(*) FROM gb2_alarm WHERE tenant_id=#{tenant} AND vehicle_id=#{id})")
+    long vehicleReferences(@Param("tenant")String tenant,@Param("id")String id);
+    /** 条件删除没有业务引用的档案，删除前保存审计快照。 */
+    @Delete("DELETE FROM gb2_vehicle WHERE tenant_id=#{tenant} AND dept_id=#{dept} AND id=#{id} AND version=#{version}")
+    int deleteVehicle(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("id")String id,@Param("version")long version);
+    /** 操作者、动作与字段快照同业务变更提交。 */
+    @Insert("INSERT INTO gb2_vehicle_audit(id,tenant_id,dept_id,vehicle_id,action,user_id,vin,plate_no,energy_type,resource_version,occurred_at) VALUES(#{id},#{v.tenantId},#{v.deptId},#{v.id},#{action},#{user},#{v.vin},#{v.plateNo},#{v.energyType},#{v.version},#{time})")
+    void auditVehicle(@Param("id")String id,@Param("v")Vehicle vehicle,@Param("action")String action,@Param("user")Long user,@Param("time")Instant time);
+
+    /** 终端列表与总数共用同一筛选谓词，关键词只作字面子串。 */
+    @Select({"<script>SELECT id,tenant_id,dept_id,terminal_no,protocol_type,version FROM gb2_terminal WHERE tenant_id=#{tenant} AND dept_id=#{dept}",
+      "<if test='q != null and q != &quot;&quot;'> AND terminal_no LIKE CONCAT('%',#{q},'%') ESCAPE '!'</if>",
+      "<if test='protocol != null and protocol != &quot;&quot;'> AND protocol_type=#{protocol}</if>",
+      "ORDER BY id LIMIT #{limit} OFFSET #{offset}</script>"})
+    List<Terminal> searchTerminals(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("q")String q,@Param("protocol")String protocol,@Param("limit")int limit,@Param("offset")long offset);
+    /** 终端总数与分页数据保持相同筛选条件。 */
+    @Select({"<script>SELECT count(*) FROM gb2_terminal WHERE tenant_id=#{tenant} AND dept_id=#{dept}",
+      "<if test='q != null and q != &quot;&quot;'> AND terminal_no LIKE CONCAT('%',#{q},'%') ESCAPE '!'</if>",
+      "<if test='protocol != null and protocol != &quot;&quot;'> AND protocol_type=#{protocol}</if></script>"})
+    long searchTerminalCount(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("q")String q,@Param("protocol")String protocol);
+    /** 读取单台终端档案并校验范围。 */
+    @Select("SELECT id,tenant_id,dept_id,terminal_no,protocol_type,version FROM gb2_terminal WHERE tenant_id=#{tenant} AND dept_id=#{dept} AND id=#{id}")
+    Terminal terminal(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("id")String id);
+    /** 使用版本谓词更新终端白名单字段。 */
+    @Update("UPDATE gb2_terminal SET terminal_no=#{t.terminalNo},protocol_type=#{t.protocolType},version=version+1 WHERE tenant_id=#{t.tenantId} AND dept_id=#{t.deptId} AND id=#{t.id} AND version=#{t.version}")
+    int updateTerminal(@Param("t")Terminal terminal);
+    /** 历史绑定引用会阻止物理删除，不级联删除业务事实。 */
+    @Select("SELECT count(*) FROM gb2_binding WHERE tenant_id=#{tenant} AND terminal_id=#{id}")
+    long terminalReferences(@Param("tenant")String tenant,@Param("id")String id);
+    /** 条件删除没有绑定引用的终端，删除前保存审计快照。 */
+    @Delete("DELETE FROM gb2_terminal WHERE tenant_id=#{tenant} AND dept_id=#{dept} AND id=#{id} AND version=#{version}")
+    int deleteTerminal(@Param("tenant")String tenant,@Param("dept")Long dept,@Param("id")String id,@Param("version")long version);
+    /** 终端操作者、动作与字段快照同业务变更提交。 */
+    @Insert("INSERT INTO gb2_terminal_audit(id,tenant_id,dept_id,terminal_id,action,user_id,terminal_no,protocol_type,resource_version,occurred_at) VALUES(#{id},#{t.tenantId},#{t.deptId},#{t.id},#{action},#{user},#{t.terminalNo},#{t.protocolType},#{t.version},#{time})")
+    void auditTerminal(@Param("id")String id,@Param("t")Terminal terminal,@Param("action")String action,@Param("user")Long user,@Param("time")Instant time);
+}
