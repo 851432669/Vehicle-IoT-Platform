@@ -1,0 +1,26 @@
+{
+  "date": "2026-10-28",
+  "typescript": "passed",
+  "vitestTests": 18,
+  "productionBuild": "passed",
+  "browserChecks": 31,
+  "browserErrors": [],
+  "browserFixtureOnly": true,
+  "screenshots": 6,
+  "realBackendIntegration": "未验证",
+  "gitCommitted": false,
+  "gitPushed": false,
+  "reusedBase": "Web/G-BOS/frontend",
+  "businessRoutes": [
+    "/fleet",
+    "/terminals",
+    "/alarms"
+  ],
+  "sourceLayers": [
+    "app",
+    "presentation",
+    "application",
+    "infrastructure",
+    "shared"
+  ]
+}

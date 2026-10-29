@@ -1,0 +1,63 @@
+/* 台账工具以真实接口分组，行操作保持资源上下文。 */
+.ledger-filter {
+  display: flex;
+  align-items: end;
+  gap: 18px;
+  padding: 22px 26px;
+  margin-bottom: 24px;
+}
+.ledger-filter label {
+  flex: 1;
+  margin: 0;
+}
+.ledger-filter > div,
+.ledger-tools {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ledger-row-actions {
+  flex-wrap: wrap;
+  max-width: 430px;
+  min-width: 235px;
+  gap: 6px;
+}
+.delete-copy {
+  font-size: 13px;
+  line-height: 2;
+  color: #83768e;
+  margin-bottom: 22px;
+  overflow-wrap: anywhere;
+}
+.form-actions {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.ledger-filter input {
+  min-width: 120px;
+}
+@media (max-width: 760px) {
+  .ledger-filter {
+    display: grid;
+    grid-template-columns: 1fr;
+    padding: 20px;
+    gap: 15px;
+  }
+  .ledger-filter > div {
+    justify-content: flex-end;
+  }
+  .ledger-tools {
+    justify-content: flex-end;
+    max-width: 150px;
+  }
+  .ledger-row-actions {
+    min-width: 235px;
+  }
+  .panel-toolbar {
+    align-items: start;
+  }
+  .ledger-filter .bubble {
+    min-height: 40px;
+  }
+}

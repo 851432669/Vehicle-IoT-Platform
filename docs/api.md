@@ -89,3 +89,12 @@ batchId 是创建接口返回的 32 位小写十六进制标识；只能访问�
 创建示例：`{"count":2}`；创建回执为 R.data 内的 `{"batchId":"0123456789abcdef0123456789abcdef","count":2,"status":"created"}`，示例标识不能用于真实调用。提交示例：`{"confirmExternalEffects":true}`，仅用于已明确确认真实执行效果的操作，不是默认参数。
 
 错误 code：400 参数/文件；403 权限/租户/执行确认；404 批次归属；503 禁用/配置/缓存；502 旧服务或回执；504 超时。按框架 R.code 判断业务结果，HTTP 状态不等于此业务 code。无自动重试、无执行完成查询接口；submitted 不能标为 completed。
+
+## G-BOS 2.0 本地已编码契约（2026-10-28）
+新增/gbos2/fleet/vehicles、/terminals、/bindings及/gbos2/alarms/{id}、/{id}/handling。接口方法、BO/VO、权限与范围见[2.0API](../Web/G-BOS%202.0/docs/API.md)。报警/资产事务及隔离通过H2测试，HTTP真实登录和生产数据库未验证；完整页面能力不因这些基础接口存在而标为完成。
+
+### G-BOS 2.0 前端接入（2026-10-28）
+前端类型化接入六个已编码业务接口和既有认证入口，未新增后端路径。分页/车辆和终端BO/绑定UTC时间/报警expectedVersion均有契约测试；409重读且不重试写入、401退出和只读按钮控制已通过合成浏览器验证。真实HTTP联调尚未验证。[视图对照](../Web/G-BOS%202.0/docs/前端视图与气泡按钮.md)。
+
+### 车辆台账接口增量（2026-10-28）
+/gbos2/fleet/vehicles扩展筛选，新增详情GET、版本PUT/DELETE、批量import和范围export；权限、BO/VO和限额见[台账契约](../Web/G-BOS%202.0/docs/车辆台账实施说明.md)。V003审计迁移须先应用。SQL/契约与合成UI已验证，真实HTTP/运行库未验证。

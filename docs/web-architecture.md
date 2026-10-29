@@ -76,3 +76,6 @@ ADR-012最新实现：5173总台与5174G-BOS是独立网站。G-BOS前端实际�
 
 ## G-BOS工作流分层（TASK-017）
 沿用web/integration/n8n的Controller→Service→LegacyN8nClient，RedisN8nBatchStore只保存本站账号批次/回执，domain/vo明确连接/上传视图，不加载旧工作流私有数据库。前端WorkflowPanel负责表单/显示，application/gbos/workflows负责顺序上传/状态/跨账号过期响应清理，infrastructure/gbos/workflows与auth提供HTTP/multipart，shared/gbos/workflow-types和workflow-rules为纯类型/规则。工作流不是模拟数据，业务模拟标识只显示在模拟页面；旧编排器独立登录。
+
+## G-BOS 2.0 前端（2026-10-28）
+新增Web/G-BOS 2.0/frontend，复用旧G-BOS固定依赖、共享认证类型和加密工具，重建app/gbos路由、presentation/gbos工作台和三组业务视图、application/gbos业务用例、infrastructure/gbos类型化认证/API及shared/gbos规则/样式。默认5176代理8082，独立会话键。18项测试、类型/构建及31项合成浏览器检查通过，真实HTTP联调未验证。[气泡按钮与数据映射](../Web/G-BOS%202.0/docs/前端视图与气泡按钮.md)。

@@ -98,3 +98,6 @@ SaaS、基础平台范围和 RuoYi 底座已确认（ADR-002/004/005）。以下
 
 ## 变更流程
 重要技术选择使用 [决策模板](templates/decision.md)，追加到 [决策记录](decisions.md)。候选方案先标记“待确认”；获得确认后记录依据并更新本文件，再实施。
+
+## G-BOS 2.0 本地开发工程（2026-10-28）
+用户明确授权新增Web/G-BOS 2.0目录。新工程复用认证/租户底座，业务代码置于backend/gbos-modules/gbos-business，沿用Controller/Service/Mapper/Domain/BO/VO。Maven坐标org.dromara.gbos2，端口候选8082，数据与密钥使用GBOS2变量。当前为部分实现和编译产物，运行环境、迁移与全功能尚未验收。具体状态见[2.0入口](../Web/G-BOS%202.0/README.md)，版本说明待用户确认后才允许提交推送。
