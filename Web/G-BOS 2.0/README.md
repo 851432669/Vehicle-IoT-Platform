@@ -1,5 +1,7 @@
 # G-BOS 2.0 后端重构工程
 
+1.0.0已于2026-10-30发布：[下载与版本说明](https://github.com/851432669/Vehicle-IoT-Platform/releases/tag/gbos2-v1.0.0)，提供后端JAR、3008前端源码包与SHA256。当前为模拟数据基线，剩余功能和运行准备见[RELEASE.md](RELEASE.md)。
+
 2026-10-30：3008交付源码已纳入[frontend-3008](frontend-3008/README.md)，使用同源代理连接MVC业务后端。最新入口/接口、迁移与限制见[当前契约](docs/API-3008.md)、[剩余项](docs/3008-剩余项.md)。下方保留前期增量历史，不代表当前仍未启动或只存在基础接口。
 
 当前为进行中的独立重构工程。目录backend保留现有认证、用户、角色、组织、租户框架；新业务位于backend/gbos-modules/gbos-business。复用的上游demo等源码不能计为G-BOS业务实现。

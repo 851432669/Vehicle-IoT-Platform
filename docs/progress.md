@@ -378,3 +378,6 @@ G-BOS 2.0补齐3008现有入口对应的MVC业务服务及同源前端适配，�
 
 ## 2026-10-30 / TASK-044发布准备
 用户批准先发布当前G-BOS 2.0 1.0.0。PR #18业务增量已squash进入审查分支，核对树与60266de一致；PR #17已squash合dev/a131c5b，dev-r0008已创建推送。准备独立产品说明、下载包及dev→master发布PR；根VERSION0.1.0不变。实际发布提交和状态以gbos2-v1.0.0/Release为准，TASK-043剩余业务和A/B状态保留。
+
+## 2026-10-30 / TASK-044已发布
+G-BOS 2.0 1.0.0模拟数据基线已发布：[Release](https://github.com/851432669/Vehicle-IoT-Platform/releases/tag/gbos2-v1.0.0)。PR #20 dev→master merge commit为22ebf398d6a4c475e7866b4e059c10840a26c7ff，gbos2-v1.0.0附注标签已推送。后端JAR、3008源码和SHA256三份资产服务器摘要/大小逐一匹配；本机凭据未打包。已归档TASK-044，根VERSION0.1.0/旧标签保留，TASK-043剩余功能与A/B任务不变。发布回执见docs/releases/gbos2-v1.0.0.md。

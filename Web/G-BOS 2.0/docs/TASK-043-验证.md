@@ -1,5 +1,7 @@
 # TASK-043验证 / 2026-10-30
 
+发布后补注：下方为业务验收时的历史快照。当前已通过PR #20合master并正式发布[gbos2-v1.0.0](https://github.com/851432669/Vehicle-IoT-Platform/releases/tag/gbos2-v1.0.0)；验收与剩余功能边界不因发布而改变。
+
 业务版本1.0.0；独立任务分支codex/TASK-043-gbos2-business，承接审查PR #17；业务提交58417f7已推送，[草稿PR #18](https://github.com/851432669/Vehicle-IoT-Platform/pull/18)已创建。没有合并dev/master，没有正式发布标签。当前状态为业务增量已可审查，整体原站全功能仍受剩余项限制。
 
 ## 执行结果
