@@ -77,3 +77,7 @@ pre-push拒绝直推/删除dev/master、删除引用、非快进更新和移动�
 TASK-033本地固定devA/devB方案被ADR-018替代，两个无独立提交的旧本地分支已安全清理。既有master/dev未重建。维护PR #2已集成dev并创建dev-r0001；发布PR #3已合master，0.1.0附注标签与GitHub Release已创建。dev-r0002用于回填实际发布与验收文档，不更改正式软件版本。配置备份、凭据、依赖和生成物留在本机；A的独立worktree与角色已准备，但应用依赖、B电脑安装和服务端身份隔离仍需另行验证。
 
 [master](https://github.com/851432669/Vehicle-IoT-Platform/tree/master)、[dev](https://github.com/851432669/Vehicle-IoT-Platform/tree/dev)、[版本说明](../CHANGELOG.md)。
+
+## 2026-10-30：独立产品发布标识
+
+用户批准G-BOS 2.0先发布1.0.0模拟数据基线。该产品由Web/G-BOS 2.0/VERSION独立维护，正式附注标签采用gbos2-v1.0.0，根平台VERSION0.1.0和v0.1.0不变。依然遵循PR合dev、dev→master使用merge commit，再在实际master提交打标签/Release的规则，不直推主分支，不移动旧标签。

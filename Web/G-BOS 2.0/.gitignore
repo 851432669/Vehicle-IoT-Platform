@@ -1,0 +1,6 @@
+**/target/
+**/.flattened-pom.xml
+.env
+*.log
+.idea/
+**/.build/

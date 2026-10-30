@@ -1,0 +1,15 @@
+{
+  "date": "2026-10-28",
+  "backendTests": 24,
+  "frontendTests": 28,
+  "browserChecks": 40,
+  "backendPackage": "passed",
+  "frontendTypecheck": "passed",
+  "frontendPackage": "passed",
+  "realBackendIntegration": "未验证",
+  "databaseMigrationAppliedToRuntime": false,
+  "requiredMigration": "V003__vehicle_audit.sql",
+  "websiteScope": "本轮不调整",
+  "gitPublished": false,
+  "jarSHA256": "6d303b0e6c0309d12f95c73ad2ecf05b9f15fe7829089e0d3a0da0bb9b1f4fa2"
+}

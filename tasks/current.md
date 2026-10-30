@@ -1,23 +1,20 @@
 # 当前开发任务
 
-最后更新：2026-10-24
+最后更新：2026-10-26（Asia/Shanghai）。状态：待开始（下一轮A/B已分配）。
 
-- 状态：待分配。
-- 最近完成：[TASK-034：发布与ZCode短任务分支](completed/TASK-034.md)，[Issue #1](https://github.com/851432669/Vehicle-IoT-Platform/issues/1)：PR #2已集成dev，dev-r0001已创建；PR #3已发布master，版本v0.1.0及GitHub Release已创建。dev-r0002用于本轮发布事实回填，不改变正式软件版本。
-- 最近完成：[TASK-033：devA/devB与指定协调者](completed/TASK-033.md)（ADR-017）：开发agent在分配分支提交/推送并提PR；当前对话Codex审查通过后可合dev，发布指令触发时仅由协调者合dev→master。34项离线钩子/安装器检查通过，本机devA/devB已初始化，协调者钩子已安装；本轮规则未提交/推送，远程分支、笔记本安装及服务端身份隔离未验证。
-- 旧方案：[TASK-032：任务短分支约定](completed/TASK-032.md)已被ADR-017替代；直推dev例外和ALLOW_DEV_PUSH不再适用。开发机安装时须指定developer与devA/devB，详见[当前规则](../docs/git-workflow.md)。
-- 最近完成：[TASK-031：局域网网页访问](completed/TASK-031.md)，两站前端-Lan、按访问主机跳转业务站；10.1.10.11:5173/5174及两站验证码代理已宿主自检。另一笔记本实际访问/登录待人工验证，[命令与排障](../docs/lan-access.md)。
-- 最近完成：[TASK-030：异常粒子与告警视觉](completed/TASK-030.md)，REQ-031追加验收：红色彗星/ATTENTION、琥珀高峰/高延迟、断流及恢复，已读不清除异常，筛选与两页状态同步。
-- TASK-030验证：24项测试、36项浏览器检查、最终生产构建和文档检查通过，类型检查49项既有错误无新增。真实采集/登录/后端授权完整回归未验证；这些历史成果已在此前提交/推送，本轮未重跑。
-- 最近提交：[TASK-029：本地版本提交](completed/TASK-029.md)，5b4046b在dev保存TASK-027/028成果，不推送远程。
-- 最近功能：[TASK-028：地球星环与流量主页](completed/TASK-028.md)，REQ-031 / ADR-015；[当前页面、模型与边界](../docs/traffic-operations.md)。
-- 当前：5173/index为保留原飞轮动效的流量主页，/traffic/globe为地球星环子页。服务器/地区/历史/P95全部模拟，站点/场景/窗口/暂停状态共用。/metrics保留真实累计指标及管理入口，/traffic/original与/concept保留参考。
-- 验证：17项测试、71项浏览器检查和Canvas不可用降级、生产构建通过；49项历史类型错误与TASK-027基线一致。真实采集、真实登录/后端授权和多租户完整回归未验证；本轮未改后端或5174。
-- 前次归档：[TASK-027原版浏览器效果](completed/TASK-027.md)。
-- 分支：master稳定/发布、dev集成；每任务从最新origin/dev新建dev-a/...或dev-b/...。A/B均为ZCode，固定devA/devB已被ADR-018替代；[规则](../docs/git-workflow.md)、[工作区交接](../docs/zcode-worktrees.md)。
-- 授权：ZCode可为分配任务提交/推送自身任务分支并提PR；Codex审查通过可合dev；正式版本/日志由Codex维护，发布master以用户批准说明和发布指令触发。本轮发布已获授权，未绕过钩子或直推受控分支。
-- 当前功能：[TASK-023](completed/TASK-023.md)威驰腾官网交互/六类图片；[公开官网契约](../Web/G-BOS/api/contracts/public-website.md)。
-- 后续可按用户反馈调整视觉/交互；真实主机/地区/历史采集协议、权限和存储需要单独确认，不把模拟展示模型直接用作生产API。
-- 后续方向：实车型号参数/素材、乘用车、技术服务/下载、多语言/联系/内容后台、实车/AI/报告。
-- 持续调研：[TASK-012](research/TASK-012.md)，外部站点保持只读。
-- 后续新任务从TASK-035递增，由Codex分配Issue/TASK及执行方。A工作区为.local/worktrees/zcode-a，detached等待实际任务；B电脑安装和两机实际协作尚未验证，不预先堆积任务分支。
+- A：TASK-040 / [Issue #13](https://github.com/851432669/Vehicle-IoT-Platform/issues/13)，dev-a/feat/13-playback-time-window；[历史回放时间筛选与轨迹摘要验收](planned/TASK-040.md)。
+- B：TASK-041 / [Issue #14](https://github.com/851432669/Vehicle-IoT-Platform/issues/14)，dev-b/docs/14-traffic-metrics-contract；[真实指标接入契约设计验收](planned/TASK-041.md)。B本轮只交候选文档，不改协议/生产采集/Canvas或把架构候选直接实施。
+- 新任务均从最新origin/dev建立；A使用自己的.local/worktrees/zcode-a，B自己的克隆/worktree，不复用已合并TASK-036/037分支。没有替A/B开分支、改工作目录或启动功能开发。
+- 已完成[TASK-039](completed/TASK-039.md)：49项历史类型错误清零；[PR #12](https://github.com/851432669/Vehicle-IoT-Platform/pull/12)合dev/e88e6db，dev-r0006标签已推送。原诊断保留为历史，不代表当前仍失败。
+- 合并后前端离线门禁：两站类型0错误；总台44项/G-BOS31项单测通过，1项既有auth-live跳过；两站构建通过（候选/合入应用树一致）；29+20+36项浏览器检查通过。大屏测试补绘制/字体/iframe就绪后连续两轮36项通过，保留初始失败与修复证据。
+- [TASK-038](completed/TASK-038.md)审查与后续分配已归档；[完整修复回执](../docs/reviews/TASK-039.md)、[复跑方法](../docs/qa-platform.md)。验收回填[PR #15](https://github.com/851432669/Vehicle-IoT-Platform/pull/15)，集成编号dev-r0007，不修改应用源码。
+- 未验证：在线认证、真实后端账号/完整租户安全、实车/生产采集/部署、B电脑环境；未改后端，Maven全量未重跑。未执行n8n分析/发送。
+- master仍稳定基线，正式VERSION为0.1.0；本轮仅dev开发集成，不发布master。[Git规则](../docs/git-workflow.md)。
+- 后续新任务从TASK-042编号；A/B各最多一个待合并任务，未经审查不合dev。
+
+- 2026-10-29：用户另行授权Codex协调者执行TASK-042（GBOS2审查整改1.0.0），见completed/TASK-042.md。A/B已分配的TASK-040/041保持原状态；后续新编号从TASK-043起。
+
+
+- 2026-10-30：协调者TASK-043进行中，3008业务增量已实现并独立模拟联调，56后端测试/101 HTTP/58页巡检通过；完整外部接入和跨组织授权仍列待完成。记录tasks/planned/TASK-043.md，后续新任务编号从TASK-044起；不更改A/B TASK-040/041。
+
+- 2026-10-30：用户批准TASK-044发布维护，当前准备G-BOS 2.0独立1.0.0模拟基线。审查与业务已合dev/a131c5b、dev-r0008；经dev→master PR及gbos2-v1.0.0发布，不更改根VERSION0.1.0或A/B任务。后续新编号从TASK-045起；TASK-043剩余能力不因发布而标完成。

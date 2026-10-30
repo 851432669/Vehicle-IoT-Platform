@@ -52,7 +52,7 @@
 <script setup lang="ts">
 import { propTypes } from '@/shared/utils/propTypes';
 import { FlowTaskVO, TaskOperationBo } from '@/infrastructure/api/workflow/task/types';
-import UserSelect from '@/presentation/components/UserSelect';
+import UserSelect from '@/presentation/components/UserSelect/index.vue';
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 import { getTask, taskOperation, currentTaskAllUser, terminationTask } from '@/infrastructure/api/workflow/task';
 const props = defineProps({
@@ -81,6 +81,8 @@ const task = ref<FlowTaskVO>({
   instanceId: undefined,
   flowName: undefined,
   businessId: undefined,
+  businessCode: '',
+  businessTitle: '',
   nodeCode: undefined,
   nodeName: undefined,
   flowCode: undefined,

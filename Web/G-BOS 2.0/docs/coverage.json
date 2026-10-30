@@ -1,0 +1,2062 @@
+[
+  {
+    "id": "GB-001",
+    "module": "01监控",
+    "name": "监控中心",
+    "route": "/index",
+    "steps": [
+      "选择授权组织与车辆",
+      "筛选全部收藏分组在线行驶ACC",
+      "读取实时汇总与定位时间",
+      "并行查询今日报警及五类到期提醒",
+      "联动地图列表围栏卫星视频模式"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "分页",
+      "导出",
+      "收藏",
+      "分组",
+      "状态切换",
+      "地图/视频切换",
+      "围栏/卫星图层"
+    ],
+    "source_lines": [
+      47
+    ],
+    "file": "01监控/GB-001_监控中心.md",
+    "diagram": "01监控/GB-001_监控中心.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-002",
+    "module": "08个人",
+    "name": "个人中心",
+    "route": "/info/profile",
+    "steps": [
+      "读取当前用户资料",
+      "修改昵称邮箱性别",
+      "校验个人字段",
+      "单独校验密码变更候选",
+      "保存并刷新个人视图"
+    ],
+    "actions": [
+      "查询基本资料",
+      "保存基本资料",
+      "关闭",
+      "校验原密码",
+      "修改密码",
+      "确认新密码"
+    ],
+    "source_lines": [
+      155
+    ],
+    "file": "08个人/GB-002_个人中心.md",
+    "diagram": "08个人/GB-002_个人中心.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-003",
+    "module": "08个人",
+    "name": "使用习惯",
+    "route": "/info/habit",
+    "steps": [
+      "读取当前用户偏好",
+      "设置定位及报警刷新秒数",
+      "选择车牌或自编号",
+      "选择百度或谷歌地图",
+      "保存并应用有界刷新策略"
+    ],
+    "actions": [
+      "保存"
+    ],
+    "source_lines": [
+      156
+    ],
+    "file": "08个人/GB-003_使用习惯.md",
+    "diagram": "08个人/GB-003_使用习惯.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-004",
+    "module": "02历史",
+    "name": "历史回放",
+    "route": "/history/playline",
+    "steps": [
+      "选车与起止时间",
+      "校验历史绑定与查询跨度",
+      "过滤漂移及无效轨迹点",
+      "分别计算停车区间速度及报警",
+      "同步地图轨迹明细与导出"
+    ],
+    "actions": [
+      "查询",
+      "导出"
+    ],
+    "source_lines": [
+      61
+    ],
+    "file": "02历史/GB-004_历史回放.md",
+    "diagram": "02历史/GB-004_历史回放.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "TelemetryAnalysisTest"
+    ],
+    "implemented": "标准遥测模型与轨迹去重、排序、质量过滤、停车分段",
+    "code": "TrackAnalyzer / TelemetryPoint",
+    "remaining": "历史查询持久化、地图、速度分析、报警联动与导出"
+  },
+  {
+    "id": "GB-005",
+    "module": "02历史",
+    "name": "录像文件",
+    "route": "/history/video",
+    "steps": [
+      "选择车辆时间通道与设备服务器来源",
+      "发起录像资源检索",
+      "汇总数量大小时长",
+      "申请播放或上传服务器",
+      "接收任务状态及失败原因"
+    ],
+    "actions": [
+      "查询",
+      "播放",
+      "上传到服务器"
+    ],
+    "source_lines": [
+      62
+    ],
+    "file": "02历史/GB-005_录像文件.md",
+    "diagram": "02历史/GB-005_录像文件.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-006",
+    "module": "02历史",
+    "name": "照片查询",
+    "route": "/history/photo",
+    "steps": [
+      "筛选车辆时间通道拍照类型",
+      "查询照片元数据及位置",
+      "加载清单或网格缩略图",
+      "授权下载照片",
+      "分别生成列表导出与统计导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出",
+      "列表导出",
+      "统计导出"
+    ],
+    "source_lines": [
+      63
+    ],
+    "file": "02历史/GB-006_照片查询.md",
+    "diagram": "02历史/GB-006_照片查询.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-007",
+    "module": "02历史",
+    "name": "消息查询",
+    "route": "/history/message",
+    "steps": [
+      "筛选车辆组织时间处理标记",
+      "检索发送方式发送人内容与状态",
+      "关联消息发送回执",
+      "分页查看消息",
+      "导出授权消息记录"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出"
+    ],
+    "source_lines": [
+      64
+    ],
+    "file": "02历史/GB-007_消息查询.md",
+    "diagram": "02历史/GB-007_消息查询.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-008",
+    "module": "03运营",
+    "name": "报警管理",
+    "route": "/base/Irregular",
+    "steps": [
+      "筛选日期车辆类型等级风险与处理状态",
+      "同范围查询分布图和18列表格",
+      "选择报警并校验版本",
+      "发消息或暂不关注或标记误报",
+      "追加处理人时间方式内容并刷新"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出",
+      "发消息",
+      "暂不关注",
+      "误报"
+    ],
+    "source_lines": [
+      70
+    ],
+    "file": "03运营/GB-008_报警管理.md",
+    "diagram": "03运营/GB-008_报警管理.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "AlarmTransactionTest"
+    ],
+    "implemented": "报警详情及处置MVC、CAS与审计事务",
+    "code": "AlarmController / AlarmService / AlarmMapper",
+    "remaining": "报警筛选列表、分布图、发消息、外部证据媒体及规则接入"
+  },
+  {
+    "id": "GB-009",
+    "module": "03运营",
+    "name": "故障报警",
+    "route": "/base/incident",
+    "steps": [
+      "接收带标识的详情入口",
+      "校验车辆与事件权限",
+      "读取故障事件及证据候选",
+      "展示故障关联报警候选",
+      "未展开字段列入待确认"
+    ],
+    "actions": [
+      "展开"
+    ],
+    "source_lines": [
+      71
+    ],
+    "file": "03运营/GB-009_故障报警.md",
+    "diagram": "03运营/GB-009_故障报警.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-010",
+    "module": "03运营",
+    "name": "车辆能耗",
+    "route": "/base/energyManage/energyConsume",
+    "steps": [
+      "按车和日期确定里程口径",
+      "聚合SOC充电量能耗",
+      "统计档位起步速度分段",
+      "统计怠速制动加速与评价",
+      "返回39列多级表头及导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出"
+    ],
+    "source_lines": [
+      72
+    ],
+    "file": "03运营/GB-010_车辆能耗.md",
+    "diagram": "03运营/GB-010_车辆能耗.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "DomainRulesTest"
+    ],
+    "implemented": "百公里能耗定点计算及零里程边界",
+    "code": "EnergyCalculator",
+    "remaining": "39列指标、聚合入库、查询和导出"
+  },
+  {
+    "id": "GB-011",
+    "module": "03运营",
+    "name": "能耗分析",
+    "route": "/base/energyManage/ecStatistics",
+    "steps": [
+      "选择时间车辆组织分析维度",
+      "计算里程运行驻车与空调时长",
+      "计算电耗百公里电耗及均速",
+      "生成同口径曲线汇总与30列明细",
+      "钻取能耗明细"
+    ],
+    "actions": [
+      "查询",
+      "重置"
+    ],
+    "source_lines": [
+      73
+    ],
+    "file": "03运营/GB-011_能耗分析.md",
+    "diagram": "03运营/GB-011_能耗分析.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "DomainRulesTest"
+    ],
+    "implemented": "能耗基础计算",
+    "code": "EnergyCalculator",
+    "remaining": "图表、汇总、多维指标查询"
+  },
+  {
+    "id": "GB-012",
+    "module": "03运营",
+    "name": "空调使用统计",
+    "route": "/base/energyManage/airUsage",
+    "steps": [
+      "选择车与日期",
+      "对齐在线运行停车及空调状态",
+      "累计行驶与驻车空调时长",
+      "关联总里程及空调里程",
+      "返回曲线与10列明细"
+    ],
+    "actions": [
+      "查询",
+      "重置"
+    ],
+    "source_lines": [
+      74
+    ],
+    "file": "03运营/GB-012_空调使用统计.md",
+    "diagram": "03运营/GB-012_空调使用统计.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-013",
+    "module": "03运营",
+    "name": "空调温度监控",
+    "route": "/base/energyManage/acTemperature",
+    "steps": [
+      "选择车与时间",
+      "按发生时间对齐接收时间",
+      "读取加热制冷及车内外设定温度",
+      "标记缺测与迟到",
+      "返回温度曲线与11列明细"
+    ],
+    "actions": [
+      "查询",
+      "重置"
+    ],
+    "source_lines": [
+      75
+    ],
+    "file": "03运营/GB-013_空调温度监控.md",
+    "diagram": "03运营/GB-013_空调温度监控.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-014",
+    "module": "03运营",
+    "name": "充电记录",
+    "route": "/base/chargeManage/chargeRecord",
+    "steps": [
+      "选择车辆日期与充电类型",
+      "识别或查询充电会话",
+      "读取起止时间SOC电量位置",
+      "按业务时区归属日期",
+      "返回13列记录及导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出"
+    ],
+    "source_lines": [
+      76
+    ],
+    "file": "03运营/GB-014_充电记录.md",
+    "diagram": "03运营/GB-014_充电记录.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "TelemetryAnalysisTest"
+    ],
+    "implemented": "充电会话中断、结束与迟到修订",
+    "code": "ChargingSession",
+    "remaining": "会话提取、历史持久化、统计查询、导出"
+  },
+  {
+    "id": "GB-015",
+    "module": "03运营",
+    "name": "维保记录",
+    "route": "/base/maintenance/MainRecord",
+    "steps": [
+      "选择车辆维保类型日期里程",
+      "录入配件工时其他费用及经办单位",
+      "校验费用票据附件",
+      "保存或修改维保记录",
+      "重算上次维保与到期提醒"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出",
+      "新增",
+      "修改",
+      "删除",
+      "导入"
+    ],
+    "source_lines": [
+      77
+    ],
+    "file": "03运营/GB-015_维保记录.md",
+    "diagram": "03运营/GB-015_维保记录.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "DomainRulesTest"
+    ],
+    "implemented": "维保金额和币种校验",
+    "code": "MaintenanceCost",
+    "remaining": "记录CRUD、附件、导入导出与提醒事务"
+  },
+  {
+    "id": "GB-016",
+    "module": "03运营",
+    "name": "年检记录",
+    "route": "/base/maintenance/inspection",
+    "steps": [
+      "选择车辆年检编号日期",
+      "录入到期日费用检测机构",
+      "关联行驶证与车辆图片",
+      "保存修改或删除记录",
+      "重算年检到期提醒"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出",
+      "新增",
+      "修改",
+      "删除"
+    ],
+    "source_lines": [
+      78
+    ],
+    "file": "03运营/GB-016_年检记录.md",
+    "diagram": "03运营/GB-016_年检记录.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "DomainRulesTest"
+    ],
+    "implemented": "年检日期校验",
+    "code": "MaintenanceCost",
+    "remaining": "记录CRUD、图片与到期联动"
+  },
+  {
+    "id": "GB-017",
+    "module": "03运营",
+    "name": "保险记录",
+    "route": "/base/maintenance/insurance",
+    "steps": [
+      "选择车辆保单生效到期日",
+      "录入保险类型公司费用被保险人",
+      "校验有效期和附件",
+      "保存修改或删除保单",
+      "重算保险到期提醒"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出",
+      "新增",
+      "修改",
+      "删除"
+    ],
+    "source_lines": [
+      79
+    ],
+    "file": "03运营/GB-017_保险记录.md",
+    "diagram": "03运营/GB-017_保险记录.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "DomainRulesTest"
+    ],
+    "implemented": "保险日期校验",
+    "code": "MaintenanceCost",
+    "remaining": "保单CRUD、附件与到期联动"
+  },
+  {
+    "id": "GB-018",
+    "module": "03运营",
+    "name": "到期提醒设置",
+    "route": "/base/maintenance/expireSetting",
+    "steps": [
+      "按组织车辆能源类型查询",
+      "选择批量编辑对象",
+      "设置初始里程日期间隔及提前阈值",
+      "逐车校验日期与里程阈值",
+      "保存配置版本并触发重算"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "编辑",
+      "保存"
+    ],
+    "source_lines": [
+      80
+    ],
+    "file": "03运营/GB-018_到期提醒设置.md",
+    "diagram": "03运营/GB-018_到期提醒设置.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "DomainRulesTest"
+    ],
+    "implemented": "提醒日期/里程与显式OR/AND计算",
+    "code": "ReminderCalculator",
+    "remaining": "策略持久化、批量编辑、周期去重调度"
+  },
+  {
+    "id": "GB-019",
+    "module": "03运营",
+    "name": "到期提醒查询",
+    "route": "/base/maintenance/expireQuery",
+    "steps": [
+      "选择年检保险维保类型及到期范围",
+      "读取最新记录和当前里程",
+      "计算剩余日期或里程",
+      "生成提醒内容及到期日期",
+      "返回明细与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出"
+    ],
+    "source_lines": [
+      81
+    ],
+    "file": "03运营/GB-019_到期提醒查询.md",
+    "diagram": "03运营/GB-019_到期提醒查询.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "DomainRulesTest"
+    ],
+    "implemented": "提醒条件计算",
+    "code": "ReminderCalculator",
+    "remaining": "提醒历史、周期去重、查询和导出"
+  },
+  {
+    "id": "GB-020",
+    "module": "03运营",
+    "name": "新能源故障",
+    "route": "/base/fault/FaultQuery",
+    "steps": [
+      "筛选车辆故障类型时段持续时间",
+      "按协议版本解释原始故障码",
+      "合并开始结束与持续时长",
+      "生成故障分布及9列信息",
+      "导出授权故障记录"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出"
+    ],
+    "source_lines": [
+      82
+    ],
+    "file": "03运营/GB-020_新能源故障.md",
+    "diagram": "03运营/GB-020_新能源故障.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-021",
+    "module": "03运营",
+    "name": "报警明细",
+    "route": "/base/alarmDetail",
+    "steps": [
+      "接收必填alarmId",
+      "校验报警与车辆权限",
+      "读取报警信息和处理历史",
+      "授权加载地图图片视频",
+      "缺ID禁止请求undefined资源"
+    ],
+    "actions": [],
+    "source_lines": [
+      83
+    ],
+    "file": "03运营/GB-021_报警明细.md",
+    "diagram": "03运营/GB-021_报警明细.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "AlarmTransactionTest"
+    ],
+    "implemented": "授权报警详情与VO",
+    "code": "AlarmController / AlarmService",
+    "remaining": "地图、照片、录像证据与完整展示字段"
+  },
+  {
+    "id": "GB-022",
+    "module": "03运营",
+    "name": "旧版车辆能耗",
+    "route": "/base/energyConsume",
+    "steps": [
+      "接收旧路由请求",
+      "校验旧查询参数",
+      "适配到现行能耗用例候选",
+      "保留旧表头映射候选",
+      "兼容行为待确认"
+    ],
+    "actions": [
+      "展开"
+    ],
+    "source_lines": [
+      86
+    ],
+    "file": "03运营/GB-022_旧版车辆能耗.md",
+    "diagram": "03运营/GB-022_旧版车辆能耗.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-023",
+    "module": "03运营",
+    "name": "驾驶行为事件",
+    "route": "/base/drivingBehaviors",
+    "steps": [
+      "从列表接收事件ID",
+      "校验车辆与时间权限",
+      "读取行为类型及证据候选",
+      "关联报警及评分候选",
+      "隐藏页未展开待确认"
+    ],
+    "actions": [
+      "展开"
+    ],
+    "source_lines": [
+      84
+    ],
+    "file": "03运营/GB-023_驾驶行为事件.md",
+    "diagram": "03运营/GB-023_驾驶行为事件.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-024",
+    "module": "03运营",
+    "name": "能耗明细",
+    "route": "/base/timePeriodDetail",
+    "steps": [
+      "从汇总接收车辆时段",
+      "冻结统计口径与版本",
+      "读取原始样本及分段候选",
+      "解释汇总贡献候选",
+      "隐藏页未展开待确认"
+    ],
+    "actions": [
+      "展开"
+    ],
+    "source_lines": [
+      85
+    ],
+    "file": "03运营/GB-024_能耗明细.md",
+    "diagram": "03运营/GB-024_能耗明细.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-025",
+    "module": "04报表",
+    "name": "在离线统计",
+    "route": "/statement/position/offline",
+    "steps": [
+      "筛选车辆终端能源离线天数",
+      "读取最后有效定位与通讯",
+      "按阈值计算离线时长",
+      "返回生产序号车型及位置",
+      "导出同口径记录"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "导出"
+    ],
+    "source_lines": [
+      92
+    ],
+    "file": "04报表/GB-025_在离线统计.md",
+    "diagram": "04报表/GB-025_在离线统计.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-026",
+    "module": "04报表",
+    "name": "今日里程",
+    "route": "/statement/mileage/today",
+    "steps": [
+      "确定车辆业务时区当日边界",
+      "读取车辆里程计算方案",
+      "计算当日累计里程",
+      "关联状态车速上线时间位置",
+      "输出今日里程与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "导出"
+    ],
+    "source_lines": [
+      93
+    ],
+    "file": "04报表/GB-026_今日里程.md",
+    "diagram": "04报表/GB-026_今日里程.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-027",
+    "module": "04报表",
+    "name": "运行统计",
+    "route": "/statement/mileage/mile",
+    "steps": [
+      "选择日期按天或汇总及未运行车辆",
+      "分割运行停车离线区间",
+      "按里程方案累积里程",
+      "汇总各状态时长",
+      "返回结果并导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "导出"
+    ],
+    "source_lines": [
+      94
+    ],
+    "file": "04报表/GB-027_运行统计.md",
+    "diagram": "04报表/GB-027_运行统计.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-028",
+    "module": "04报表",
+    "name": "报警统计分析",
+    "route": "/statement/alarm/lmproper",
+    "steps": [
+      "选择组织车辆日期等级类型",
+      "按事件归属及去重口径计数",
+      "计算总里程与百公里报警次数",
+      "生成趋势占比与42列明细",
+      "统一筛选条件导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "收起",
+      "导出"
+    ],
+    "source_lines": [
+      95
+    ],
+    "file": "04报表/GB-028_报警统计分析.md",
+    "diagram": "04报表/GB-028_报警统计分析.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-029",
+    "module": "04报表",
+    "name": "驾驶评分",
+    "route": "/statement/vehicle/statement_menu_driving_behavior_rating",
+    "steps": [
+      "选择车辆日期日或月",
+      "加载版本化评分动态列",
+      "按里程与各类报警计算分项",
+      "汇总总分等级及等级分布",
+      "返回动态表格及导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "导出"
+    ],
+    "source_lines": [
+      96
+    ],
+    "file": "04报表/GB-029_驾驶评分.md",
+    "diagram": "04报表/GB-029_驾驶评分.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-030",
+    "module": "05管理",
+    "name": "车辆管理",
+    "route": "/manageCenter/vehicles",
+    "steps": [
+      "加载授权车辆组织树",
+      "查询车辆状态定位速度位置",
+      "联动地图与列表",
+      "分页筛选车辆",
+      "档案写入为扩展非已观察按钮"
+    ],
+    "actions": [
+      "新增",
+      "修改",
+      "删除"
+    ],
+    "source_lines": [
+      102
+    ],
+    "file": "05管理/GB-030_车辆管理.md",
+    "diagram": "05管理/GB-030_车辆管理.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "FleetTransactionTest",
+      "business-api.test.ts",
+      "vehicle-csv.test.ts",
+      "browser-qa.cjs"
+    ],
+    "implemented": "车辆档案新建/详情/版本编辑/引用保护删除/分页筛选/原子批量导入/范围导出及前端按钮接入",
+    "code": "FleetController / FleetService / FleetMapper",
+    "remaining": "地图、实时定位/在线状态和完整原报告车辆字段仍待遥测与真实字段接入"
+  },
+  {
+    "id": "GB-031",
+    "module": "05管理",
+    "name": "终端管理",
+    "route": "/manageCenter/terminal",
+    "steps": [
+      "查询组织类型厂家安装情况",
+      "录入终端号码型号手机协议时区",
+      "校验设备标识与绑定约束",
+      "新增编辑删除或批量导入",
+      "刷新列表与导出错误行"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出",
+      "新增",
+      "编辑",
+      "删除",
+      "导入"
+    ],
+    "source_lines": [
+      103
+    ],
+    "file": "05管理/GB-031_终端管理.md",
+    "diagram": "05管理/GB-031_终端管理.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "FleetTransactionTest"
+    ],
+    "implemented": "终端新建与绑定、防区间重叠",
+    "code": "FleetController / FleetService / FleetMapper / BindingInterval",
+    "remaining": "终端完整查询、更新删除、解绑、导入导出及设备认证"
+  },
+  {
+    "id": "GB-032",
+    "module": "05管理",
+    "name": "人员管理",
+    "route": "/manageCenter/emp",
+    "steps": [
+      "查询组织人员类型",
+      "录入姓名工号组织",
+      "校验工号范围与人员状态",
+      "新增修改删除或批量导入",
+      "返回清单及导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出",
+      "新增",
+      "修改",
+      "删除",
+      "导入"
+    ],
+    "source_lines": [
+      104
+    ],
+    "file": "05管理/GB-032_人员管理.md",
+    "diagram": "05管理/GB-032_人员管理.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-033",
+    "module": "05管理",
+    "name": "电子围栏",
+    "route": "/manageCenter/fence",
+    "steps": [
+      "检索围栏树关键字",
+      "在地图编辑几何与名称",
+      "校验坐标系自交及范围",
+      "保存围栏版本",
+      "关联平台规则检测进出"
+    ],
+    "actions": [
+      "新增",
+      "修改"
+    ],
+    "source_lines": [
+      105
+    ],
+    "file": "05管理/GB-033_电子围栏.md",
+    "diagram": "05管理/GB-033_电子围栏.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-034",
+    "module": "05管理",
+    "name": "车辆设置",
+    "route": "/manageCenter/ruleManage/vehicle",
+    "steps": [
+      "组织树选择车辆",
+      "查询里程方案",
+      "设置里程方案及服务到期日",
+      "校验生效时间与可见车辆",
+      "保存并按版本计算"
+    ],
+    "actions": [],
+    "source_lines": [
+      106
+    ],
+    "file": "05管理/GB-034_车辆设置.md",
+    "diagram": "05管理/GB-034_车辆设置.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-035",
+    "module": "05管理",
+    "name": "报警设置",
+    "route": "/manageCenter/ruleManage/event",
+    "steps": [
+      "选择组织与不规范报警故障页签",
+      "读取报警项等级及故障动态列",
+      "设置报警等级候选",
+      "保存生效范围候选",
+      "按页签导出设置"
+    ],
+    "actions": [
+      "导出"
+    ],
+    "source_lines": [
+      107
+    ],
+    "file": "05管理/GB-035_报警设置.md",
+    "diagram": "05管理/GB-035_报警设置.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-036",
+    "module": "05管理",
+    "name": "平台规则设置",
+    "route": "/manageCenter/ruleManage/platform",
+    "steps": [
+      "查询策略车辆状态",
+      "编辑阈值持续时长生效区间",
+      "选择并校验分配车辆",
+      "发布分配规则版本",
+      "运行规则并记录命中"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "导出",
+      "新增",
+      "删除",
+      "规则分配"
+    ],
+    "source_lines": [
+      108
+    ],
+    "file": "05管理/GB-036_平台规则设置.md",
+    "diagram": "05管理/GB-036_平台规则设置.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "TelemetryAnalysisTest"
+    ],
+    "implemented": "连续超速规则与缺测中断算法",
+    "code": "OverspeedDetector",
+    "remaining": "规则持久化、分配发布、围栏和报警生成链路"
+  },
+  {
+    "id": "GB-037",
+    "module": "05管理",
+    "name": "指令下发",
+    "route": "/manageCenter/dbc/DbcInstruction",
+    "steps": [
+      "选择车辆含多车导入",
+      "选择解析规则版本",
+      "选择采集规则版本",
+      "冻结逐车指令清单并下发",
+      "跟踪逐车回执失败超时"
+    ],
+    "actions": [
+      "查询",
+      "导入",
+      "清空"
+    ],
+    "source_lines": [
+      109
+    ],
+    "file": "05管理/GB-037_指令下发.md",
+    "diagram": "05管理/GB-037_指令下发.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "DomainRulesTest"
+    ],
+    "implemented": "发送与执行分离的指令状态模型",
+    "code": "DeviceCommand",
+    "remaining": "批次、逐车预检、outbox、设备适配器与回执持久化"
+  },
+  {
+    "id": "GB-038",
+    "module": "05管理",
+    "name": "协议版本",
+    "route": "/manageCenter/dbc/dbcProtocol/dbcVersion",
+    "steps": [
+      "筛选协议名称类型与状态",
+      "下载模板并批量导入",
+      "校验版本唯一与规则一致性",
+      "编辑启用禁用及原因",
+      "追加版本更新日志"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "编辑",
+      "导入",
+      "下载模板",
+      "启用",
+      "禁用"
+    ],
+    "source_lines": [
+      110
+    ],
+    "file": "05管理/GB-038_协议版本.md",
+    "diagram": "05管理/GB-038_协议版本.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-039",
+    "module": "05管理",
+    "name": "解析规则",
+    "route": "/manageCenter/dbc/dbcProtocol/DbcResolutionProtocol",
+    "steps": [
+      "选择协议版本和零部件",
+      "编辑CAN ID信号起始位位长",
+      "校验字节序缩放偏移解析类型",
+      "新增批量导入删除清空",
+      "保存版本供历史解码"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "新增",
+      "删除",
+      "导入",
+      "下载模板",
+      "清空"
+    ],
+    "source_lines": [
+      111
+    ],
+    "file": "05管理/GB-039_解析规则.md",
+    "diagram": "05管理/GB-039_解析规则.drawio",
+    "implementationStatus": "部分实现",
+    "tests": [
+      "DomainRulesTest"
+    ],
+    "implemented": "标准CAN信号位范围与缩放模型",
+    "code": "ProtocolSignal",
+    "remaining": "规则CRUD、模板导入、版本发布与字节解码"
+  },
+  {
+    "id": "GB-040",
+    "module": "05管理",
+    "name": "采集规则",
+    "route": "/manageCenter/dbc/dbcProtocol/DbcFilterProtocol",
+    "steps": [
+      "选择协议版本",
+      "编辑CAN ID帧通道周期策略",
+      "校验采集同步上报间隔与TP协议",
+      "新增批量导入删除清空",
+      "生成可下发采集配置"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "新增",
+      "删除",
+      "导入",
+      "下载模板",
+      "清空"
+    ],
+    "source_lines": [
+      112
+    ],
+    "file": "05管理/GB-040_采集规则.md",
+    "diagram": "05管理/GB-040_采集规则.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-041",
+    "module": "05管理",
+    "name": "指令下发日志",
+    "route": "/manageCenter/dbc/dbcLog/CmdLog",
+    "steps": [
+      "按车辆时间筛选",
+      "读取logType1发送尝试",
+      "关联命令与设备回执",
+      "显示结果与原因",
+      "导出授权日志"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出"
+    ],
+    "source_lines": [
+      113
+    ],
+    "file": "05管理/GB-041_指令下发日志.md",
+    "diagram": "05管理/GB-041_指令下发日志.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-042",
+    "module": "05管理",
+    "name": "版本更新日志",
+    "route": "/manageCenter/dbc/dbcLog/VerLog",
+    "steps": [
+      "按用户协议类型时间结果筛选",
+      "读取logType0变更日志",
+      "关联前后版本及操作者",
+      "显示失败原因",
+      "导出授权日志"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出"
+    ],
+    "source_lines": [
+      114
+    ],
+    "file": "05管理/GB-042_版本更新日志.md",
+    "diagram": "05管理/GB-042_版本更新日志.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-043",
+    "module": "05管理",
+    "name": "CAN报文上传",
+    "route": "/manageCenter/dbc/deviceFileManage",
+    "steps": [
+      "按车辆时间设备服务器位置检索",
+      "选择文件并校验归属",
+      "发起批量上传或下载",
+      "刷新各文件任务进度",
+      "返回部分失败与重试结果"
+    ],
+    "actions": [
+      "重置",
+      "展开",
+      "批量上传",
+      "批量下载"
+    ],
+    "source_lines": [
+      115
+    ],
+    "file": "05管理/GB-043_CAN报文上传.md",
+    "diagram": "05管理/GB-043_CAN报文上传.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-044",
+    "module": "06大数据",
+    "name": "大屏展示",
+    "route": "/screen/index",
+    "steps": [
+      "选择运营或安全大屏",
+      "按授权车队获取分区数据",
+      "计算车辆里程均速在离线KPI",
+      "独立刷新五个图表",
+      "轮播并标记陈旧分区"
+    ],
+    "actions": [],
+    "source_lines": [
+      121
+    ],
+    "file": "06大数据/GB-044_大屏展示.md",
+    "diagram": "06大数据/GB-044_大屏展示.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-045",
+    "module": "06大数据",
+    "name": "整车控制器",
+    "route": "/screen/dbcDataQuery/dbcNewEnergy/vehicleControlUnit",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选整车控制器信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      122
+    ],
+    "file": "06大数据/GB-045_整车控制器.md",
+    "diagram": "06大数据/GB-045_整车控制器.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-046",
+    "module": "06大数据",
+    "name": "驱动电机",
+    "route": "/screen/dbcDataQuery/dbcNewEnergy/DrivingMotor",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选驱动电机信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      123
+    ],
+    "file": "06大数据/GB-046_驱动电机.md",
+    "diagram": "06大数据/GB-046_驱动电机.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-047",
+    "module": "06大数据",
+    "name": "动力电池",
+    "route": "/screen/dbcDataQuery/dbcNewEnergy/PowerBattery",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选动力电池信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      124
+    ],
+    "file": "06大数据/GB-047_动力电池.md",
+    "diagram": "06大数据/GB-047_动力电池.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-048",
+    "module": "06大数据",
+    "name": "灭火器",
+    "route": "/screen/dbcDataQuery/dbcNewEnergy/Extinguisher",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选灭火器信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      125
+    ],
+    "file": "06大数据/GB-048_灭火器.md",
+    "diagram": "06大数据/GB-048_灭火器.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-049",
+    "module": "06大数据",
+    "name": "氢燃料",
+    "route": "/screen/dbcDataQuery/dbcNewEnergy/HydrogenFuel",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选氢燃料信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      126
+    ],
+    "file": "06大数据/GB-049_氢燃料.md",
+    "diagram": "06大数据/GB-049_氢燃料.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-050",
+    "module": "06大数据",
+    "name": "热管理",
+    "route": "/screen/dbcDataQuery/dbcNewEnergy/ThermalManagement",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选热管理信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      127
+    ],
+    "file": "06大数据/GB-050_热管理.md",
+    "diagram": "06大数据/GB-050_热管理.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-051",
+    "module": "06大数据",
+    "name": "APU",
+    "route": "/screen/dbcDataQuery/dbcNewEnergy/RangeExtenders",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选APU信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      128
+    ],
+    "file": "06大数据/GB-051_APU.md",
+    "diagram": "06大数据/GB-051_APU.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-052",
+    "module": "06大数据",
+    "name": "充电",
+    "route": "/screen/dbcDataQuery/dbcNewEnergy/SingleCharge",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选充电信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      129
+    ],
+    "file": "06大数据/GB-052_充电.md",
+    "diagram": "06大数据/GB-052_充电.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-053",
+    "module": "06大数据",
+    "name": "发动机系统",
+    "route": "/screen/dbcDataQuery/powerControl/EngineSystem",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选发动机系统信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      130
+    ],
+    "file": "06大数据/GB-053_发动机系统.md",
+    "diagram": "06大数据/GB-053_发动机系统.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-054",
+    "module": "06大数据",
+    "name": "后处理系统",
+    "route": "/screen/dbcDataQuery/powerControl/EngineSystemData",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选后处理系统信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      131
+    ],
+    "file": "06大数据/GB-054_后处理系统.md",
+    "diagram": "06大数据/GB-054_后处理系统.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-055",
+    "module": "06大数据",
+    "name": "变速箱",
+    "route": "/screen/dbcDataQuery/powerControl/TransmissionSystem",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选变速箱信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      132
+    ],
+    "file": "06大数据/GB-055_变速箱.md",
+    "diagram": "06大数据/GB-055_变速箱.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-056",
+    "module": "06大数据",
+    "name": "ECAS",
+    "route": "/screen/dbcDataQuery/chassisControlSystem/Ecas",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选ECAS信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      133
+    ],
+    "file": "06大数据/GB-056_ECAS.md",
+    "diagram": "06大数据/GB-056_ECAS.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-057",
+    "module": "06大数据",
+    "name": "AEBS",
+    "route": "/screen/dbcDataQuery/chassisControlSystem/Aebs",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选AEBS信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      134
+    ],
+    "file": "06大数据/GB-057_AEBS.md",
+    "diagram": "06大数据/GB-057_AEBS.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-058",
+    "module": "06大数据",
+    "name": "组合仪表",
+    "route": "/screen/dbcDataQuery/bodyControlSystem/InstrumentSystem",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选组合仪表信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      135
+    ],
+    "file": "06大数据/GB-058_组合仪表.md",
+    "diagram": "06大数据/GB-058_组合仪表.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-059",
+    "module": "06大数据",
+    "name": "TPMS",
+    "route": "/screen/dbcDataQuery/bodyControlSystem/TirePressure",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选TPMS信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      136
+    ],
+    "file": "06大数据/GB-059_TPMS.md",
+    "diagram": "06大数据/GB-059_TPMS.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-060",
+    "module": "06大数据",
+    "name": "空调系统",
+    "route": "/screen/dbcDataQuery/bodyControlSystem/Air",
+    "steps": [
+      "按车辆时间查询",
+      "加载协议版本解析与采集规则",
+      "筛选空调系统信号集",
+      "对齐信号时间质量单位",
+      "返回动态列分页与导出"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "首页",
+      "上一页",
+      "下一页",
+      "尾页",
+      "动态列",
+      "导出"
+    ],
+    "source_lines": [
+      137
+    ],
+    "file": "06大数据/GB-060_空调系统.md",
+    "diagram": "06大数据/GB-060_空调系统.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-061",
+    "module": "07权限",
+    "name": "用户管理",
+    "route": "/permission/user",
+    "steps": [
+      "按组织名称状态查询",
+      "录入账号资料并分配角色",
+      "校验权限范围与账号唯一",
+      "新增修改删除或重置密码",
+      "审计并使旧授权缓存失效"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出",
+      "新增",
+      "修改",
+      "删除"
+    ],
+    "source_lines": [
+      145
+    ],
+    "file": "07权限/GB-061_用户管理.md",
+    "diagram": "07权限/GB-061_用户管理.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-062",
+    "module": "07权限",
+    "name": "角色管理",
+    "route": "/permission/role",
+    "steps": [
+      "筛选名称权限字符访问类型",
+      "读取菜单权限树与已选项",
+      "选择父子菜单及按钮权限",
+      "保存角色并分配用户",
+      "禁止越权自授及保护自身角色"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "导出",
+      "新增",
+      "修改",
+      "删除"
+    ],
+    "source_lines": [
+      146
+    ],
+    "file": "07权限/GB-062_角色管理.md",
+    "diagram": "07权限/GB-062_角色管理.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-063",
+    "module": "07权限",
+    "name": "组织管理",
+    "route": "/permission/dept",
+    "steps": [
+      "查询组织树与状态",
+      "新增修改组织父子关系",
+      "检查树环与下属资源",
+      "分配用户候选",
+      "保存并更新数据范围"
+    ],
+    "actions": [
+      "查询",
+      "重置",
+      "展开",
+      "新增",
+      "修改"
+    ],
+    "source_lines": [
+      147
+    ],
+    "file": "07权限/GB-063_组织管理.md",
+    "diagram": "07权限/GB-063_组织管理.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-064",
+    "module": "07权限",
+    "name": "分配角色",
+    "route": "/permission/assignRole",
+    "steps": [
+      "接收用户ID",
+      "读取可授予角色",
+      "校验授予者权限上限",
+      "保存用户角色关系",
+      "刷新授权缓存"
+    ],
+    "actions": [
+      "展开"
+    ],
+    "source_lines": [
+      148
+    ],
+    "file": "07权限/GB-064_分配角色.md",
+    "diagram": "07权限/GB-064_分配角色.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "GB-065",
+    "module": "07权限",
+    "name": "分配用户",
+    "route": "/permission/assignUser",
+    "steps": [
+      "接收角色或组织ID",
+      "筛选可分配用户",
+      "校验租户及组织范围",
+      "保存分配关系",
+      "记录审计并刷新权限"
+    ],
+    "actions": [
+      "展开"
+    ],
+    "source_lines": [
+      149
+    ],
+    "file": "07权限/GB-065_分配用户.md",
+    "diagram": "07权限/GB-065_分配用户.drawio",
+    "implementationStatus": "待实现",
+    "tests": [],
+    "implemented": "",
+    "code": "",
+    "remaining": "按设计逐项实现；继承认证/权限源码不等于本站功能已验收"
+  },
+  {
+    "id": "CX-001",
+    "name": "车队健康工单",
+    "implementationStatus": "待实现",
+    "implemented": "",
+    "code": "",
+    "tests": [],
+    "remaining": "客制化业务尚未实现；资产基础能力仅供后续复用"
+  },
+  {
+    "id": "CX-002",
+    "name": "报警SLA升级",
+    "implementationStatus": "待实现",
+    "implemented": "",
+    "code": "",
+    "tests": [],
+    "remaining": "客制化业务尚未实现；资产基础能力仅供后续复用"
+  },
+  {
+    "id": "CX-003",
+    "name": "能耗基准对比",
+    "implementationStatus": "待实现",
+    "implemented": "",
+    "code": "",
+    "tests": [],
+    "remaining": "客制化业务尚未实现；资产基础能力仅供后续复用"
+  },
+  {
+    "id": "CX-004",
+    "name": "充电费用与峰谷优化",
+    "implementationStatus": "待实现",
+    "implemented": "",
+    "code": "",
+    "tests": [],
+    "remaining": "客制化业务尚未实现；资产基础能力仅供后续复用"
+  },
+  {
+    "id": "CX-005",
+    "name": "规则沙箱回放",
+    "implementationStatus": "待实现",
+    "implemented": "",
+    "code": "",
+    "tests": [],
+    "remaining": "客制化业务尚未实现；资产基础能力仅供后续复用"
+  },
+  {
+    "id": "CX-006",
+    "name": "协议灰度发布与回滚",
+    "implementationStatus": "待实现",
+    "implemented": "",
+    "code": "",
+    "tests": [],
+    "remaining": "客制化业务尚未实现；资产基础能力仅供后续复用"
+  },
+  {
+    "id": "CX-007",
+    "name": "数据质量追踪",
+    "implementationStatus": "待实现",
+    "implemented": "",
+    "code": "",
+    "tests": [],
+    "remaining": "客制化业务尚未实现；资产基础能力仅供后续复用"
+  },
+  {
+    "id": "CX-008",
+    "name": "报表订阅与脱敏分享",
+    "implementationStatus": "待实现",
+    "implemented": "",
+    "code": "",
+    "tests": [],
+    "remaining": "客制化业务尚未实现；资产基础能力仅供后续复用"
+  },
+  {
+    "id": "CX-009",
+    "name": "车辆全生命周期档案",
+    "implementationStatus": "待实现",
+    "implemented": "",
+    "code": "",
+    "tests": [],
+    "remaining": "客制化业务尚未实现；资产基础能力仅供后续复用"
+  }
+]

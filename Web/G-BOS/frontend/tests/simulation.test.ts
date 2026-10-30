@@ -3,7 +3,12 @@ import { createPinia, setActivePinia } from 'pinia';
 import { pages, filteredRows, csvCell, permission, type Simulation } from '@/shared/gbos/catalog';
 const mocks = vi.hoisted(() => ({
   api: vi.fn(),
-  session: { identity: { user: { tenantId: 'a', userName: 'alice' } } as { user: { tenantId: string; userName: string } } | null }
+  session: {
+    identity: { user: { tenantId: 'a', userName: 'alice' }, permissions: ['gbos:simulation:read'] } as {
+      user: { tenantId: string; userName: string };
+      permissions: string[];
+    } | null
+  }
 }));
 vi.mock('@/infrastructure/gbos/auth', () => ({ apiRequest: mocks.api }));
 vi.mock('@/application/gbos/session', () => ({ useGbosSession: () => mocks.session }));
@@ -11,7 +16,7 @@ import { useSimulation } from '@/application/gbos/simulation';
 beforeEach(() => {
   setActivePinia(createPinia());
   mocks.api.mockReset();
-  mocks.session.identity = { user: { tenantId: 'a', userName: 'alice' } };
+  mocks.session.identity = { user: { tenantId: 'a', userName: 'alice' }, permissions: ['gbos:simulation:read'] };
 });
 describe('business catalogue and reports', () => {
   it('covers all 21 requested modules in seven groups', () => {
@@ -53,7 +58,7 @@ describe('simulation account boundary', () => {
     let resolve!: (v: unknown) => void;
     mocks.api.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
     const old = store.load();
-    mocks.session.identity = { user: { tenantId: 'b', userName: 'bob' } };
+    mocks.session.identity = { user: { tenantId: 'b', userName: 'bob' }, permissions: ['gbos:simulation:read'] };
     mocks.api.mockResolvedValueOnce({ data: { mode: 'simulation', vehicles: [{ id: 'b' }] } as Simulation });
     const fresh = store.load();
     expect(store.data).toBe(null);
