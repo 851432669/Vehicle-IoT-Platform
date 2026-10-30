@@ -84,6 +84,7 @@ public class SysRoleServiceImpl implements ISysRoleService, RoleService {
         wrapper.eq(ObjectUtil.isNotNull(bo.getRoleId()), SysRole::getRoleId, bo.getRoleId())
             .like(StringUtils.isNotBlank(bo.getRoleName()), SysRole::getRoleName, bo.getRoleName())
             .eq(StringUtils.isNotBlank(bo.getStatus()), SysRole::getStatus, bo.getStatus())
+            .eq(StringUtils.isNotBlank(bo.getAccessType()), SysRole::getAccessType, bo.getAccessType())
             .like(StringUtils.isNotBlank(bo.getRoleKey()), SysRole::getRoleKey, bo.getRoleKey())
             .between(params.get("beginTime") != null && params.get("endTime") != null,
                 SysRole::getCreateTime, params.get("beginTime"), params.get("endTime"))

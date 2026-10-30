@@ -1,0 +1,59 @@
+﻿title,path,endpoint,actions,verification,remaining
+监控中心,/index,/gbos2/monitor,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖；授权在线地图/卫星图层与地理标定待配置；实时视频媒体网关未接入
+历史回放,/history/playline,/gbos2/telemetry/playback,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+录像文件,/history/video,/gbos2/media/VIDEO,POST query；POST multipart上传；GET content/Range；GET archive流式ZIP,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+照片查询,/history/photo,/gbos2/media/PHOTO,POST query；POST multipart上传；GET content/Range；GET archive流式ZIP,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+消息查询,/history/message,/gbos2/commands?type=MESSAGE,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+报警管理,/base/Irregular,/gbos2/events,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+车辆能耗,/base/energyManage/energyConsume,/gbos2/reports/energy,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+能耗分析,/base/energyManage/ecStatistics,/gbos2/reports/energy-analysis,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+空调使用统计,/base/energyManage/airUsage,/gbos2/reports/air-usage,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+空调温度监控,/base/energyManage/acTemperature,/gbos2/reports/ac-temperature,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+充电记录,/base/chargeManage/chargeRecord,/gbos2/reports/charge,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+维保记录,/base/maintenance/MainRecord,/gbos2/maintenance/maintain,POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+年检记录,/base/maintenance/inspection,/gbos2/maintenance/inspection,POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+保险记录,/base/maintenance/insurance,/gbos2/maintenance/insurance,POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+到期提醒设置,/base/maintenance/expireSetting,/gbos2/rules/reminder/reminder,POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+到期提醒查询,/base/maintenance/expireQuery,/gbos2/rules/reminders,POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+新能源故障,/base/fault/FaultQuery,/gbos2/reports/fault,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+在离线统计,/statement/position/offline,/gbos2/reports/offline,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+今日里程,/statement/mileage/today,/gbos2/reports/today,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+运行统计,/statement/mileage/mile,/gbos2/reports/running,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+报警统计分析,/statement/alarm/lmproper,/gbos2/reports/alarm-stat,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+驾驶评分,/statement/vehicle/statement_menu_driving_behavior_rating,/gbos2/reports/driving,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+车辆管理,/manageCenter/vehicles,/gbos2/assets/vehicles,POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+终端管理,/manageCenter/terminal,/gbos2/assets/terminals,POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+人员管理,/manageCenter/emp,/gbos2/assets/employees,POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+电子围栏,/manageCenter/fence,/gbos2/fences,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖；授权在线地图/卫星图层与地理标定待配置
+车辆设置,/manageCenter/ruleManage/vehicle,/gbos2/rules/vehicle/vehicle,POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+报警设置,/manageCenter/ruleManage/event,/gbos2/rules/alarm/alarm,POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+平台规则设置,/manageCenter/ruleManage/platform,/gbos2/rules/platform/{kind},POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+指令下发,/manageCenter/dbc/DbcInstruction,/gbos2/commands,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖；真实设备网关消费与设备ACK待接入，排队不等于执行成功
+协议版本,/manageCenter/dbc/dbcProtocol/dbcVersion,/gbos2/protocols/version,POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+解析规则,/manageCenter/dbc/dbcProtocol/DbcResolutionProtocol,/gbos2/protocols/resolution,POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+采集规则,/manageCenter/dbc/dbcProtocol/DbcFilterProtocol,/gbos2/protocols/collection,POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+指令下发日志,/manageCenter/dbc/dbcLog/CmdLog,/gbos2/commands,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+版本更新日志,/manageCenter/dbc/dbcLog/VerLog,/gbos2/commands/version-log,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+CAN报文上传,/manageCenter/dbc/deviceFileManage,/gbos2/media/CAN,POST query；POST multipart上传；GET content/Range；GET archive流式ZIP,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+大屏展示,/screen/index,/gbos2/reports/screen,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖；授权在线地图/卫星图层与地理标定待配置
+整车控制器,/screen/dbcDataQuery/dbcNewEnergy/vehicleControlUnit,/gbos2/telemetry/signals/vehicleControlUnit,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+驱动电机,/screen/dbcDataQuery/dbcNewEnergy/DrivingMotor,/gbos2/telemetry/signals/DrivingMotor,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+动力电池,/screen/dbcDataQuery/dbcNewEnergy/PowerBattery,/gbos2/telemetry/signals/PowerBattery,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+灭火器,/screen/dbcDataQuery/dbcNewEnergy/Extinguisher,/gbos2/telemetry/signals/Extinguisher,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+氢燃料,/screen/dbcDataQuery/dbcNewEnergy/HydrogenFuel,/gbos2/telemetry/signals/HydrogenFuel,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+热管理,/screen/dbcDataQuery/dbcNewEnergy/ThermalManagement,/gbos2/telemetry/signals/ThermalManagement,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+APU,/screen/dbcDataQuery/dbcNewEnergy/RangeExtenders,/gbos2/telemetry/signals/RangeExtenders,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+充电,/screen/dbcDataQuery/dbcNewEnergy/SingleCharge,/gbos2/telemetry/signals/SingleCharge,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+发动机系统,/screen/dbcDataQuery/powerControl/EngineSystem,/gbos2/telemetry/signals/EngineSystem,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+后处理系统,/screen/dbcDataQuery/powerControl/EngineSystemData,/gbos2/telemetry/signals/EngineSystemData,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+变速箱,/screen/dbcDataQuery/powerControl/TransmissionSystem,/gbos2/telemetry/signals/TransmissionSystem,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+ECAS,/screen/dbcDataQuery/chassisControlSystem/Ecas,/gbos2/telemetry/signals/Ecas,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+AEBS,/screen/dbcDataQuery/chassisControlSystem/Aebs,/gbos2/telemetry/signals/Aebs,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+组合仪表,/screen/dbcDataQuery/bodyControlSystem/InstrumentSystem,/gbos2/telemetry/signals/InstrumentSystem,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+TPMS,/screen/dbcDataQuery/bodyControlSystem/TirePressure,/gbos2/telemetry/signals/TirePressure,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+空调系统,/screen/dbcDataQuery/bodyControlSystem/Air,/gbos2/telemetry/signals/Air,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+用户管理,/permission/user,/system/user,复用框架详情/新增/编辑/删除/角色菜单与个人资料接口,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+角色管理,/permission/role,/system/role,复用框架详情/新增/编辑/删除/角色菜单与个人资料接口,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+组织管理,/permission/dept,/system/dept,复用框架详情/新增/编辑/删除/角色菜单与个人资料接口,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+个人中心,/info/profile,/system/user/profile,复用框架详情/新增/编辑/删除/角色菜单与个人资料接口,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖
+使用习惯,/info/habit,/gbos2/monitor/habit,见API-3008.md专用接口与纯客户端动作,独立模拟数据联调；具体结果见验证记录，不代表实车验收,当前业务数据限定会话所属组织；跨组织车辆授权未覆盖

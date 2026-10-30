@@ -57,8 +57,7 @@ public class SecurityConfig implements WebMvcConfigurer {
                     // 对未排除的路径进行检查
                     .check(() -> {
                         HttpServletRequest request = ServletUtils.getRequest();
-                        HttpServletResponse response = ServletUtils.getResponse();
-                        response.setContentType(SaTokenConsts.CONTENT_TYPE_APPLICATION_JSON);
+                        // 响应转换器决定MIME；预置JSON会破坏文件、视频Range与流式ZIP。
                         // 检查是否登录 是否有token
                         StpUtil.checkLogin();
 

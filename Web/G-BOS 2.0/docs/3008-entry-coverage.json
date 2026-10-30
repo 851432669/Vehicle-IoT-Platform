@@ -1,0 +1,466 @@
+[
+  {
+    "title": "监控中心",
+    "path": "/index",
+    "endpoint": "/gbos2/monitor",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖；授权在线地图/卫星图层与地理标定待配置；实时视频媒体网关未接入"
+  },
+  {
+    "title": "历史回放",
+    "path": "/history/playline",
+    "endpoint": "/gbos2/telemetry/playback",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "录像文件",
+    "path": "/history/video",
+    "endpoint": "/gbos2/media/VIDEO",
+    "actions": "POST query；POST multipart上传；GET content/Range；GET archive流式ZIP",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "照片查询",
+    "path": "/history/photo",
+    "endpoint": "/gbos2/media/PHOTO",
+    "actions": "POST query；POST multipart上传；GET content/Range；GET archive流式ZIP",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "消息查询",
+    "path": "/history/message",
+    "endpoint": "/gbos2/commands?type=MESSAGE",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "报警管理",
+    "path": "/base/Irregular",
+    "endpoint": "/gbos2/events",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "车辆能耗",
+    "path": "/base/energyManage/energyConsume",
+    "endpoint": "/gbos2/reports/energy",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "能耗分析",
+    "path": "/base/energyManage/ecStatistics",
+    "endpoint": "/gbos2/reports/energy-analysis",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "空调使用统计",
+    "path": "/base/energyManage/airUsage",
+    "endpoint": "/gbos2/reports/air-usage",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "空调温度监控",
+    "path": "/base/energyManage/acTemperature",
+    "endpoint": "/gbos2/reports/ac-temperature",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "充电记录",
+    "path": "/base/chargeManage/chargeRecord",
+    "endpoint": "/gbos2/reports/charge",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "维保记录",
+    "path": "/base/maintenance/MainRecord",
+    "endpoint": "/gbos2/maintenance/maintain",
+    "actions": "POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "年检记录",
+    "path": "/base/maintenance/inspection",
+    "endpoint": "/gbos2/maintenance/inspection",
+    "actions": "POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "保险记录",
+    "path": "/base/maintenance/insurance",
+    "endpoint": "/gbos2/maintenance/insurance",
+    "actions": "POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "到期提醒设置",
+    "path": "/base/maintenance/expireSetting",
+    "endpoint": "/gbos2/rules/reminder/reminder",
+    "actions": "POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "到期提醒查询",
+    "path": "/base/maintenance/expireQuery",
+    "endpoint": "/gbos2/rules/reminders",
+    "actions": "POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "新能源故障",
+    "path": "/base/fault/FaultQuery",
+    "endpoint": "/gbos2/reports/fault",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "在离线统计",
+    "path": "/statement/position/offline",
+    "endpoint": "/gbos2/reports/offline",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "今日里程",
+    "path": "/statement/mileage/today",
+    "endpoint": "/gbos2/reports/today",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "运行统计",
+    "path": "/statement/mileage/mile",
+    "endpoint": "/gbos2/reports/running",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "报警统计分析",
+    "path": "/statement/alarm/lmproper",
+    "endpoint": "/gbos2/reports/alarm-stat",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "驾驶评分",
+    "path": "/statement/vehicle/statement_menu_driving_behavior_rating",
+    "endpoint": "/gbos2/reports/driving",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "车辆管理",
+    "path": "/manageCenter/vehicles",
+    "endpoint": "/gbos2/assets/vehicles",
+    "actions": "POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "终端管理",
+    "path": "/manageCenter/terminal",
+    "endpoint": "/gbos2/assets/terminals",
+    "actions": "POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "人员管理",
+    "path": "/manageCenter/emp",
+    "endpoint": "/gbos2/assets/employees",
+    "actions": "POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "电子围栏",
+    "path": "/manageCenter/fence",
+    "endpoint": "/gbos2/fences",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖；授权在线地图/卫星图层与地理标定待配置"
+  },
+  {
+    "title": "车辆设置",
+    "path": "/manageCenter/ruleManage/vehicle",
+    "endpoint": "/gbos2/rules/vehicle/vehicle",
+    "actions": "POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "报警设置",
+    "path": "/manageCenter/ruleManage/event",
+    "endpoint": "/gbos2/rules/alarm/alarm",
+    "actions": "POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "平台规则设置",
+    "path": "/manageCenter/ruleManage/platform",
+    "endpoint": "/gbos2/rules/platform/{kind}",
+    "actions": "POST query；版本化保存/删除/批量保存；到期查询读取最新机务和真实里程",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "指令下发",
+    "path": "/manageCenter/dbc/DbcInstruction",
+    "endpoint": "/gbos2/commands",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖；真实设备网关消费与设备ACK待接入，排队不等于执行成功"
+  },
+  {
+    "title": "协议版本",
+    "path": "/manageCenter/dbc/dbcProtocol/dbcVersion",
+    "endpoint": "/gbos2/protocols/version",
+    "actions": "POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "解析规则",
+    "path": "/manageCenter/dbc/dbcProtocol/DbcResolutionProtocol",
+    "endpoint": "/gbos2/protocols/resolution",
+    "actions": "POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "采集规则",
+    "path": "/manageCenter/dbc/dbcProtocol/DbcFilterProtocol",
+    "endpoint": "/gbos2/protocols/collection",
+    "actions": "POST query；GET id；POST 新增；PUT id；DELETE id?expectedVersion；POST import/batch-delete；前端有界CSV导出",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "指令下发日志",
+    "path": "/manageCenter/dbc/dbcLog/CmdLog",
+    "endpoint": "/gbos2/commands",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "版本更新日志",
+    "path": "/manageCenter/dbc/dbcLog/VerLog",
+    "endpoint": "/gbos2/commands/version-log",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "CAN报文上传",
+    "path": "/manageCenter/dbc/deviceFileManage",
+    "endpoint": "/gbos2/media/CAN",
+    "actions": "POST query；POST multipart上传；GET content/Range；GET archive流式ZIP",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "大屏展示",
+    "path": "/screen/index",
+    "endpoint": "/gbos2/reports/screen",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖；授权在线地图/卫星图层与地理标定待配置"
+  },
+  {
+    "title": "整车控制器",
+    "path": "/screen/dbcDataQuery/dbcNewEnergy/vehicleControlUnit",
+    "endpoint": "/gbos2/telemetry/signals/vehicleControlUnit",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "驱动电机",
+    "path": "/screen/dbcDataQuery/dbcNewEnergy/DrivingMotor",
+    "endpoint": "/gbos2/telemetry/signals/DrivingMotor",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "动力电池",
+    "path": "/screen/dbcDataQuery/dbcNewEnergy/PowerBattery",
+    "endpoint": "/gbos2/telemetry/signals/PowerBattery",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "灭火器",
+    "path": "/screen/dbcDataQuery/dbcNewEnergy/Extinguisher",
+    "endpoint": "/gbos2/telemetry/signals/Extinguisher",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "氢燃料",
+    "path": "/screen/dbcDataQuery/dbcNewEnergy/HydrogenFuel",
+    "endpoint": "/gbos2/telemetry/signals/HydrogenFuel",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "热管理",
+    "path": "/screen/dbcDataQuery/dbcNewEnergy/ThermalManagement",
+    "endpoint": "/gbos2/telemetry/signals/ThermalManagement",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "APU",
+    "path": "/screen/dbcDataQuery/dbcNewEnergy/RangeExtenders",
+    "endpoint": "/gbos2/telemetry/signals/RangeExtenders",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "充电",
+    "path": "/screen/dbcDataQuery/dbcNewEnergy/SingleCharge",
+    "endpoint": "/gbos2/telemetry/signals/SingleCharge",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "发动机系统",
+    "path": "/screen/dbcDataQuery/powerControl/EngineSystem",
+    "endpoint": "/gbos2/telemetry/signals/EngineSystem",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "后处理系统",
+    "path": "/screen/dbcDataQuery/powerControl/EngineSystemData",
+    "endpoint": "/gbos2/telemetry/signals/EngineSystemData",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "变速箱",
+    "path": "/screen/dbcDataQuery/powerControl/TransmissionSystem",
+    "endpoint": "/gbos2/telemetry/signals/TransmissionSystem",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "ECAS",
+    "path": "/screen/dbcDataQuery/chassisControlSystem/Ecas",
+    "endpoint": "/gbos2/telemetry/signals/Ecas",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "AEBS",
+    "path": "/screen/dbcDataQuery/chassisControlSystem/Aebs",
+    "endpoint": "/gbos2/telemetry/signals/Aebs",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "组合仪表",
+    "path": "/screen/dbcDataQuery/bodyControlSystem/InstrumentSystem",
+    "endpoint": "/gbos2/telemetry/signals/InstrumentSystem",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "TPMS",
+    "path": "/screen/dbcDataQuery/bodyControlSystem/TirePressure",
+    "endpoint": "/gbos2/telemetry/signals/TirePressure",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "空调系统",
+    "path": "/screen/dbcDataQuery/bodyControlSystem/Air",
+    "endpoint": "/gbos2/telemetry/signals/Air",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "用户管理",
+    "path": "/permission/user",
+    "endpoint": "/system/user",
+    "actions": "复用框架详情/新增/编辑/删除/角色菜单与个人资料接口",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "角色管理",
+    "path": "/permission/role",
+    "endpoint": "/system/role",
+    "actions": "复用框架详情/新增/编辑/删除/角色菜单与个人资料接口",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "组织管理",
+    "path": "/permission/dept",
+    "endpoint": "/system/dept",
+    "actions": "复用框架详情/新增/编辑/删除/角色菜单与个人资料接口",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "个人中心",
+    "path": "/info/profile",
+    "endpoint": "/system/user/profile",
+    "actions": "复用框架详情/新增/编辑/删除/角色菜单与个人资料接口",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  },
+  {
+    "title": "使用习惯",
+    "path": "/info/habit",
+    "endpoint": "/gbos2/monitor/habit",
+    "actions": "见API-3008.md专用接口与纯客户端动作",
+    "verification": "独立模拟数据联调；具体结果见验证记录，不代表实车验收",
+    "remaining": "当前业务数据限定会话所属组织；跨组织车辆授权未覆盖"
+  }
+]

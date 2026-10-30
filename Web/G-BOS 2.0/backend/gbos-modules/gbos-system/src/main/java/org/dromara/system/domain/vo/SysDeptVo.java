@@ -54,6 +54,14 @@ public class SysDeptVo implements Serializable {
     @ExcelProperty(value = "部门名称")
     private String deptName;
 
+    /** G-BOS组织所在国家，作为业务显示与导出字段。 */
+    private String country;
+    /** G-BOS业务时区使用IANA标识，不将本地时间写入UTC事实表。 */
+    private String timeZone;
+    /** 外部组织编码独立于数据库主键，编辑此字段不会改变组织ID或权限。 */
+    private String organizationCode;
+
+
     /**
      * 部门类别编码
      */
