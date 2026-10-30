@@ -36,6 +36,10 @@ public class SysRole extends TenantEntity {
      */
     private String roleKey;
 
+    /** G-BOS角色访问端：WEB或APP，与数据范围及菜单授权分别维护。 */
+    private String accessType;
+
+
     /**
      * 角色排序
      */

@@ -42,6 +42,11 @@ public class SysRoleBo extends BaseEntity {
     @Size(min = 0, max = 100, message = "权限字符长度不能超过{max}个字符")
     private String roleKey;
 
+    /** G-BOS角色访问端：WEB或APP，与数据范围及菜单授权分别维护。 */
+    @jakarta.validation.constraints.Pattern(regexp="WEB|APP",message="访问类型须为WEB或APP")
+    private String accessType;
+
+
     /**
      * 显示顺序
      */
