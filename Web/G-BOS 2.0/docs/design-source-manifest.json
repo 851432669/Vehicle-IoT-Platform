@@ -1,0 +1,5075 @@
+{
+  "documents": [
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\00总索引.md",
+      "sha256": "48bf53491e4c9b08af09a1038154cb43ca94811ccd7c67aed0e7ffae582337b8",
+      "characters": 5863
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\01跨模块业务细则.md",
+      "sha256": "d24503e2a79c89806c62e70ad82456c1dc6cccec07f9ddf7b14a6b4a817877aa",
+      "characters": 4650
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02字段与接口契约字典.md",
+      "sha256": "c87cc9ae0c516f0a86bcf43277c301a9d5dbc9d23f199ec56eafaa48ce285b30",
+      "characters": 13941
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03通用功能逐项设计.md",
+      "sha256": "79df2efefa7e8f1be2370a98977cbedc8fc1d91addcea8e6a10a7173d96bbd7b",
+      "characters": 1430
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04交付检查记录.md",
+      "sha256": "2db2b5543791f87a75d4e4f4d8a8806dbc76cc6ef1ec626b57235123d5b4ed54",
+      "characters": 562
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\原报告证据基线.md",
+      "sha256": "c3414cb1afabddd019125b329727bef5ff92d54fd804252a8129deedabd43967",
+      "characters": 36511
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\01监控\\GB-001_监控中心.md",
+      "sha256": "660ac5512505d8acc8f7f699c80582aa7ab525024a3e204c0c17dc8849f59f75",
+      "characters": 4676
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\01监控\\模块目录.md",
+      "sha256": "7e9c4ad641f679724b4cd4be42a74031336440ee2cf075f0d72d7b18592061cd",
+      "characters": 140
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02历史\\GB-004_历史回放.md",
+      "sha256": "12b430296f2388afc6c5f4bdb96969eaec15a6439861c52e49f41bda33179d42",
+      "characters": 4193
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02历史\\GB-005_录像文件.md",
+      "sha256": "bfee39a2a9fa453400a2cb8bf3e2da16fd79d670abbb5ba93d99caf5a9ba72f3",
+      "characters": 3076
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02历史\\GB-006_照片查询.md",
+      "sha256": "6cc69a4959364a6e399a694f6e987baa909d2b7d84cbbcfe6e7a8faf67b6829c",
+      "characters": 3223
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02历史\\GB-007_消息查询.md",
+      "sha256": "5ba846256621153ce73ebccf52365ec07e968c7a19a0c9ca3d40a9c779033c08",
+      "characters": 3052
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02历史\\模块目录.md",
+      "sha256": "c24d5a1d70686f02e706011c6bca8916651497a241238e9ebd14cc35a7e3668f",
+      "characters": 407
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-008_报警管理.md",
+      "sha256": "5fa9bd7375c465e41252a8343ab803513928b03ec6bd8a78c7fac4c81905d4bc",
+      "characters": 4508
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-009_故障报警.md",
+      "sha256": "c265ed9e8141a4b364079e0d4902ebcb4cb93e876061fcb26d06242f0f7ec620",
+      "characters": 2817
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-010_车辆能耗.md",
+      "sha256": "7a15cfd88fc60db64e6ac915734e500b23924a32e58d6306ffaca9202c73c7fe",
+      "characters": 3134
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-011_能耗分析.md",
+      "sha256": "4cf6a7ff5c77ec885f2b4c416ff2d7e0dcddd66aed46e6627a8472fcf0f3788c",
+      "characters": 3225
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-012_空调使用统计.md",
+      "sha256": "cbf35ae5983eb1c8a4d4eeed670e908a83552b1f81f546a0dc96ea9b8e76d311",
+      "characters": 3064
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-013_空调温度监控.md",
+      "sha256": "47f8b4338199b3d02e2dcbad7ae0c8601540404561e3c5f56377163198ed650d",
+      "characters": 2894
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-014_充电记录.md",
+      "sha256": "3fc9f5d630494ca5c4e86f58486261d80f8757dcedb3ca4d2176a3da1b4ea92d",
+      "characters": 3106
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-015_维保记录.md",
+      "sha256": "041c70d9c0ab44bcf05e97a0a607fd30e7b77ee6d3980ed089f91e6394b0978f",
+      "characters": 4320
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-016_年检记录.md",
+      "sha256": "ce8f7074847141c000882eae7fe455ba9826d19457e2bbcf963ab2588720c694",
+      "characters": 3590
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-017_保险记录.md",
+      "sha256": "51971e26fb93ddbb0b4945cbe7d348dab3ac07f757f5c3c1a513b90e576fbe05",
+      "characters": 3484
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-018_到期提醒设置.md",
+      "sha256": "620a920249da4a855b661a35b5059c9582450495ef7b4c41ba16b9ef9db9408c",
+      "characters": 3384
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-019_到期提醒查询.md",
+      "sha256": "c12ddcbc0a6d6ea2af080759a68f337e5fc105cae4d78b97043a9455750422e3",
+      "characters": 3262
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-020_新能源故障.md",
+      "sha256": "311403f5d59a2138a69697104fc6584a79d9b3a11703297d77133e0960501631",
+      "characters": 3457
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-021_报警明细.md",
+      "sha256": "b5c10684fcd54b4a2dd13c9c341cf0f33a689022f1d84dc6aca39844f3bb3b7c",
+      "characters": 3420
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-022_旧版车辆能耗.md",
+      "sha256": "8b0b918502bc02a43b5916944763d43256ef304d0744da1d51ee411b68b8efaa",
+      "characters": 2636
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-023_驾驶行为事件.md",
+      "sha256": "1be8a9516206fbf07c41ed47e4753e64bd050636ee7c60e74c609d2ff38aeda1",
+      "characters": 2675
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-024_能耗明细.md",
+      "sha256": "dd9661e97e8e56492ffc40f289bc85a87037fd3dee0aa70e8f57b9cbdf6a9e42",
+      "characters": 2640
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\模块目录.md",
+      "sha256": "df9ea2bf5dce7f5ffbe550cc3e358081f8b6cbbdae06658a02eea4bac6947b7b",
+      "characters": 1617
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-025_在离线统计.md",
+      "sha256": "73818de1bb9ae1a22a1330cd236f3d28f860dc2ba05f360c587dd26c4b2c9242",
+      "characters": 3029
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-026_今日里程.md",
+      "sha256": "c4e3a454fc4eff27efbbd191f178c3c0e409c2cabef594dbb2574202697b542e",
+      "characters": 3005
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-027_运行统计.md",
+      "sha256": "01e1712ebbcf0c648948b14dc4f0ff860296a33e5e10738c5d18fec359263751",
+      "characters": 3033
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-028_报警统计分析.md",
+      "sha256": "5bc8b88b49e89c04f455fa88868bf100b682e0047d82fbc53188becbffcc1d47",
+      "characters": 3375
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-029_驾驶评分.md",
+      "sha256": "c2b5e2c39e2f2e5c3f64e6d1dd27ed52bd61509ba8390c7712b684ef93b9fa0b",
+      "characters": 3272
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\模块目录.md",
+      "sha256": "6b970c59dc53e4a155e7927a95e73fb890fc1fa56ad1b60c4c539618d15048c1",
+      "characters": 508
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-030_车辆管理.md",
+      "sha256": "e26dc194f8ad378945341b618a06b69fb2a149927d4cf6dcb3eef62887b5d306",
+      "characters": 3035
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-031_终端管理.md",
+      "sha256": "6a14055286bb9a3f2a437949ec94517108cad48bea8a198e5f6300455721c1ab",
+      "characters": 3563
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-032_人员管理.md",
+      "sha256": "bab3f9e4692fb6558e45aef1989ad2aaed1a9e779843bfa2d35c5e946eb44f57",
+      "characters": 3387
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-033_电子围栏.md",
+      "sha256": "fff968122ec23784237017f51f60bdd66571902d6e4e3776da2869c2dbd86511",
+      "characters": 2928
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-034_车辆设置.md",
+      "sha256": "1750c302d0dca524f9557d81b5e57e356f2ce80445c7e87fc1f6fa1aff1505f3",
+      "characters": 2721
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-035_报警设置.md",
+      "sha256": "6c77444cfe989f7ac499c2d283055786a0a7da7b9d7bcb22df2f42c6dc2de7f0",
+      "characters": 2903
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-036_平台规则设置.md",
+      "sha256": "8a1d3682e379d7a8cc7151d3ad8c0acea5db0f5264f8df7b78031636c1da6fa7",
+      "characters": 3559
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-037_指令下发.md",
+      "sha256": "c5f27093fa709125145361dec72bd7e037989af5cd7182f3843aec0997db46c9",
+      "characters": 4089
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-038_协议版本.md",
+      "sha256": "45d3fd32e06571be372b377953711a5b252376bcd6981747d8bfd86167ae89c4",
+      "characters": 4253
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-039_解析规则.md",
+      "sha256": "e213c9b71f455dabf7b6d3e2418b1bbe0f5c901dc3c1bc468c4b5a5b451a936d",
+      "characters": 3868
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-040_采集规则.md",
+      "sha256": "70dfffe4e9ae33dcf48cbd887c955fb215956c1efc95522eb5733b475aa32bd5",
+      "characters": 3680
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-041_指令下发日志.md",
+      "sha256": "9e38a87f79ffc1f94e652bf3bb2a7c07f2b649823df3d4cad82060e1986baa5a",
+      "characters": 3299
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-042_版本更新日志.md",
+      "sha256": "553f9df08b7278bb4bb640d6ed271b195a53611b1b146362e395de030dafc04f",
+      "characters": 3226
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-043_CAN报文上传.md",
+      "sha256": "f89a437e1d243c2fc24e966de2b40ef0d7ddbfe7ed06712fb76beab661e875ab",
+      "characters": 3112
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\模块目录.md",
+      "sha256": "56e425774b73036334fd71ce73782f3378626f56ff6ee9bbcb096dbf427fbf27",
+      "characters": 1334
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-044_大屏展示.md",
+      "sha256": "fec51af1154fd829f570fce709100cd97b35c1a7a284f7875358e3b8c6c694aa",
+      "characters": 2939
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-045_整车控制器.md",
+      "sha256": "2fe874b4c9bab04db77b114b5bea36dd015587d3b935ac4c5a41b826def18ec6",
+      "characters": 4337
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-046_驱动电机.md",
+      "sha256": "96910743a1bc936bff730ee086e33791b6a00b9edfc76c440e887a6027a3c93e",
+      "characters": 4265
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-047_动力电池.md",
+      "sha256": "cc12b57b9e958114a21393c97867e8ca9df39e012ba54c0e387fb3bb79bdd07c",
+      "characters": 4265
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-048_灭火器.md",
+      "sha256": "c44b5a10ac4974c38182c11104c907de83b62510da21fbfaacb89921858f0741",
+      "characters": 4250
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-049_氢燃料.md",
+      "sha256": "38e9bf7839c92bc115ecfb1734ad6f051a11d5ff9112765dd7d1a58eaa81a5fd",
+      "characters": 4250
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-050_热管理.md",
+      "sha256": "b46755d556dd4465347a5e3ed49659f7b7a63407a813cbf6a537d713f87f3fb0",
+      "characters": 4265
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-051_APU.md",
+      "sha256": "9e37d1a13abacb1bf523db9ffb6f6d34249a364a028f8ded777f08e1292f0278",
+      "characters": 4256
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-052_充电.md",
+      "sha256": "26a0518c29cd1c18190149b6fc5fec59689919324902c9da45afd4d639e6123b",
+      "characters": 4366
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-053_发动机系统.md",
+      "sha256": "677d89ac2d3512509738714a91f4fc4326229d8a6d0d7f1ff9c25314cb014d7a",
+      "characters": 4288
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-054_后处理系统.md",
+      "sha256": "d4ad087bf3a1b1818d04d0d255634b048040d68375f9362a815374d5b33c3549",
+      "characters": 4292
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-055_变速箱.md",
+      "sha256": "729a83ee79bbf443a0fe29767ac4bddf19f957edcd5612c632f0f4c3ea7c490d",
+      "characters": 4268
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-056_ECAS.md",
+      "sha256": "84e7ecb62bbba339335eb8052ca8798fbc64cd687ec825398a6e02e103dc39ae",
+      "characters": 4265
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-057_AEBS.md",
+      "sha256": "8c203cee3a2d8fa15ea3db8c44c119903469bef656cfe2be6e851080c0ddbd28",
+      "characters": 4265
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-058_组合仪表.md",
+      "sha256": "8491455d708f2540c9f4c2bf36994a068d6846a52480c23182407119fe3c6c9a",
+      "characters": 4292
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-059_TPMS.md",
+      "sha256": "8d53cfaf6ba3b23a2792a9696131c373c53b21ba4bed0bb8c3a814987bd1147d",
+      "characters": 4280
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-060_空调系统.md",
+      "sha256": "e4ef4adf5c4fba18f0fbb52eb399c825b38b743b32ceebfff09f3339f4708de0",
+      "characters": 4253
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\模块目录.md",
+      "sha256": "a705217c3e4a3ba5ed493c2a2c39d04a40112578977b823792c31af4562a0315",
+      "characters": 1550
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-061_用户管理.md",
+      "sha256": "2c13c71b2ec84d33a392c9094c7fb408c03bcdd333f088b36629675913b9744a",
+      "characters": 3367
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-062_角色管理.md",
+      "sha256": "bb77712c0b7caa4751c6874461a9b478db6640d677c4de8e09f4407771d917ea",
+      "characters": 3924
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-063_组织管理.md",
+      "sha256": "a3f9e205b1ed197c75cf9eeeb8a6e1c5dc8afbaacc0a8c75362a99a2737c5f94",
+      "characters": 3144
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-064_分配角色.md",
+      "sha256": "8726122e1046e483bc59c077485e0d989bbc57bd54a0d5703bba2012517de427",
+      "characters": 2648
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-065_分配用户.md",
+      "sha256": "e140557bb14452eff6048f1cef42989636aecec9a5922a4fff68c828294c94da",
+      "characters": 2656
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\模块目录.md",
+      "sha256": "1da2f5dea558c81e556c86df8102d0d5760cd77ca25487e059a505f552cdcae1",
+      "characters": 496
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\08个人\\GB-002_个人中心.md",
+      "sha256": "81e8eb80e2af4587b92850585e72a831c010e4f81ce648d516cb86ca173d4ea7",
+      "characters": 3229
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\08个人\\GB-003_使用习惯.md",
+      "sha256": "71934a1039b8812939ff9d0899baae8dfb0f484688560b16b77848900d80e63d",
+      "characters": 2725
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\08个人\\模块目录.md",
+      "sha256": "8e305a2b60ae754d66f77d46161bc4aa6fc5d518b171d6acd4bcd05e783d53e6",
+      "characters": 229
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-001_车队健康工单.md",
+      "sha256": "1a2aba1893fe69555fac88ca07d9297f1b836c69e5b8b826b274116f445dc181",
+      "characters": 1651
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-002_报警SLA升级.md",
+      "sha256": "2797ac9f9ba873f6c167b79e939886cfef4f0e762308804ff7b8f4b8832784c3",
+      "characters": 1725
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-003_能耗基准对比.md",
+      "sha256": "43996f7800fc505916eb9a61e82b4846df37d051f9fa745f2d09b774c5a84c1c",
+      "characters": 1656
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-004_充电费用与峰谷优化.md",
+      "sha256": "50454176f537178a1b32ef2c4cc482f5946b257195c9629da47d4293965da3e3",
+      "characters": 1705
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-005_规则沙箱回放.md",
+      "sha256": "bc6053482e8aabf1a08c726ea7d72e71546833ed520812b81bda2920089bfd68",
+      "characters": 1650
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-006_协议灰度发布与回滚.md",
+      "sha256": "c00c97d86f7b8b8de496547f3a1790da5afd2a581f107fa5c9964d646b300df5",
+      "characters": 1760
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-007_数据质量追踪.md",
+      "sha256": "de21aa4f09fbe8fdf102d888f607fcbd80e1e228be5d251f1d631ecbaca1dea5",
+      "characters": 1741
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-008_报表订阅与脱敏分享.md",
+      "sha256": "daeed1632f76590238b559e0bd1fb0c53606ea26239ec2f2ceacaa653d58c28e",
+      "characters": 1737
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-009_车辆全生命周期档案.md",
+      "sha256": "a733e834fc825994e216a8f6f8bf5df64590a834aa0162ee06ad229e5c94eb73",
+      "characters": 1812
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\目录.md",
+      "sha256": "2aa77f9b6f8a3d76d3df1d755f0da424b2a18b8eb12683d9adf23e25a6254efb",
+      "characters": 702
+    }
+  ],
+  "diagrams": [
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\01监控\\GB-001_监控中心.drawio",
+      "pages": [
+        {
+          "name": "GB-001_监控中心_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-001_监控中心_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-001_监控中心_时序",
+          "transitions": [
+            "提交：选择授权组织与车辆",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-001-S02 筛选全部收藏分组在线行驶ACC",
+            "GB-001-S03 读取实时汇总与定位时间",
+            "GB-001-S04 并行查询今日报警及五类到期提醒",
+            "GB-001-S05 联动地图列表围栏卫星视频模式",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：监控中心VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-001_监控中心_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-001_监控中心_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02历史\\GB-004_历史回放.drawio",
+      "pages": [
+        {
+          "name": "GB-004_历史回放_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-004_历史回放_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-004_历史回放_时序",
+          "transitions": [
+            "提交：选车与起止时间",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-004-S02 校验历史绑定与查询跨度",
+            "GB-004-S03 过滤漂移及无效轨迹点",
+            "GB-004-S04 分别计算停车区间速度及报警",
+            "GB-004-S05 同步地图轨迹明细与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：历史回放VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-004_历史回放_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-004_历史回放_事务与异常时序",
+          "transitions": [
+            "1 vehicleId+from/to+过滤选项+停车阈值/版本",
+            "2 身份范围、时间窗上限与时区参数校验",
+            "3 解析查询时段所有有效车辆终端绑定",
+            "alt 绑定缺失或重叠：标记不可完整重建，禁止猜测归属",
+            "4 按tenant+vehicle+绑定区间读取带质量原始样本",
+            "5 稳定排序游标+重复过滤；保留迟到及缺测标志",
+            "6 按选项过滤漂移/无效点，计算停车与速度分段",
+            "7 返回轨迹、过滤计数、截断段、质量及nextCursor",
+            "8 导出：使用同一范围、过滤、口径和快照时间",
+            "9 创建导出任务；异步执行前再次检查授权",
+            "alt 文件完成 / 失败；下载时重验权限与有效期"
+          ]
+        },
+        {
+          "name": "GB-004_历史回放_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02历史\\GB-005_录像文件.drawio",
+      "pages": [
+        {
+          "name": "GB-005_录像文件_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-005_录像文件_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-005_录像文件_时序",
+          "transitions": [
+            "提交：选择车辆时间通道与设备服务器来源",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-005-S02 发起录像资源检索",
+            "GB-005-S03 汇总数量大小时长",
+            "GB-005-S04 申请播放或上传服务器",
+            "GB-005-S05 接收任务状态及失败原因",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：录像文件VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-005_录像文件_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-005_录像文件_文件传输生命周期",
+          "transitions": [
+            "取得设备/服务端资源",
+            "传输字节完成",
+            "大小/校验和一致",
+            "连接失败或超时",
+            "校验和不匹配",
+            "未执行前取消"
+          ]
+        },
+        {
+          "name": "GB-005_录像文件_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02历史\\GB-006_照片查询.drawio",
+      "pages": [
+        {
+          "name": "GB-006_照片查询_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-006_照片查询_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-006_照片查询_时序",
+          "transitions": [
+            "提交：筛选车辆时间通道拍照类型",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-006-S02 查询照片元数据及位置",
+            "GB-006-S03 加载清单或网格缩略图",
+            "GB-006-S04 授权下载照片",
+            "GB-006-S05 分别生成列表导出与统计导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：照片查询VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-006_照片查询_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-006_照片查询_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\02历史\\GB-007_消息查询.drawio",
+      "pages": [
+        {
+          "name": "GB-007_消息查询_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-007_消息查询_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-007_消息查询_时序",
+          "transitions": [
+            "提交：筛选车辆组织时间处理标记",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-007-S02 检索发送方式发送人内容与状态",
+            "GB-007-S03 关联消息发送回执",
+            "GB-007-S04 分页查看消息",
+            "GB-007-S05 导出授权消息记录",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：消息查询VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-007_消息查询_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-007_消息查询_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-008_报警管理.drawio",
+      "pages": [
+        {
+          "name": "GB-008_报警管理_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-008_报警管理_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-008_报警管理_时序",
+          "transitions": [
+            "提交：筛选日期车辆类型等级风险与处理状态",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-008-S02 同范围查询分布图和18列表格",
+            "GB-008-S03 选择报警并校验版本",
+            "GB-008-S04 发消息或暂不关注或标记误报",
+            "GB-008-S05 追加处理人时间方式内容并刷新",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：报警管理VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-008_报警管理_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-008_报警管理_报警事件生命周期",
+          "transitions": [
+            "达到触发条件；固定规则版本",
+            "同一事件续报：更新证据不重复计数",
+            "来源恢复或满足结束规则"
+          ]
+        },
+        {
+          "name": "GB-008_报警管理_报警人工处置",
+          "transitions": [
+            "有处理权限且version匹配：认领",
+            "提交方式、内容、处理人及时间",
+            "有权限且说明原因",
+            "有权限且说明原因"
+          ]
+        },
+        {
+          "name": "GB-008_报警管理_事务与异常时序",
+          "transitions": [
+            "1 提交alarmId、expectedVersion、handleWay、reason、幂等键",
+            "2 校验格式；取可信tenantId/userId与动作权限",
+            "3 按租户+车辆范围读取报警与当前version",
+            "alt 不可访问：统一资源错误；version冲突：409候选，停止",
+            "4 BEGIN：条件更新处置状态 + 追加AlarmHandling + outbox",
+            "alt 任一步失败：ROLLBACK；成功COMMIT返回新version",
+            "5 返回已处理结果；若发消息仅返回messageId与待发送状态",
+            "6 拉取已提交outbox；按eventId去重",
+            "7 有发送动作时调用通知；收件范围再次校验",
+            "alt 已送达 / 明确失败 / 超时未知，各自记录尝试结果",
+            "8 更新Message状态，不擅自改事件恢复状态"
+          ]
+        },
+        {
+          "name": "GB-008_报警管理_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-009_故障报警.drawio",
+      "pages": [
+        {
+          "name": "GB-009_故障报警_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-009_故障报警_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-009_故障报警_时序",
+          "transitions": [
+            "提交：接收带标识的详情入口",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-009-S02 校验车辆与事件权限",
+            "GB-009-S03 读取故障事件及证据候选",
+            "GB-009-S04 展示故障关联报警候选",
+            "GB-009-S05 未展开字段列入待确认",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：故障报警VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-009_故障报警_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-009_故障报警_报警事件生命周期",
+          "transitions": [
+            "达到触发条件；固定规则版本",
+            "同一事件续报：更新证据不重复计数",
+            "来源恢复或满足结束规则"
+          ]
+        },
+        {
+          "name": "GB-009_故障报警_报警人工处置",
+          "transitions": [
+            "有处理权限且version匹配：认领",
+            "提交方式、内容、处理人及时间",
+            "有权限且说明原因",
+            "有权限且说明原因"
+          ]
+        },
+        {
+          "name": "GB-009_故障报警_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-010_车辆能耗.drawio",
+      "pages": [
+        {
+          "name": "GB-010_车辆能耗_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-010_车辆能耗_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-010_车辆能耗_时序",
+          "transitions": [
+            "提交：按车和日期确定里程口径",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-010-S02 聚合SOC充电量能耗",
+            "GB-010-S03 统计档位起步速度分段",
+            "GB-010-S04 统计怠速制动加速与评价",
+            "GB-010-S05 返回39列多级表头及导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：车辆能耗VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-010_车辆能耗_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-010_车辆能耗_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-011_能耗分析.drawio",
+      "pages": [
+        {
+          "name": "GB-011_能耗分析_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-011_能耗分析_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-011_能耗分析_时序",
+          "transitions": [
+            "提交：选择时间车辆组织分析维度",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-011-S02 计算里程运行驻车与空调时长",
+            "GB-011-S03 计算电耗百公里电耗及均速",
+            "GB-011-S04 生成同口径曲线汇总与30列明细",
+            "GB-011-S05 钻取能耗明细",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：能耗分析VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-011_能耗分析_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-011_能耗分析_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-012_空调使用统计.drawio",
+      "pages": [
+        {
+          "name": "GB-012_空调使用统计_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-012_空调使用统计_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-012_空调使用统计_时序",
+          "transitions": [
+            "提交：选择车与日期",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-012-S02 对齐在线运行停车及空调状态",
+            "GB-012-S03 累计行驶与驻车空调时长",
+            "GB-012-S04 关联总里程及空调里程",
+            "GB-012-S05 返回曲线与10列明细",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：空调使用统计VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-012_空调使用统计_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-012_空调使用统计_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-013_空调温度监控.drawio",
+      "pages": [
+        {
+          "name": "GB-013_空调温度监控_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-013_空调温度监控_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-013_空调温度监控_时序",
+          "transitions": [
+            "提交：选择车与时间",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-013-S02 按发生时间对齐接收时间",
+            "GB-013-S03 读取加热制冷及车内外设定温度",
+            "GB-013-S04 标记缺测与迟到",
+            "GB-013-S05 返回温度曲线与11列明细",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：空调温度监控VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-013_空调温度监控_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-013_空调温度监控_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-014_充电记录.drawio",
+      "pages": [
+        {
+          "name": "GB-014_充电记录_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-014_充电记录_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-014_充电记录_时序",
+          "transitions": [
+            "提交：选择车辆日期与充电类型",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-014-S02 识别或查询充电会话",
+            "GB-014-S03 读取起止时间SOC电量位置",
+            "GB-014-S04 按业务时区归属日期",
+            "GB-014-S05 返回13列记录及导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：充电记录VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-014_充电记录_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-014_充电记录_充电会话生命周期",
+          "transitions": [
+            "收到有效结束标记",
+            "长时间无样本或异常断开",
+            "补传证明起止边界",
+            "迟到计量样本修订电量"
+          ]
+        },
+        {
+          "name": "GB-014_充电记录_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-015_维保记录.drawio",
+      "pages": [
+        {
+          "name": "GB-015_维保记录_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-015_维保记录_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-015_维保记录_时序",
+          "transitions": [
+            "提交：选择车辆维保类型日期里程",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-015-S02 录入配件工时其他费用及经办单位",
+            "GB-015-S03 校验费用票据附件",
+            "GB-015-S04 保存或修改维保记录",
+            "GB-015-S05 重算上次维保与到期提醒",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：维保记录VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-015_维保记录_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-015_维保记录_机务记录生命周期",
+          "transitions": [
+            "日期/费用/附件不合法",
+            "修正后重新提交",
+            "保存记录并投递提醒重算",
+            "expectedVersion匹配且记录变更原因",
+            "继续修订并保留旧版本",
+            "无阻断引用且有撤销权限",
+            "撤销后重算提醒"
+          ]
+        },
+        {
+          "name": "GB-015_维保记录_事务与异常时序",
+          "transitions": [
+            "1 上传附件到本租户待引用区域",
+            "2 返回已校验fileId；失败不进入业务保存",
+            "3 提交车辆日期里程费用附件及expectedVersion",
+            "4 鉴权、BO校验；车辆与附件逐项归属检查",
+            "5 查询当前记录/有效维保基线，检查并发版本",
+            "alt 版本冲突/里程异常/费用不一致：拒绝并提供原因",
+            "6 BEGIN：维保记录+附件引用+审计+重算outbox",
+            "alt COMMIT成功；失败ROLLBACK，孤儿附件按保留策略处理",
+            "7 返回记录ID和新version；提醒重算状态为待处理",
+            "8 按车辆读取最新有效记录及策略版本",
+            "9 以周期键幂等重算提醒，历史提醒保留",
+            "10 查询刷新显示提醒结果或重算失败状态"
+          ]
+        },
+        {
+          "name": "GB-015_维保记录_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-016_年检记录.drawio",
+      "pages": [
+        {
+          "name": "GB-016_年检记录_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-016_年检记录_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-016_年检记录_时序",
+          "transitions": [
+            "提交：选择车辆年检编号日期",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-016-S02 录入到期日费用检测机构",
+            "GB-016-S03 关联行驶证与车辆图片",
+            "GB-016-S04 保存修改或删除记录",
+            "GB-016-S05 重算年检到期提醒",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：年检记录VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-016_年检记录_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-016_年检记录_机务记录生命周期",
+          "transitions": [
+            "日期/费用/附件不合法",
+            "修正后重新提交",
+            "保存记录并投递提醒重算",
+            "expectedVersion匹配且记录变更原因",
+            "继续修订并保留旧版本",
+            "无阻断引用且有撤销权限",
+            "撤销后重算提醒"
+          ]
+        },
+        {
+          "name": "GB-016_年检记录_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-017_保险记录.drawio",
+      "pages": [
+        {
+          "name": "GB-017_保险记录_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-017_保险记录_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-017_保险记录_时序",
+          "transitions": [
+            "提交：选择车辆保单生效到期日",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-017-S02 录入保险类型公司费用被保险人",
+            "GB-017-S03 校验有效期和附件",
+            "GB-017-S04 保存修改或删除保单",
+            "GB-017-S05 重算保险到期提醒",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：保险记录VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-017_保险记录_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-017_保险记录_机务记录生命周期",
+          "transitions": [
+            "日期/费用/附件不合法",
+            "修正后重新提交",
+            "保存记录并投递提醒重算",
+            "expectedVersion匹配且记录变更原因",
+            "继续修订并保留旧版本",
+            "无阻断引用且有撤销权限",
+            "撤销后重算提醒"
+          ]
+        },
+        {
+          "name": "GB-017_保险记录_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-018_到期提醒设置.drawio",
+      "pages": [
+        {
+          "name": "GB-018_到期提醒设置_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-018_到期提醒设置_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-018_到期提醒设置_时序",
+          "transitions": [
+            "提交：按组织车辆能源类型查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-018-S02 选择批量编辑对象",
+            "GB-018-S03 设置初始里程日期间隔及提前阈值",
+            "GB-018-S04 逐车校验日期与里程阈值",
+            "GB-018-S05 保存配置版本并触发重算",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：到期提醒设置VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-018_到期提醒设置_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-018_到期提醒设置_提醒周期生命周期",
+          "transitions": [
+            "日期或里程达到配置阈值",
+            "提醒记录幂等生成",
+            "达到实际到期条件",
+            "有效业务记录解除本周期",
+            "新维保/年检/保险覆盖",
+            "业务处理后重算"
+          ]
+        },
+        {
+          "name": "GB-018_到期提醒设置_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-019_到期提醒查询.drawio",
+      "pages": [
+        {
+          "name": "GB-019_到期提醒查询_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-019_到期提醒查询_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-019_到期提醒查询_时序",
+          "transitions": [
+            "提交：选择年检保险维保类型及到期范围",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-019-S02 读取最新记录和当前里程",
+            "GB-019-S03 计算剩余日期或里程",
+            "GB-019-S04 生成提醒内容及到期日期",
+            "GB-019-S05 返回明细与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：到期提醒查询VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-019_到期提醒查询_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-019_到期提醒查询_提醒周期生命周期",
+          "transitions": [
+            "日期或里程达到配置阈值",
+            "提醒记录幂等生成",
+            "达到实际到期条件",
+            "有效业务记录解除本周期",
+            "新维保/年检/保险覆盖",
+            "业务处理后重算"
+          ]
+        },
+        {
+          "name": "GB-019_到期提醒查询_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-020_新能源故障.drawio",
+      "pages": [
+        {
+          "name": "GB-020_新能源故障_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-020_新能源故障_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-020_新能源故障_时序",
+          "transitions": [
+            "提交：筛选车辆故障类型时段持续时间",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-020-S02 按协议版本解释原始故障码",
+            "GB-020-S03 合并开始结束与持续时长",
+            "GB-020-S04 生成故障分布及9列信息",
+            "GB-020-S05 导出授权故障记录",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：新能源故障VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-020_新能源故障_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-020_新能源故障_报警事件生命周期",
+          "transitions": [
+            "达到触发条件；固定规则版本",
+            "同一事件续报：更新证据不重复计数",
+            "来源恢复或满足结束规则"
+          ]
+        },
+        {
+          "name": "GB-020_新能源故障_报警人工处置",
+          "transitions": [
+            "有处理权限且version匹配：认领",
+            "提交方式、内容、处理人及时间",
+            "有权限且说明原因",
+            "有权限且说明原因"
+          ]
+        },
+        {
+          "name": "GB-020_新能源故障_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-021_报警明细.drawio",
+      "pages": [
+        {
+          "name": "GB-021_报警明细_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-021_报警明细_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-021_报警明细_时序",
+          "transitions": [
+            "提交：接收必填alarmId",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-021-S02 校验报警与车辆权限",
+            "GB-021-S03 读取报警信息和处理历史",
+            "GB-021-S04 授权加载地图图片视频",
+            "GB-021-S05 缺ID禁止请求undefined资源",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：报警明细VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-021_报警明细_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-021_报警明细_报警事件生命周期",
+          "transitions": [
+            "达到触发条件；固定规则版本",
+            "同一事件续报：更新证据不重复计数",
+            "来源恢复或满足结束规则"
+          ]
+        },
+        {
+          "name": "GB-021_报警明细_报警人工处置",
+          "transitions": [
+            "有处理权限且version匹配：认领",
+            "提交方式、内容、处理人及时间",
+            "有权限且说明原因",
+            "有权限且说明原因"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-022_旧版车辆能耗.drawio",
+      "pages": [
+        {
+          "name": "GB-022_旧版车辆能耗_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-022_旧版车辆能耗_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-022_旧版车辆能耗_时序",
+          "transitions": [
+            "提交：接收旧路由请求",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-022-S02 校验旧查询参数",
+            "GB-022-S03 适配到现行能耗用例候选",
+            "GB-022-S04 保留旧表头映射候选",
+            "GB-022-S05 兼容行为待确认",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：旧版车辆能耗VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-022_旧版车辆能耗_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-022_旧版车辆能耗_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-023_驾驶行为事件.drawio",
+      "pages": [
+        {
+          "name": "GB-023_驾驶行为事件_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-023_驾驶行为事件_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-023_驾驶行为事件_时序",
+          "transitions": [
+            "提交：从列表接收事件ID",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-023-S02 校验车辆与时间权限",
+            "GB-023-S03 读取行为类型及证据候选",
+            "GB-023-S04 关联报警及评分候选",
+            "GB-023-S05 隐藏页未展开待确认",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：驾驶行为事件VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-023_驾驶行为事件_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-023_驾驶行为事件_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\03运营\\GB-024_能耗明细.drawio",
+      "pages": [
+        {
+          "name": "GB-024_能耗明细_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-024_能耗明细_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-024_能耗明细_时序",
+          "transitions": [
+            "提交：从汇总接收车辆时段",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-024-S02 冻结统计口径与版本",
+            "GB-024-S03 读取原始样本及分段候选",
+            "GB-024-S04 解释汇总贡献候选",
+            "GB-024-S05 隐藏页未展开待确认",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：能耗明细VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-024_能耗明细_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-024_能耗明细_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-025_在离线统计.drawio",
+      "pages": [
+        {
+          "name": "GB-025_在离线统计_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-025_在离线统计_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-025_在离线统计_时序",
+          "transitions": [
+            "提交：筛选车辆终端能源离线天数",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-025-S02 读取最后有效定位与通讯",
+            "GB-025-S03 按阈值计算离线时长",
+            "GB-025-S04 返回生产序号车型及位置",
+            "GB-025-S05 导出同口径记录",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：在离线统计VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-025_在离线统计_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-025_在离线统计_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-026_今日里程.drawio",
+      "pages": [
+        {
+          "name": "GB-026_今日里程_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-026_今日里程_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-026_今日里程_时序",
+          "transitions": [
+            "提交：确定车辆业务时区当日边界",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-026-S02 读取车辆里程计算方案",
+            "GB-026-S03 计算当日累计里程",
+            "GB-026-S04 关联状态车速上线时间位置",
+            "GB-026-S05 输出今日里程与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：今日里程VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-026_今日里程_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-026_今日里程_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-027_运行统计.drawio",
+      "pages": [
+        {
+          "name": "GB-027_运行统计_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-027_运行统计_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-027_运行统计_时序",
+          "transitions": [
+            "提交：选择日期按天或汇总及未运行车辆",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-027-S02 分割运行停车离线区间",
+            "GB-027-S03 按里程方案累积里程",
+            "GB-027-S04 汇总各状态时长",
+            "GB-027-S05 返回结果并导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：运行统计VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-027_运行统计_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-027_运行统计_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-028_报警统计分析.drawio",
+      "pages": [
+        {
+          "name": "GB-028_报警统计分析_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-028_报警统计分析_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-028_报警统计分析_时序",
+          "transitions": [
+            "提交：选择组织车辆日期等级类型",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-028-S02 按事件归属及去重口径计数",
+            "GB-028-S03 计算总里程与百公里报警次数",
+            "GB-028-S04 生成趋势占比与42列明细",
+            "GB-028-S05 统一筛选条件导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：报警统计分析VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-028_报警统计分析_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-028_报警统计分析_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\04报表\\GB-029_驾驶评分.drawio",
+      "pages": [
+        {
+          "name": "GB-029_驾驶评分_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-029_驾驶评分_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-029_驾驶评分_时序",
+          "transitions": [
+            "提交：选择车辆日期日或月",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-029-S02 加载版本化评分动态列",
+            "GB-029-S03 按里程与各类报警计算分项",
+            "GB-029-S04 汇总总分等级及等级分布",
+            "GB-029-S05 返回动态表格及导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：驾驶评分VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-029_驾驶评分_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-029_驾驶评分_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-030_车辆管理.drawio",
+      "pages": [
+        {
+          "name": "GB-030_车辆管理_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-030_车辆管理_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-030_车辆管理_时序",
+          "transitions": [
+            "提交：加载授权车辆组织树",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-030-S02 查询车辆状态定位速度位置",
+            "GB-030-S03 联动地图与列表",
+            "GB-030-S04 分页筛选车辆",
+            "GB-030-S05 档案写入为扩展非已观察按钮",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：车辆管理VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-030_车辆管理_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-030_车辆管理_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-031_终端管理.drawio",
+      "pages": [
+        {
+          "name": "GB-031_终端管理_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-031_终端管理_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-031_终端管理_时序",
+          "transitions": [
+            "提交：查询组织类型厂家安装情况",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-031-S02 录入终端号码型号手机协议时区",
+            "GB-031-S03 校验设备标识与绑定约束",
+            "GB-031-S04 新增编辑删除或批量导入",
+            "GB-031-S05 刷新列表与导出错误行",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：终端管理VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-031_终端管理_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-031_终端管理_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-032_人员管理.drawio",
+      "pages": [
+        {
+          "name": "GB-032_人员管理_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-032_人员管理_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-032_人员管理_时序",
+          "transitions": [
+            "提交：查询组织人员类型",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-032-S02 录入姓名工号组织",
+            "GB-032-S03 校验工号范围与人员状态",
+            "GB-032-S04 新增修改删除或批量导入",
+            "GB-032-S05 返回清单及导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：人员管理VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-032_人员管理_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-032_人员管理_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-033_电子围栏.drawio",
+      "pages": [
+        {
+          "name": "GB-033_电子围栏_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-033_电子围栏_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-033_电子围栏_时序",
+          "transitions": [
+            "提交：检索围栏树关键字",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-033-S02 在地图编辑几何与名称",
+            "GB-033-S03 校验坐标系自交及范围",
+            "GB-033-S04 保存围栏版本",
+            "GB-033-S05 关联平台规则检测进出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：电子围栏VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-033_电子围栏_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-033_电子围栏_规则生效生命周期",
+          "transitions": [
+            "阈值/范围/几何错误",
+            "修正",
+            "发布且未来生效",
+            "到生效时刻且分配有效",
+            "到截止时刻",
+            "有权限主动禁用"
+          ]
+        },
+        {
+          "name": "GB-033_电子围栏_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-034_车辆设置.drawio",
+      "pages": [
+        {
+          "name": "GB-034_车辆设置_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-034_车辆设置_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-034_车辆设置_时序",
+          "transitions": [
+            "提交：组织树选择车辆",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-034-S02 查询里程方案",
+            "GB-034-S03 设置里程方案及服务到期日",
+            "GB-034-S04 校验生效时间与可见车辆",
+            "GB-034-S05 保存并按版本计算",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：车辆设置VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-034_车辆设置_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-035_报警设置.drawio",
+      "pages": [
+        {
+          "name": "GB-035_报警设置_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-035_报警设置_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-035_报警设置_时序",
+          "transitions": [
+            "提交：选择组织与不规范报警故障页签",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-035-S02 读取报警项等级及故障动态列",
+            "GB-035-S03 设置报警等级候选",
+            "GB-035-S04 保存生效范围候选",
+            "GB-035-S05 按页签导出设置",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：报警设置VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-035_报警设置_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-035_报警设置_规则生效生命周期",
+          "transitions": [
+            "阈值/范围/几何错误",
+            "修正",
+            "发布且未来生效",
+            "到生效时刻且分配有效",
+            "到截止时刻",
+            "有权限主动禁用"
+          ]
+        },
+        {
+          "name": "GB-035_报警设置_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-036_平台规则设置.drawio",
+      "pages": [
+        {
+          "name": "GB-036_平台规则设置_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-036_平台规则设置_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-036_平台规则设置_时序",
+          "transitions": [
+            "提交：查询策略车辆状态",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-036-S02 编辑阈值持续时长生效区间",
+            "GB-036-S03 选择并校验分配车辆",
+            "GB-036-S04 发布分配规则版本",
+            "GB-036-S05 运行规则并记录命中",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：平台规则设置VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-036_平台规则设置_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-036_平台规则设置_规则生效生命周期",
+          "transitions": [
+            "阈值/范围/几何错误",
+            "修正",
+            "发布且未来生效",
+            "到生效时刻且分配有效",
+            "到截止时刻",
+            "有权限主动禁用"
+          ]
+        },
+        {
+          "name": "GB-036_平台规则设置_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-037_指令下发.drawio",
+      "pages": [
+        {
+          "name": "GB-037_指令下发_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-037_指令下发_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-037_指令下发_时序",
+          "transitions": [
+            "提交：选择车辆含多车导入",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-037-S02 选择解析规则版本",
+            "GB-037-S03 选择采集规则版本",
+            "GB-037-S04 冻结逐车指令清单并下发",
+            "GB-037-S05 跟踪逐车回执失败超时",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：指令下发VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-037_指令下发_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-037_指令下发_指令发送状态",
+          "transitions": [
+            "逐车预检通过且outbox提交",
+            "网关确认发送",
+            "明确发送失败",
+            "提交前取消",
+            "尚未发送且取消成功",
+            "超过回执截止时间"
+          ]
+        },
+        {
+          "name": "GB-037_指令下发_设备执行状态",
+          "transitions": [
+            "认证回执匹配commandId",
+            "协议明确提供执行成功",
+            "协议一步式成功回执",
+            "协议明确拒绝执行",
+            "超时或不支持执行回执",
+            "迟到可信成功回执且无更新冲突"
+          ]
+        },
+        {
+          "name": "GB-037_指令下发_事务与异常时序",
+          "transitions": [
+            "1 四步向导提交vehicles+parseVersion+collectionVersion+幂等键",
+            "2 可信主体、下发权限与逐车范围校验",
+            "3 读取绑定和不可变协议版本；逐车兼容性预检",
+            "alt 版本禁用/车辆越权/设备不兼容：返回逐车错误，未下发",
+            "4 BEGIN：CommandBatch+每车CommandItem+outbox；COMMIT",
+            "5 返回batchId及每车commandId；不是执行成功",
+            "loop 每车：消费outbox并建立CommandAttempt",
+            "6 设备认证通道发送命令；携带协议关联ID",
+            "alt 有效回执 / 拒绝 / 无回执超时",
+            "7 按tenant+terminal+commandId验回执，重复回执幂等",
+            "8 CAS更新发送与执行两个状态；迟到回执保留证据",
+            "9 查询逐车结果；仅协议支持且安全时重新尝试"
+          ]
+        },
+        {
+          "name": "GB-037_指令下发_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-038_协议版本.drawio",
+      "pages": [
+        {
+          "name": "GB-038_协议版本_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-038_协议版本_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-038_协议版本_时序",
+          "transitions": [
+            "提交：筛选协议名称类型与状态",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-038-S02 下载模板并批量导入",
+            "GB-038-S03 校验版本唯一与规则一致性",
+            "GB-038-S04 编辑启用禁用及原因",
+            "GB-038-S05 追加版本更新日志",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：协议版本VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-038_协议版本_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-038_协议版本_协议发布生命周期",
+          "transitions": [
+            "位定义/周期/引用校验失败",
+            "修订草稿",
+            "完整规则集通过校验",
+            "有发布权限且版本未冲突",
+            "说明禁用原因",
+            "新版本生效"
+          ]
+        },
+        {
+          "name": "GB-038_协议版本_事务与异常时序",
+          "transitions": [
+            "1 导入模板文件或提交候选版本规则集",
+            "2 验动作范围、文件类型大小、模板版本",
+            "3 校验CAN帧信号位范围字节序缩放与采集配置",
+            "alt 失败返回行列错误；不启用半套规则",
+            "4 检查唯一版本键及当前expectedVersion",
+            "5 BEGIN：新版本+解析/采集集合+更新日志；COMMIT",
+            "6 返回候选版本与校验结果；发布独立授权",
+            "7 启用指定不可变版本，记录原因与生效范围",
+            "8 CAS发布并生成版本生效记录；历史引用保持原版本",
+            "9 供下发预检读取；发布不自动向所有车辆下发"
+          ]
+        },
+        {
+          "name": "GB-038_协议版本_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-039_解析规则.drawio",
+      "pages": [
+        {
+          "name": "GB-039_解析规则_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-039_解析规则_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-039_解析规则_时序",
+          "transitions": [
+            "提交：选择协议版本和零部件",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-039-S02 编辑CAN ID信号起始位位长",
+            "GB-039-S03 校验字节序缩放偏移解析类型",
+            "GB-039-S04 新增批量导入删除清空",
+            "GB-039-S05 保存版本供历史解码",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：解析规则VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-039_解析规则_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-039_解析规则_协议发布生命周期",
+          "transitions": [
+            "位定义/周期/引用校验失败",
+            "修订草稿",
+            "完整规则集通过校验",
+            "有发布权限且版本未冲突",
+            "说明禁用原因",
+            "新版本生效"
+          ]
+        },
+        {
+          "name": "GB-039_解析规则_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-040_采集规则.drawio",
+      "pages": [
+        {
+          "name": "GB-040_采集规则_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-040_采集规则_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-040_采集规则_时序",
+          "transitions": [
+            "提交：选择协议版本",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-040-S02 编辑CAN ID帧通道周期策略",
+            "GB-040-S03 校验采集同步上报间隔与TP协议",
+            "GB-040-S04 新增批量导入删除清空",
+            "GB-040-S05 生成可下发采集配置",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：采集规则VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-040_采集规则_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-040_采集规则_协议发布生命周期",
+          "transitions": [
+            "位定义/周期/引用校验失败",
+            "修订草稿",
+            "完整规则集通过校验",
+            "有发布权限且版本未冲突",
+            "说明禁用原因",
+            "新版本生效"
+          ]
+        },
+        {
+          "name": "GB-040_采集规则_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-041_指令下发日志.drawio",
+      "pages": [
+        {
+          "name": "GB-041_指令下发日志_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-041_指令下发日志_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-041_指令下发日志_时序",
+          "transitions": [
+            "提交：按车辆时间筛选",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-041-S02 读取logType1发送尝试",
+            "GB-041-S03 关联命令与设备回执",
+            "GB-041-S04 显示结果与原因",
+            "GB-041-S05 导出授权日志",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：指令下发日志VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-041_指令下发日志_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-041_指令下发日志_指令发送状态",
+          "transitions": [
+            "逐车预检通过且outbox提交",
+            "网关确认发送",
+            "明确发送失败",
+            "提交前取消",
+            "尚未发送且取消成功",
+            "超过回执截止时间"
+          ]
+        },
+        {
+          "name": "GB-041_指令下发日志_设备执行状态",
+          "transitions": [
+            "认证回执匹配commandId",
+            "协议明确提供执行成功",
+            "协议一步式成功回执",
+            "协议明确拒绝执行",
+            "超时或不支持执行回执",
+            "迟到可信成功回执且无更新冲突"
+          ]
+        },
+        {
+          "name": "GB-041_指令下发日志_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-042_版本更新日志.drawio",
+      "pages": [
+        {
+          "name": "GB-042_版本更新日志_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-042_版本更新日志_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-042_版本更新日志_时序",
+          "transitions": [
+            "提交：按用户协议类型时间结果筛选",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-042-S02 读取logType0变更日志",
+            "GB-042-S03 关联前后版本及操作者",
+            "GB-042-S04 显示失败原因",
+            "GB-042-S05 导出授权日志",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：版本更新日志VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-042_版本更新日志_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-042_版本更新日志_协议发布生命周期",
+          "transitions": [
+            "位定义/周期/引用校验失败",
+            "修订草稿",
+            "完整规则集通过校验",
+            "有发布权限且版本未冲突",
+            "说明禁用原因",
+            "新版本生效"
+          ]
+        },
+        {
+          "name": "GB-042_版本更新日志_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\05管理\\GB-043_CAN报文上传.drawio",
+      "pages": [
+        {
+          "name": "GB-043_CAN报文上传_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-043_CAN报文上传_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-043_CAN报文上传_时序",
+          "transitions": [
+            "提交：按车辆时间设备服务器位置检索",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-043-S02 选择文件并校验归属",
+            "GB-043-S03 发起批量上传或下载",
+            "GB-043-S04 刷新各文件任务进度",
+            "GB-043-S05 返回部分失败与重试结果",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：CAN报文上传VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-043_CAN报文上传_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-043_CAN报文上传_文件传输生命周期",
+          "transitions": [
+            "取得设备/服务端资源",
+            "传输字节完成",
+            "大小/校验和一致",
+            "连接失败或超时",
+            "校验和不匹配",
+            "未执行前取消"
+          ]
+        },
+        {
+          "name": "GB-043_CAN报文上传_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-044_大屏展示.drawio",
+      "pages": [
+        {
+          "name": "GB-044_大屏展示_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-044_大屏展示_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-044_大屏展示_时序",
+          "transitions": [
+            "提交：选择运营或安全大屏",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-044-S02 按授权车队获取分区数据",
+            "GB-044-S03 计算车辆里程均速在离线KPI",
+            "GB-044-S04 独立刷新五个图表",
+            "GB-044-S05 轮播并标记陈旧分区",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：大屏展示VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-044_大屏展示_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-045_整车控制器.drawio",
+      "pages": [
+        {
+          "name": "GB-045_整车控制器_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-045_整车控制器_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-045_整车控制器_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-045-S02 加载协议版本解析与采集规则",
+            "GB-045-S03 筛选整车控制器信号集",
+            "GB-045-S04 对齐信号时间质量单位",
+            "GB-045-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：整车控制器VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-045_整车控制器_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-045_整车控制器_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-046_驱动电机.drawio",
+      "pages": [
+        {
+          "name": "GB-046_驱动电机_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-046_驱动电机_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-046_驱动电机_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-046-S02 加载协议版本解析与采集规则",
+            "GB-046-S03 筛选驱动电机信号集",
+            "GB-046-S04 对齐信号时间质量单位",
+            "GB-046-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：驱动电机VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-046_驱动电机_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-046_驱动电机_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-047_动力电池.drawio",
+      "pages": [
+        {
+          "name": "GB-047_动力电池_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-047_动力电池_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-047_动力电池_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-047-S02 加载协议版本解析与采集规则",
+            "GB-047-S03 筛选动力电池信号集",
+            "GB-047-S04 对齐信号时间质量单位",
+            "GB-047-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：动力电池VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-047_动力电池_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-047_动力电池_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-048_灭火器.drawio",
+      "pages": [
+        {
+          "name": "GB-048_灭火器_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-048_灭火器_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-048_灭火器_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-048-S02 加载协议版本解析与采集规则",
+            "GB-048-S03 筛选灭火器信号集",
+            "GB-048-S04 对齐信号时间质量单位",
+            "GB-048-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：灭火器VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-048_灭火器_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-048_灭火器_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-049_氢燃料.drawio",
+      "pages": [
+        {
+          "name": "GB-049_氢燃料_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-049_氢燃料_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-049_氢燃料_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-049-S02 加载协议版本解析与采集规则",
+            "GB-049-S03 筛选氢燃料信号集",
+            "GB-049-S04 对齐信号时间质量单位",
+            "GB-049-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：氢燃料VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-049_氢燃料_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-049_氢燃料_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-050_热管理.drawio",
+      "pages": [
+        {
+          "name": "GB-050_热管理_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-050_热管理_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-050_热管理_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-050-S02 加载协议版本解析与采集规则",
+            "GB-050-S03 筛选热管理信号集",
+            "GB-050-S04 对齐信号时间质量单位",
+            "GB-050-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：热管理VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-050_热管理_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-050_热管理_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-051_APU.drawio",
+      "pages": [
+        {
+          "name": "GB-051_APU_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-051_APU_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-051_APU_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-051-S02 加载协议版本解析与采集规则",
+            "GB-051-S03 筛选APU信号集",
+            "GB-051-S04 对齐信号时间质量单位",
+            "GB-051-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：APUVO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-051_APU_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-051_APU_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-052_充电.drawio",
+      "pages": [
+        {
+          "name": "GB-052_充电_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-052_充电_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-052_充电_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-052-S02 加载协议版本解析与采集规则",
+            "GB-052-S03 筛选充电信号集",
+            "GB-052-S04 对齐信号时间质量单位",
+            "GB-052-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：充电VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-052_充电_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-052_充电_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-053_发动机系统.drawio",
+      "pages": [
+        {
+          "name": "GB-053_发动机系统_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-053_发动机系统_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-053_发动机系统_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-053-S02 加载协议版本解析与采集规则",
+            "GB-053-S03 筛选发动机系统信号集",
+            "GB-053-S04 对齐信号时间质量单位",
+            "GB-053-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：发动机系统VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-053_发动机系统_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-053_发动机系统_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-054_后处理系统.drawio",
+      "pages": [
+        {
+          "name": "GB-054_后处理系统_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-054_后处理系统_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-054_后处理系统_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-054-S02 加载协议版本解析与采集规则",
+            "GB-054-S03 筛选后处理系统信号集",
+            "GB-054-S04 对齐信号时间质量单位",
+            "GB-054-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：后处理系统VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-054_后处理系统_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-054_后处理系统_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-055_变速箱.drawio",
+      "pages": [
+        {
+          "name": "GB-055_变速箱_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-055_变速箱_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-055_变速箱_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-055-S02 加载协议版本解析与采集规则",
+            "GB-055-S03 筛选变速箱信号集",
+            "GB-055-S04 对齐信号时间质量单位",
+            "GB-055-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：变速箱VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-055_变速箱_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-055_变速箱_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-056_ECAS.drawio",
+      "pages": [
+        {
+          "name": "GB-056_ECAS_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-056_ECAS_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-056_ECAS_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-056-S02 加载协议版本解析与采集规则",
+            "GB-056-S03 筛选ECAS信号集",
+            "GB-056-S04 对齐信号时间质量单位",
+            "GB-056-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：ECASVO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-056_ECAS_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-056_ECAS_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-057_AEBS.drawio",
+      "pages": [
+        {
+          "name": "GB-057_AEBS_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-057_AEBS_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-057_AEBS_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-057-S02 加载协议版本解析与采集规则",
+            "GB-057-S03 筛选AEBS信号集",
+            "GB-057-S04 对齐信号时间质量单位",
+            "GB-057-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：AEBSVO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-057_AEBS_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-057_AEBS_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-058_组合仪表.drawio",
+      "pages": [
+        {
+          "name": "GB-058_组合仪表_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-058_组合仪表_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-058_组合仪表_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-058-S02 加载协议版本解析与采集规则",
+            "GB-058-S03 筛选组合仪表信号集",
+            "GB-058-S04 对齐信号时间质量单位",
+            "GB-058-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：组合仪表VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-058_组合仪表_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-058_组合仪表_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-059_TPMS.drawio",
+      "pages": [
+        {
+          "name": "GB-059_TPMS_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-059_TPMS_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-059_TPMS_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-059-S02 加载协议版本解析与采集规则",
+            "GB-059-S03 筛选TPMS信号集",
+            "GB-059-S04 对齐信号时间质量单位",
+            "GB-059-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：TPMSVO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-059_TPMS_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-059_TPMS_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\06大数据\\GB-060_空调系统.drawio",
+      "pages": [
+        {
+          "name": "GB-060_空调系统_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-060_空调系统_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-060_空调系统_时序",
+          "transitions": [
+            "提交：按车辆时间查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-060-S02 加载协议版本解析与采集规则",
+            "GB-060-S03 筛选空调系统信号集",
+            "GB-060-S04 对齐信号时间质量单位",
+            "GB-060-S05 返回动态列分页与导出",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：空调系统VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-060_空调系统_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-060_空调系统_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-061_用户管理.drawio",
+      "pages": [
+        {
+          "name": "GB-061_用户管理_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-061_用户管理_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-061_用户管理_时序",
+          "transitions": [
+            "提交：按组织名称状态查询",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-061-S02 录入账号资料并分配角色",
+            "GB-061-S03 校验权限范围与账号唯一",
+            "GB-061-S04 新增修改删除或重置密码",
+            "GB-061-S05 审计并使旧授权缓存失效",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：用户管理VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-061_用户管理_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-061_用户管理_权限配置生命周期",
+          "transitions": [
+            "展示可授予上限",
+            "越权/组织成环/自身角色保护",
+            "修正输入",
+            "版本匹配且关系审计同事务",
+            "发出权限版本变更",
+            "缓存失效或服务端版本兜底"
+          ]
+        },
+        {
+          "name": "GB-061_用户管理_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-062_角色管理.drawio",
+      "pages": [
+        {
+          "name": "GB-062_角色管理_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-062_角色管理_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-062_角色管理_时序",
+          "transitions": [
+            "提交：筛选名称权限字符访问类型",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-062-S02 读取菜单权限树与已选项",
+            "GB-062-S03 选择父子菜单及按钮权限",
+            "GB-062-S04 保存角色并分配用户",
+            "GB-062-S05 禁止越权自授及保护自身角色",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：角色管理VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-062_角色管理_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-062_角色管理_权限配置生命周期",
+          "transitions": [
+            "展示可授予上限",
+            "越权/组织成环/自身角色保护",
+            "修正输入",
+            "版本匹配且关系审计同事务",
+            "发出权限版本变更",
+            "缓存失效或服务端版本兜底"
+          ]
+        },
+        {
+          "name": "GB-062_角色管理_事务与异常时序",
+          "transitions": [
+            "1 查询角色详情及菜单树accessType",
+            "2 可信租户与角色管理权限校验",
+            "3 读取角色版本、已选项及操作者可委派权限上限",
+            "4 返回树、已选项、不可编辑原因与version",
+            "5 提交新权限集合、访问类型与expectedVersion",
+            "6 不信任全选；逐权限检查授予上限及自身角色保护",
+            "alt 越权/过期版本：拒绝；否则关系与审计同事务提交",
+            "7 发布授权版本变化，失效受影响用户缓存",
+            "8 如停用或撤权，按策略撤销会话/强制校验版本",
+            "9 返回新版本；缓存失效失败不能继续使用旧授权兜底"
+          ]
+        },
+        {
+          "name": "GB-062_角色管理_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-063_组织管理.drawio",
+      "pages": [
+        {
+          "name": "GB-063_组织管理_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-063_组织管理_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-063_组织管理_时序",
+          "transitions": [
+            "提交：查询组织树与状态",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-063-S02 新增修改组织父子关系",
+            "GB-063-S03 检查树环与下属资源",
+            "GB-063-S04 分配用户候选",
+            "GB-063-S05 保存并更新数据范围",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：组织管理VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-063_组织管理_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-063_组织管理_权限配置生命周期",
+          "transitions": [
+            "展示可授予上限",
+            "越权/组织成环/自身角色保护",
+            "修正输入",
+            "版本匹配且关系审计同事务",
+            "发出权限版本变更",
+            "缓存失效或服务端版本兜底"
+          ]
+        },
+        {
+          "name": "GB-063_组织管理_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-064_分配角色.drawio",
+      "pages": [
+        {
+          "name": "GB-064_分配角色_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-064_分配角色_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-064_分配角色_时序",
+          "transitions": [
+            "提交：接收用户ID",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-064-S02 读取可授予角色",
+            "GB-064-S03 校验授予者权限上限",
+            "GB-064-S04 保存用户角色关系",
+            "GB-064-S05 刷新授权缓存",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：分配角色VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-064_分配角色_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-064_分配角色_权限配置生命周期",
+          "transitions": [
+            "展示可授予上限",
+            "越权/组织成环/自身角色保护",
+            "修正输入",
+            "版本匹配且关系审计同事务",
+            "发出权限版本变更",
+            "缓存失效或服务端版本兜底"
+          ]
+        },
+        {
+          "name": "GB-064_分配角色_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\07权限\\GB-065_分配用户.drawio",
+      "pages": [
+        {
+          "name": "GB-065_分配用户_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-065_分配用户_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-065_分配用户_时序",
+          "transitions": [
+            "提交：接收角色或组织ID",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-065-S02 筛选可分配用户",
+            "GB-065-S03 校验租户及组织范围",
+            "GB-065-S04 保存分配关系",
+            "GB-065-S05 记录审计并刷新权限",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：分配用户VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-065_分配用户_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-065_分配用户_权限配置生命周期",
+          "transitions": [
+            "展示可授予上限",
+            "越权/组织成环/自身角色保护",
+            "修正输入",
+            "版本匹配且关系审计同事务",
+            "发出权限版本变更",
+            "缓存失效或服务端版本兜底"
+          ]
+        },
+        {
+          "name": "GB-065_分配用户_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\08个人\\GB-002_个人中心.drawio",
+      "pages": [
+        {
+          "name": "GB-002_个人中心_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-002_个人中心_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-002_个人中心_时序",
+          "transitions": [
+            "提交：读取当前用户资料",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-002-S02 修改昵称邮箱性别",
+            "GB-002-S03 校验个人字段",
+            "GB-002-S04 单独校验密码变更候选",
+            "GB-002-S05 保存并刷新个人视图",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：个人中心VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-002_个人中心_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-002_个人中心_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\08个人\\GB-003_使用习惯.drawio",
+      "pages": [
+        {
+          "name": "GB-003_使用习惯_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "GB-003_使用习惯_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "GB-003_使用习惯_时序",
+          "transitions": [
+            "提交：读取当前用户偏好",
+            "校验BO、身份、动作权限和资源范围",
+            "GB-003-S02 设置定位及报警刷新秒数",
+            "GB-003-S03 选择车牌或自编号",
+            "GB-003-S04 选择百度或谷歌地图",
+            "GB-003-S05 保存并应用有界刷新策略",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：使用习惯VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "GB-003_使用习惯_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "GB-003_使用习惯_原始动作逐项用例",
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-001_车队健康工单.drawio",
+      "pages": [
+        {
+          "name": "CX-001_车队健康工单_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "CX-001_车队健康工单_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "CX-001_车队健康工单_时序",
+          "transitions": [
+            "提交：选择故障和证据",
+            "校验BO、身份、动作权限和资源范围",
+            "CX-001-S02 人工确认创建工单",
+            "CX-001-S03 指派维修人员与截止时间",
+            "CX-001-S04 记录维修措施费用和附件",
+            "CX-001-S05 验收关闭并关联维保记录",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：车队健康工单VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "CX-001_车队健康工单_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "CX-001_车队健康工单_业务状态与守卫",
+          "transitions": [
+            "主管指定有权限的维修人员",
+            "维修人员接受任务",
+            "提交措施费用及证据",
+            "验收人确认",
+            "验收驳回并给原因",
+            "主管取消并审计"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-002_报警SLA升级.drawio",
+      "pages": [
+        {
+          "name": "CX-002_报警SLA升级_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "CX-002_报警SLA升级_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "CX-002_报警SLA升级_时序",
+          "transitions": [
+            "提交：配置分级响应时间及值班表",
+            "校验BO、身份、动作权限和资源范围",
+            "CX-002-S02 报警进入待认领队列",
+            "CX-002-S03 认领并记录首次响应",
+            "CX-002-S04 超期按授权渠道升级",
+            "CX-002-S05 处置关闭并统计SLA",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：报警SLA升级VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "CX-002_报警SLA升级_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "CX-002_报警SLA升级_业务状态与守卫",
+          "transitions": [
+            "唯一版本认领成功",
+            "首次响应计时到期",
+            "处置计时到期",
+            "升级后人员认领",
+            "处置完成",
+            "完成处置并保留超期事实"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-003_能耗基准对比.drawio",
+      "pages": [
+        {
+          "name": "CX-003_能耗基准对比_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "CX-003_能耗基准对比_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "CX-003_能耗基准对比_时序",
+          "transitions": [
+            "提交：选择同车型与可比日期",
+            "校验BO、身份、动作权限和资源范围",
+            "CX-003-S02 过滤缺测及无效里程",
+            "CX-003-S03 按里程工况和空调使用分组",
+            "CX-003-S04 计算分位数及偏离范围",
+            "CX-003-S05 展示异常车辆和计算依据",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：能耗基准对比VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "CX-003_能耗基准对比_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "CX-003_能耗基准对比_业务状态与守卫",
+          "transitions": [
+            "低于确认的最小样本量",
+            "可比性及权限校验通过",
+            "结果与版本快照保存",
+            "计算失败",
+            "修改分组重新提交"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-004_充电费用与峰谷优化.drawio",
+      "pages": [
+        {
+          "name": "CX-004_充电费用与峰谷优化_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "CX-004_充电费用与峰谷优化_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "CX-004_充电费用与峰谷优化_时序",
+          "transitions": [
+            "提交：配置站点时区峰谷电价版本",
+            "校验BO、身份、动作权限和资源范围",
+            "CX-004-S02 关联充电会话与计量电量",
+            "CX-004-S03 按费率时段分配电量",
+            "CX-004-S04 生成费用与异常账单",
+            "CX-004-S05 人工核对后锁定费用版本",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：充电费用与峰谷优化VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "CX-004_充电费用与峰谷优化_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "CX-004_充电费用与峰谷优化_业务状态与守卫",
+          "transitions": [
+            "电价或计量缺失",
+            "按明确分配方法计算",
+            "提交人工核对",
+            "复核通过固定版本",
+            "复核驳回并说明原因",
+            "补齐数据"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-005_规则沙箱回放.drawio",
+      "pages": [
+        {
+          "name": "CX-005_规则沙箱回放_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "CX-005_规则沙箱回放_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "CX-005_规则沙箱回放_时序",
+          "transitions": [
+            "提交：选择草稿规则与授权历史样本",
+            "校验BO、身份、动作权限和资源范围",
+            "CX-005-S02 固定样本和算法版本",
+            "CX-005-S03 隔离执行候选规则",
+            "CX-005-S04 对比原报警命中差异",
+            "CX-005-S05 审核后另行发布规则",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：规则沙箱回放VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "CX-005_规则沙箱回放_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "CX-005_规则沙箱回放_业务状态与守卫",
+          "transitions": [
+            "样本规则兼容且授权通过",
+            "获得执行配额",
+            "差异结果持久化",
+            "审核通过但不自动发布",
+            "审核拒绝并给原因"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-006_协议灰度发布与回滚.drawio",
+      "pages": [
+        {
+          "name": "CX-006_协议灰度发布与回滚_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "CX-006_协议灰度发布与回滚_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "CX-006_协议灰度发布与回滚_时序",
+          "transitions": [
+            "提交：选择不可变协议版本和试点车辆",
+            "校验BO、身份、动作权限和资源范围",
+            "CX-006-S02 预检兼容性并确认发布计划",
+            "CX-006-S03 小批下发观察回执与解码质量",
+            "CX-006-S04 达到门槛后分批扩大",
+            "CX-006-S05 失败停止并生成受控回滚任务",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：协议灰度发布与回滚VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "CX-006_协议灰度发布与回滚_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "CX-006_协议灰度发布与回滚_业务状态与守卫",
+          "transitions": [
+            "审核通过且预检成功",
+            "试点下发完成",
+            "满足观察门槛",
+            "各波次均达到条件",
+            "异常触发停止",
+            "扩大发现异常",
+            "协议支持且获回滚授权"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-007_数据质量追踪.drawio",
+      "pages": [
+        {
+          "name": "CX-007_数据质量追踪_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "CX-007_数据质量追踪_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "CX-007_数据质量追踪_时序",
+          "transitions": [
+            "提交：检测缺测时钟漂移单位及重复",
+            "校验BO、身份、动作权限和资源范围",
+            "CX-007-S02 按车和协议聚合质量事件",
+            "CX-007-S03 定位接入到计算各阶段",
+            "CX-007-S04 修复后受控重放隔离样本",
+            "CX-007-S05 比较修订结果并记录版本",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：数据质量追踪VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "CX-007_数据质量追踪_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "CX-007_数据质量追踪_业务状态与守卫",
+          "transitions": [
+            "定位到具体接入或计算阶段",
+            "提交修复计划",
+            "管理员批准",
+            "新版本结果生成",
+            "差异核对通过并切换",
+            "原始数据缺失且无可靠恢复来源"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-008_报表订阅与脱敏分享.drawio",
+      "pages": [
+        {
+          "name": "CX-008_报表订阅与脱敏分享_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "CX-008_报表订阅与脱敏分享_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "CX-008_报表订阅与脱敏分享_时序",
+          "transitions": [
+            "提交：配置报表周期时区和授权接收人",
+            "校验BO、身份、动作权限和资源范围",
+            "CX-008-S02 运行时重新校验身份范围",
+            "CX-008-S03 生成快照与脱敏文件",
+            "CX-008-S04 受控发送短期访问链接",
+            "CX-008-S05 记录下载与过期撤销",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：报表订阅与脱敏分享VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "CX-008_报表订阅与脱敏分享_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "CX-008_报表订阅与脱敏分享_业务状态与守卫",
+          "transitions": [
+            "配置与接收权限通过",
+            "到调度时间且权限仍有效",
+            "文件完成并脱敏",
+            "渠道确认投递",
+            "生成失败",
+            "发送失败",
+            "停用或权限撤销"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "E:\\Projects\\IDEA_Projects\\P1\\车联网后端深化设计-2026-10-28\\09客制化\\CX-009_车辆全生命周期档案.drawio",
+      "pages": [
+        {
+          "name": "CX-009_车辆全生命周期档案_模型",
+          "transitions": [
+            "1:N 范围",
+            "1:N 业务记录/投影",
+            "按ID关联；基数待契约确认",
+            "变更追加审计",
+            "白名单投影"
+          ]
+        },
+        {
+          "name": "CX-009_车辆全生命周期档案_用例",
+          "transitions": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "读取/调用"
+          ]
+        },
+        {
+          "name": "CX-009_车辆全生命周期档案_时序",
+          "transitions": [
+            "提交：录入VIN车型能源与组织",
+            "校验BO、身份、动作权限和资源范围",
+            "CX-009-S02 审核并登记终端和责任人员",
+            "CX-009-S03 记录投运停运及服务期限",
+            "CX-009-S04 归档机务保险年检与变更",
+            "CX-009-S05 报废后停止新增业务并按策略保留历史",
+            "查询 / 原子写入（写操作需版本及幂等）",
+            "成功：车辆全生命周期档案VO / 任务ID；失败：结构化错误"
+          ]
+        },
+        {
+          "name": "CX-009_车辆全生命周期档案_状态流程",
+          "transitions": [
+            "成功",
+            "成功",
+            "成功",
+            "成功",
+            "校验失败",
+            "业务/依赖异常",
+            "输出结果",
+            "仅可安全重试时"
+          ]
+        },
+        {
+          "name": "CX-009_车辆全生命周期档案_业务状态与守卫",
+          "transitions": [
+            "审核通过并完成必要档案",
+            "停运并记录原因时间",
+            "复运审核通过",
+            "申请报废",
+            "停运车辆申请报废",
+            "引用检查与授权审核通过"
+          ]
+        }
+      ]
+    }
+  ]
+}

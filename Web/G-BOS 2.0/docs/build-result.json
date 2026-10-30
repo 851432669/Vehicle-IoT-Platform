@@ -1,0 +1,40 @@
+{
+  "testSuites": [
+    {
+      "name": "org.dromara.gbos2.AlarmTransactionTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "org.dromara.gbos2.DomainRulesTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "org.dromara.gbos2.FleetTransactionTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "org.dromara.gbos2.TelemetryAnalysisTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "tests": 19,
+  "jar": "backend\\gbos-admin\\target\\gbos-admin.jar",
+  "jarBytes": 163583511,
+  "jarSHA256": "30abb966614e084b892c339e6d2293fb09aa546294208f95fbd0909fe0631c94",
+  "newBusinessJavaFiles": 29,
+  "newBusinessTryCatch": false,
+  "gitPublished": false,
+  "scope": "进行中的首批实现，未完成全部74项业务；未启动应用、未操作旧数据库"
+}
