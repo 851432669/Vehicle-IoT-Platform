@@ -1,0 +1,18 @@
+{
+  "movedClassesIncludingTests": 300,
+  "controllerFilesCompared": 37,
+  "httpMappingsPreserved": true,
+  "maxJavaFilesPerLeafPackage": 8,
+  "staleClassesInJar": 0,
+  "oldTypeReferencesInSource": 0,
+  "largestPackages": {
+    "com/wisdommotor/gbos/service/system/permission": 8,
+    "com/wisdommotor/gbos/domain/system/account/vo": 6,
+    "com/wisdommotor/gbos/domain/business/fleet/bo": 6,
+    "com/wisdommotor/gbos/common/excel/annotation": 6,
+    "com/wisdommotor/gbos/common/encrypt/core/encryptor": 6,
+    "com/wisdommotor/gbos/common/core/constant": 8,
+    "com/wisdommotor/gbos/common/core/enums": 6,
+    "com/wisdommotor/gbos/common/core/domain/model/login": 6
+  }
+}

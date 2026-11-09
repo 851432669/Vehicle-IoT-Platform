@@ -1,0 +1,89 @@
+name: G-BOS Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  approved-branch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the approved release branch
+        env:
+          REF: ${{ github.ref }}
+        run: test "$REF" = refs/heads/master
+  checks:
+    needs: approved-branch
+    uses: ./.github/workflows/ci.yml
+  images:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-jar
+          path: Web/G-BOS 2.0/backend/target
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Select immutable commit tags
+        id: names
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          prefix="ghcr.io/${REPOSITORY,,}"
+          echo "backend=$prefix-backend" >> "$GITHUB_OUTPUT"
+          echo "web=$prefix-web" >> "$GITHUB_OUTPUT"
+      - name: Build backend image
+        id: backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: Web/G-BOS 2.0/backend
+          push: true
+          tags: ${{ steps.names.outputs.backend }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Build website image
+        id: web
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: Web/G-BOS 2.0/web
+          push: true
+          tags: ${{ steps.names.outputs.web }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Scan backend image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.names.outputs.backend }}@${{ steps.backend.outputs.digest }}
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+      - name: Scan website image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.names.outputs.web }}@${{ steps.web.outputs.digest }}
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+      - name: Package the verified release
+        env:
+          GBOS2_RELEASE_SHA: ${{ github.sha }}
+          GBOS2_RELEASE_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          GBOS2_BACKEND_IMAGE: ${{ steps.names.outputs.backend }}@${{ steps.backend.outputs.digest }}
+          GBOS2_WEB_IMAGE: ${{ steps.names.outputs.web }}@${{ steps.web.outputs.digest }}
+        run: node deploy/production/package-release.mjs release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gbos-release
+          path: release/
+          include-hidden-files: true
+          retention-days: 30
+          overwrite: true

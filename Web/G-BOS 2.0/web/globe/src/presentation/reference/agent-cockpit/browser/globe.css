@@ -1,0 +1,713 @@
+/* Transparent information rails leave the central globe free of dashboard text. */
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  min-height: 100%;
+}
+.globe-app {
+  --rail-width: 245px;
+  --rail-inset: 30px;
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 620px;
+  overflow: hidden;
+  color: #d4eff1;
+  background: #040c14;
+  font:
+    12px 'JetBrains Mono',
+    'Microsoft YaHei',
+    sans-serif;
+}
+.globe-app > .globe-stage {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 100%;
+}
+.globe-app button {
+  color: #b6dedf;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #5a8c9a55;
+  border-radius: 0;
+  padding: 6px 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.globe-app button:hover {
+  color: #fff;
+  border-color: #89ebd9;
+}
+.globe-app button:focus-visible {
+  outline: 1px solid #89ebd9;
+  outline-offset: 3px;
+}
+.fleet-header,
+.fleet-kpis,
+.fleet-status,
+.fleet-watch,
+.fleet-footer {
+  position: absolute;
+  z-index: 4;
+  background: transparent;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 12px #000a;
+}
+.fleet-header {
+  top: 23px;
+  left: 30px;
+  right: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 24px;
+}
+.fleet-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 12px;
+  letter-spacing: 1.4px;
+}
+.fleet-brand > span {
+  color: #8aebda;
+  font-size: 28px;
+  font-weight: 500;
+}
+.fleet-brand small {
+  display: block;
+  margin-top: 4px;
+  font-size: 9px;
+  color: #93b8c2;
+  letter-spacing: 2px;
+}
+.fleet-heading h1 {
+  font-size: 17px;
+  letter-spacing: 2px;
+  font-weight: 500;
+  margin: 0;
+}
+.fleet-tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+}
+.fleet-demo {
+  color: #e5bd7c;
+  font-size: 9px;
+  margin-right: 8px;
+}
+.fleet-left,
+.fleet-secondary {
+  position: absolute;
+  z-index: 4;
+  width: var(--rail-width);
+  background: transparent;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 12px #000a;
+}
+.fleet-left {
+  top: 105px;
+  bottom: 90px;
+  left: var(--rail-inset);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5a8c9a55 transparent;
+}
+.fleet-secondary {
+  right: var(--rail-inset);
+  bottom: 90px;
+  display: grid;
+  gap: 24px;
+}
+.fleet-kpis {
+  position: static;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 12px;
+  text-align: left;
+  margin-bottom: 34px;
+}
+.fleet-kpis article {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.fleet-kpis article > span {
+  font-size: 10px;
+  color: #a2c8d1;
+}
+.fleet-kpis strong {
+  display: block;
+  margin-top: 7px;
+  font-size: clamp(23px, 1.7vw, 30px);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.fleet-kpis strong small {
+  margin-left: 5px;
+  font-size: 9px;
+  color: #a2c8d1;
+}
+.fleet-status {
+  position: static;
+  width: 100%;
+}
+.fleet-section-title {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #81b3c244;
+  letter-spacing: 1px;
+}
+.fleet-section-title > span {
+  font-size: 12px;
+  color: #d4eff1;
+}
+.fleet-section-title small {
+  font-size: 9px;
+  color: #8fb1be;
+}
+.fleet-online {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 18px 0;
+}
+.fleet-online strong {
+  font-size: 37px;
+  font-weight: 400;
+  color: #97ecd9;
+}
+.fleet-online strong small {
+  font-size: 12px;
+  margin-left: 4px;
+}
+.fleet-online > span {
+  color: #9cbdc8;
+  font-size: 10px;
+}
+.fleet-status dl {
+  margin: 0;
+}
+.fleet-status dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 14px 0;
+}
+.fleet-status dt {
+  color: #a7c7d0;
+  font-size: 10px;
+}
+.fleet-status dd {
+  margin: 0;
+  color: #e0f6f6;
+  font-size: 16px;
+}
+.fleet-status dd small {
+  color: #8fb1be;
+  margin-left: 7px;
+  font-size: 9px;
+}
+.status-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #8aebda;
+  margin-right: 7px;
+}
+.status-dot.muted {
+  background: #7b8b9a;
+}
+.fleet-update {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 22px;
+  color: #86b2bd;
+  font-size: 9px;
+}
+.fleet-update time {
+  color: #c2dfe3;
+}
+.fleet-watch {
+  position: static;
+  width: 100%;
+}
+.fleet-watch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+}
+.fleet-watch-row > span {
+  font-size: 10px;
+}
+.fleet-watch-row > span small {
+  margin-left: 8px;
+  color: #8fb1be;
+  font-size: 8px;
+}
+.fleet-watch-row strong {
+  margin-left: auto;
+  font-weight: 400;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.fleet-watch-row strong small {
+  font-size: 8px;
+  color: #8fb1be;
+  margin-left: 4px;
+}
+.fleet-watch-row em {
+  font-size: 8px;
+  color: #8aebda;
+  font-style: normal;
+  white-space: nowrap;
+}
+.fleet-footer {
+  left: 30px;
+  right: 30px;
+  bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 8px;
+  color: #87a6b6;
+  pointer-events: none;
+}
+.fleet-notice {
+  position: absolute;
+  z-index: 5;
+  bottom: 65px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #e5bd7c;
+}
+.globe-app .globe-regions {
+  top: 105px;
+  left: auto;
+  right: var(--rail-inset);
+  bottom: 380px;
+  width: var(--rail-width);
+  border: 0;
+  padding: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #5a8c9a55 transparent;
+}
+.globe-app .globe-regions header {
+  color: #d4eff1;
+  letter-spacing: 1px;
+  font-size: 12px;
+  margin-bottom: 13px;
+  text-shadow: 0 1px 4px #000;
+}
+.globe-app .globe-regions button,
+.globe-app .globe-regions button.hq {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #81b3c222;
+  padding: 9px 0;
+  margin: 0;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 10px #000a;
+}
+.globe-app .globe-regions button.active {
+  border-bottom-color: #8aebda;
+  color: #fff;
+}
+.globe-app .globe-regions button.hq {
+  margin-top: 8px;
+}
+.globe-app .globe-regions button b {
+  font-size: 13px;
+}
+.globe-app .globe-regions button b small {
+  font-size: 8px;
+}
+.globe-app .globe-controls {
+  bottom: 40px;
+}
+.globe-app .globe-controls button {
+  background: transparent;
+  font-size: 10px;
+  padding: 6px 10px;
+}
+.globe-app .globe-controls > span {
+  color: #a2c5cb;
+  text-shadow: 0 1px 3px #000;
+}
+.globe-app .globe-node-label,
+.globe-app .globe-node-label.active {
+  background: transparent;
+  box-shadow: none;
+  text-shadow: 0 1px 3px #000;
+}
+
+.globe-app select {
+  color: #b6dedf;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #5a8c9a55;
+  font: inherit;
+  cursor: pointer;
+  padding: 5px 0;
+}
+.globe-app select option {
+  background: #081923;
+  color: #d4eff1;
+}
+.globe-app .globe-regions .region-link-status {
+  display: block;
+  color: #9dbcc7;
+  font-size: 8px;
+  margin: 4px 0 0 23px;
+}
+.globe-app [data-link-state='healthy'] .region-link-status {
+  color: #8aebda;
+}
+.globe-app [data-link-state='latency'] .region-link-status {
+  color: #ffc265;
+}
+.globe-app [data-link-state='fault'] .region-link-status {
+  color: #ff7188;
+}
+.fleet-links {
+  position: static;
+  width: 100%;
+  background: transparent;
+}
+.fleet-link-counts {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fleet-link-counts > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  color: #8aebda;
+}
+.fleet-link-counts > span[data-state='latency'] {
+  color: #ffc265;
+}
+.fleet-link-counts > span[data-state='fault'] {
+  color: #ff7188;
+}
+.fleet-link-counts i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.fleet-link-counts b {
+  font-weight: 500;
+  font-size: 13px;
+}
+.fleet-links p {
+  margin: 12px 0 0;
+  font-size: 8px;
+  color: #9abcc7;
+}
+
+@media (max-width: 1200px) and (min-width: 701px) {
+  .globe-app {
+    --rail-width: 200px;
+    --rail-inset: 20px;
+  }
+  .fleet-header {
+    left: 20px;
+    right: 20px;
+    gap: 18px;
+  }
+  .fleet-heading h1 {
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+  .fleet-brand {
+    font-size: 10px;
+  }
+  .fleet-brand small {
+    font-size: 7px;
+    letter-spacing: 1px;
+  }
+  .fleet-tools {
+    gap: 4px;
+  }
+  .fleet-tools button {
+    font-size: 9px;
+    padding: 6px 4px;
+  }
+  .fleet-watch-row {
+    gap: 6px;
+  }
+  .fleet-watch-row > span small {
+    display: block;
+    margin: 4px 0 0;
+  }
+}
+@media (max-height: 780px) and (min-width: 701px) {
+  .fleet-header {
+    top: 18px;
+  }
+  .fleet-left,
+  .globe-app .globe-regions {
+    top: 85px;
+  }
+  .fleet-kpis {
+    gap: 16px 12px;
+    margin-bottom: 24px;
+  }
+  .fleet-online {
+    margin: 12px 0;
+  }
+  .fleet-status dl > div {
+    margin: 10px 0;
+  }
+  .fleet-secondary {
+    gap: 18px;
+    bottom: 85px;
+  }
+  .fleet-watch-row {
+    padding-top: 9px;
+  }
+  .globe-app .globe-regions {
+    bottom: 360px;
+  }
+  .globe-app .globe-regions button {
+    padding: 7px 0;
+  }
+}
+/* Narrow screens put information below the globe instead of over its surface. */
+@media (max-width: 700px) {
+  .globe-app {
+    height: 1460px;
+    min-height: 100dvh;
+    --rail-inset: 14px;
+  }
+  .fleet-header {
+    top: 16px;
+    left: 14px;
+    right: 14px;
+    gap: 8px 16px;
+    flex-wrap: wrap;
+  }
+  .fleet-brand {
+    font-size: 10px;
+  }
+  .fleet-brand small {
+    font-size: 7px;
+    letter-spacing: 1px;
+  }
+  .fleet-heading h1 {
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+  .fleet-tools {
+    margin-left: 0;
+    width: 100%;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 9px;
+  }
+  .fleet-demo {
+    margin-right: 0;
+  }
+  .fleet-tools button {
+    font-size: 9px;
+    padding: 5px;
+  }
+  .globe-app > .globe-stage {
+    top: 105px;
+    height: 1180px;
+    min-height: 0;
+  }
+  .globe-app .globe-stage > canvas,
+  .globe-app .globe-labels {
+    height: 450px;
+  }
+  .fleet-left {
+    top: 635px;
+    bottom: auto;
+    left: 14px;
+    width: calc(50% - 26px);
+    overflow: visible;
+  }
+  .fleet-kpis {
+    gap: 20px 8px;
+    margin-bottom: 28px;
+  }
+  .fleet-kpis article > span {
+    font-size: 9px;
+  }
+  .fleet-kpis strong {
+    font-size: 21px;
+  }
+  .fleet-kpis strong small {
+    display: block;
+    margin: 4px 0 0;
+    font-size: 8px;
+  }
+  .fleet-section-title > span {
+    font-size: 11px;
+  }
+  .fleet-online strong {
+    font-size: 29px;
+  }
+  .fleet-status dt {
+    font-size: 9px;
+  }
+  .fleet-status dd {
+    font-size: 13px;
+  }
+  .fleet-status dl > div {
+    margin: 12px 0;
+  }
+  .fleet-update {
+    flex-direction: column;
+    gap: 7px;
+  }
+  .globe-app .globe-regions {
+    top: 530px;
+    bottom: auto;
+    right: 14px;
+    width: calc(50% - 26px);
+    display: block;
+    overflow: visible;
+  }
+  .globe-app .globe-regions button {
+    padding: 7px 0;
+  }
+  .globe-app .globe-regions button > span {
+    font-size: 10px;
+  }
+  .globe-app .globe-regions button b {
+    font-size: 12px;
+  }
+  .globe-app .globe-regions button b small {
+    display: inline;
+  }
+  .globe-app .globe-regions .region-link-status {
+    margin-left: 0;
+    font-size: 7px;
+  }
+  .fleet-secondary {
+    top: 1080px;
+    bottom: auto;
+    right: 14px;
+    width: calc(50% - 26px);
+    gap: 20px;
+  }
+  .fleet-watch-row {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .fleet-watch-row > span small {
+    display: block;
+    margin: 4px 0 0;
+  }
+  .fleet-watch-row em {
+    display: none;
+  }
+  .fleet-link-counts {
+    flex-direction: column;
+    gap: 7px;
+  }
+  .fleet-link-counts b {
+    margin-left: auto;
+  }
+  .fleet-footer {
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    font-size: 7px;
+  }
+  .fleet-footer span:last-child {
+    display: none;
+  }
+  .globe-app .globe-controls {
+    top: 462px;
+    bottom: auto;
+    width: calc(100% - 28px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .globe-app .globe-controls button {
+    font-size: 9px;
+    padding: 6px;
+  }
+  .globe-app .globe-controls > span {
+    display: none;
+  }
+}
+
+/* 大屏文字使用中文无衬线和深色阅读衬底，提高银河背景上的对比度。 */
+.globe-app{--rail-width:clamp(260px,20vw,340px);color:#f4fbff;font-family:"Microsoft YaHei","Segoe UI",sans-serif;font-size:14px}
+.fleet-brand-logo{background:transparent;border-radius:7px;padding:7px 12px;letter-spacing:0}.fleet-brand-logo img{display:block;width:190px;height:auto}
+.fleet-header{gap:20px}.fleet-heading h1{font-size:20px;font-weight:600;color:#f4fbff}
+.fleet-left,.fleet-right,.fleet-secondary{padding:16px;border:1px solid #a0d6ed24;border-radius:12px;background:rgba(3,18,33,.30);box-sizing:border-box;backdrop-filter:blur(12px)}
+.fleet-kpis article>span,.fleet-status dt,.fleet-online>span,.fleet-section-title small,.fleet-watch-row>span,.fleet-watch-row>span small,.fleet-update,.fleet-kpis strong small,.fleet-status dd small{color:#d3e6f3;font-size:13px;line-height:1.6}
+.fleet-section-title>span{font-size:16px;color:#fff;font-weight:600}.fleet-kpis strong{font-size:30px;color:#fff}.fleet-status dd{font-size:20px;color:#fff}
+.fleet-right{font-size:14px}.fleet-right button,.fleet-regions button{font-size:14px;color:#e7f5ff}.fleet-region-name,.fleet-region-name strong{font-size:14px}.fleet-watch-row strong{font-size:17px}.fleet-tools{font-size:13px}.fleet-tools button,.fleet-tools select{font-size:13px}
+.fleet-watch,.fleet-links{font-size:14px}.fleet-watch small,.fleet-links small,.fleet-regions small{font-size:12px!important;color:#d0e3f3}.fleet-right .latency,.fleet-links .latency{color:#ffdb7a}.fleet-right .fault,.fleet-links .fault{color:#ff8b9a}
+@media(max-width:1100px){.globe-app{--rail-width:260px}.fleet-left,.fleet-right,.fleet-secondary{padding:12px}.fleet-brand-logo img{width:150px}.fleet-heading h1{font-size:17px}}
+@media(max-width:700px){.fleet-brand-logo img{width:120px}.fleet-heading h1{font-size:14px}.fleet-left,.fleet-right,.fleet-secondary{backdrop-filter:none}}
+
+/* 原地区面板位于GlobeStage，覆盖其小屏缩字号规则，并与右下摘要留出固定间隙。 */
+.globe-app .globe-regions{box-sizing:border-box;padding:16px;background:rgba(3,18,33,.30);border:1px solid #a0d6ed35;border-radius:12px;backdrop-filter:blur(12px);font-size:14px}
+.globe-app .globe-regions header{font-size:16px;font-weight:600;color:#fff;margin-bottom:10px}.globe-app .globe-regions header small{font-size:12px;color:#ffdc84}.globe-app .globe-regions button{padding:12px 0;min-height:56px;color:#e7f4ff}.globe-app .globe-regions button>span{font-size:14px;line-height:1.6}.globe-app .globe-regions button>span i{font-size:12px;color:#b1cee3}.globe-app .globe-regions button b{font-size:18px;color:#f1fcff}.globe-app .globe-regions button b small{font-size:12px;color:#bdd5e7}.globe-app .globe-regions .region-link-status{font-size:12px;line-height:1.5;margin-top:4px}.globe-app .globe-regions button[data-link-state=healthy] .region-link-status{color:#a4f4da}.globe-app .globe-regions button[data-link-state=latency] .region-link-status{color:#ffda81}.globe-app .globe-regions button[data-link-state=fault] .region-link-status{color:#ff96a8}.fleet-secondary{font-size:14px}.fleet-secondary :is(small,span){font-size:12px}.fleet-secondary .fleet-watch-row>span{font-size:14px}
+@media(min-width:901px){.globe-app .globe-regions{top:105px;bottom:calc(46% + 20px);max-height:none;right:var(--rail-inset);width:var(--rail-width);overflow:auto}.fleet-secondary{top:56%;bottom:90px;max-height:none;overflow:auto;align-content:start}}
+
+.globe-app .globe-node-label,.globe-app .globe-node-label.active{background:#020d207a;border:1px solid #b8d9eb66;border-radius:5px;padding:5px 8px;color:#f1faff;text-shadow:0 1px 2px #000;box-shadow:0 3px 12px #0004}.globe-app .globe-node-label b{font-size:12px;color:#f1faff}.globe-app .globe-node-label small{font-size:11px;color:#d0e4f2}.globe-app .globe-node-label.headquarters b{color:#ffe4a4}
+
+/* 玻璃面板透出地球和银河，白字描影维持复杂背景上的可读性。 */
+.fleet-brand-logo{padding:0;filter:drop-shadow(0 2px 7px #0009)}.fleet-left,.fleet-secondary,.globe-app .globe-regions{text-shadow:0 1px 3px #00101feb;box-shadow:inset 0 1px 0 #ffffff12,0 8px 32px #0002}.orbit-label{display:none!important}
+
+/* 五位里程与车速各占一列，单位换行，避免大数字侵占相邻统计。 */
+.fleet-kpis{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px}.fleet-kpis strong{font-size:clamp(22px,1.8vw,28px);white-space:nowrap;letter-spacing:-1px;line-height:1.2}.fleet-kpis strong small{display:block;font-size:11px;margin:4px 0 0;letter-spacing:0;line-height:1.2}
+.fleet-watch-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}.fleet-watch-row>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fleet-watch-row>span small{display:block}.fleet-watch-row strong{white-space:nowrap}
+
+/* 矮屏保留完整大屏，卡片内部可滚动；窄屏把信息排到地球下方。 */
+.globe-app { min-height:0; }
+@media (max-width:900px) {
+  .globe-app { display:flex; flex-direction:column; gap:14px; height:auto; min-height:100dvh; padding:530px 14px 16px; box-sizing:border-box; overflow:hidden; }
+  .globe-app > .globe-stage { display:contents; }
+  .globe-app .globe-stage > canvas, .globe-app .globe-labels { position:absolute; inset:110px 0 auto; width:100%; height:350px; }
+  .fleet-header { top:14px; left:14px; right:14px; gap:10px; flex-wrap:wrap; }
+  .fleet-tools { margin-left:0; width:100%; flex-wrap:wrap; gap:6px; }
+  .fleet-demo { width:100%; }
+  .globe-app .globe-controls { top:470px; bottom:auto; left:14px; right:14px; width:auto; transform:none; flex-wrap:wrap; justify-content:center; }
+  .globe-app .globe-controls > span { display:none; }
+  .fleet-left, .fleet-secondary, .globe-app .globe-regions { position:relative; inset:auto; width:100%; max-height:none; overflow:visible; flex:none; padding:16px; }
+  .fleet-left { order:2; }
+  .globe-app .globe-regions { order:3; display:block; }
+  .fleet-secondary { order:4; gap:18px; }
+  .fleet-footer { order:5; position:static; display:flex; flex-wrap:wrap; gap:8px; font-size:10px; }
+  .fleet-footer span:last-child { display:inline; }
+  .fleet-status dt { font-size:13px; }
+  .fleet-status dd { font-size:20px; }
+  .fleet-watch-row em { display:inline; }
+  .fleet-kpis article > span { font-size:13px; }
+  .fleet-kpis strong { font-size:26px; }
+  .fleet-online strong { font-size:38px; }
+  .fleet-link-counts { flex-direction:row; flex-wrap:wrap; }
+  .globe-app .globe-loading, .globe-app .globe-fallback { top:120px; bottom:auto; height:330px; }
+}
+@media (max-width:900px) {
+  .globe-app { padding-top:560px; }
+  .globe-app .globe-controls { height:auto; min-height:36px; overflow:visible; align-items:center; }
+  .globe-app .globe-controls button { font-size:12px; line-height:1.4; padding:8px 10px; min-height:34px; height:auto; }
+}

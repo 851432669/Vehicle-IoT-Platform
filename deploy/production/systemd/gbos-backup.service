@@ -1,0 +1,9 @@
+[Unit]
+Description=G-BOS database and file backup
+After=docker.service
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+WorkingDirectory=/opt/gbos
+ExecStart=/bin/bash /opt/gbos/current/scripts/backup.sh /opt/gbos full

@@ -1,0 +1,8 @@
+services:
+  gateway:
+    ports:
+      - "${GBOS2_HTTPS_BIND:-127.0.0.1:8443}:443"
+    volumes:
+      - ./https.conf:/etc/nginx/gbos-server.conf:ro
+      - ./tls:/etc/nginx/tls:ro
+      - ./acme:/var/www/acme:ro

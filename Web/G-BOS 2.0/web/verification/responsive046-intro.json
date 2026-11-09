@@ -1,0 +1,8 @@
+{
+  "skipAndOnce": true,
+  "loginDirect": true,
+  "reducedMotion": true,
+  "naturalEnd": true,
+  "slowMediaExit": true,
+  "errors": []
+}

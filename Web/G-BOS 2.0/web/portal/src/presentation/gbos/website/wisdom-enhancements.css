@@ -1,0 +1,12 @@
+/* Uiverse式高光控件和React Bits聚光交互的Vue实现，限定5175官网。 */
+.wmx-reading-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:300;background:linear-gradient(90deg,#9ad959,#e3ffac);transform:scaleX(0);transform-origin:left;pointer-events:none}
+.wmx-page .wmx-scene-facts{perspective:1000px;gap:18px}
+.wmx-page .wmx-scene-facts>span{position:relative;isolation:isolate;overflow:hidden;border:1px solid #d9fba52c;border-radius:15px;padding:24px 28px;background:#11201670;backdrop-filter:blur(12px);transform-style:preserve-3d;transition:border-color .25s,background-color .25s}
+.wmx-page .wmx-scene-facts>span:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(220px circle at var(--light-x,50%) var(--light-y,50%),#c9f45b25,transparent 75%);opacity:0;transition:opacity .25s;pointer-events:none}
+.wmx-page .wmx-scene-facts>span:hover{border-color:#d9fba575;background-color:#20352380}.wmx-page .wmx-scene-facts>span:hover:before{opacity:1}
+.wmx-page .wmx-button{box-shadow:inset 0 1px 0 #ffffff29,0 6px 24px #0002;transition:box-shadow .25s,background-color .25s,color .25s}
+.wmx-page .wmx-button:hover{box-shadow:inset 0 1px 0 #ffffff66,0 9px 30px #9ec75025}.wmx-page .wmx-button:active{box-shadow:inset 0 2px 8px #0004}
+.wmx-page .wmx-gallery-arrows button{box-shadow:inset 0 1px 0 #ffffff16}.wmx-page .wmx-gallery-arrows button:focus-visible{outline:2px solid #d5ff98;outline-offset:5px}
+.wmx-page .wmx-gbos-grid .wmx-button{border:1px solid #d5ff9860;background:linear-gradient(110deg,#d0f698,#9fc96b);color:#16231b}
+@media(max-width:700px){.wmx-page .wmx-scene-facts{gap:10px}.wmx-page .wmx-scene-facts>span{padding:18px 14px;border-radius:10px}}
+@media(prefers-reduced-motion:reduce){.wmx-page .wmx-scene-facts>span{transition:none}.wmx-page .wmx-scene-facts>span:before{display:none}}

@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/dist
+**/target
+**/.git
+**/.local
+**/.env
+**/.env.*
+**/secrets
+**/private
+verification
+deploy/production/backups

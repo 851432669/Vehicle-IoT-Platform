@@ -1,0 +1,16 @@
+{
+  "name": "gbos-globe",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "three": "^0.160.1",
+    "esbuild": "0.27.7",
+    "@fontsource/jetbrains-mono": "5.2.8"
+  }
+}

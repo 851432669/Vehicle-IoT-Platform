@@ -1,0 +1,52 @@
+{
+  "loginLabel": "登录",
+  "blackGlass": true,
+  "suppliedAnimation": {
+    "radius": "12px",
+    "circle": "440px",
+    "first": "-85px",
+    "second": "16px",
+    "text": "matrix(1, 0, 0, 1, 12, 0)"
+  },
+  "eyeToggle": true,
+  "viewports": [
+    {
+      "width": 1366,
+      "height": 768,
+      "heightUsed": 622.578125
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "heightUsed": 622.578125
+    },
+    {
+      "width": 360,
+      "height": 640,
+      "heightUsed": 552.78125
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "heightUsed": 472.84375
+    }
+  ],
+  "independentCalendarPanels": true,
+  "selectedRange": [
+    "2026-10-01",
+    "2026-11-05"
+  ],
+  "speedSamples": 1000,
+  "hoverTime": "2026-11-05 11:32:38",
+  "hoverSpeed": 50.358375549316406,
+  "axisTitles": true,
+  "keyboardTooltip": true,
+  "roundedSpeed": true,
+  "embeddedRegionMap": true,
+  "wheelStepsToReturn": 4,
+  "mapKeepsRoute": true,
+  "globeResourceLoadsBeforeRouteAudit": 1,
+  "monitorReturnRemoved": true,
+  "routes": 58,
+  "errors": []
+}

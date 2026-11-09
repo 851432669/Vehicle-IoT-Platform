@@ -1,0 +1,13 @@
+{
+  "originalBusinessFilesIdentical": 34,
+  "intentionalDifferences": [
+    "BackendProfile.tsx",
+    "business-api.ts",
+    "DataPage.tsx",
+    "GbosApp.tsx",
+    "MonitorMap.tsx"
+  ],
+  "unexpectedDifferences": [],
+  "originalRouteCatalogIdentical": true,
+  "browserArtifactPrivateValueMatches": 0
+}

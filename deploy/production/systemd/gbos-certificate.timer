@@ -1,0 +1,8 @@
+[Unit]
+Description=Check G-BOS HTTPS renewal twice daily
+[Timer]
+OnCalendar=*-*-* 00,12:15:00 UTC
+RandomizedDelaySec=30m
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,8 @@
+[Unit]
+Description=G-BOS HTTPS certificate renewal
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/gbos
+ExecStart=/bin/bash /opt/gbos/current/scripts/certificate.sh /opt/gbos renew

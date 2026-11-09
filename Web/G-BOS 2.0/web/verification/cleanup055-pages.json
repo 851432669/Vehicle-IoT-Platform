@@ -1,0 +1,79 @@
+{
+  "pages": [
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/login",
+      "status": 200
+    },
+    {
+      "path": "/index",
+      "status": 200
+    },
+    {
+      "path": "/screen",
+      "status": 200
+    }
+  ],
+  "assetsChecked": 14,
+  "assets": [
+    {
+      "path": "/brand/icon.svg",
+      "status": 200
+    },
+    {
+      "path": "/brand/platform-pointer.css",
+      "status": 200
+    },
+    {
+      "path": "/portal/assets/wisdom-zDRmylXB.js",
+      "status": 200
+    },
+    {
+      "path": "/portal/assets/wisdom-DbMRRL9P.css",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/2w_4pi_3wh89x.css",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/02pbhnrnladj5.css",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/09lgyggnhjlha.js",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/2l_y_qqi24r7y.js",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/27t_qfc-3_lzs.js",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/turbopack-2yfy0ahrtlf2i.js",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/3fntmmi971322.js",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/3j174v1hif8r-.js",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/1225xp76p17sf.js",
+      "status": 200
+    },
+    {
+      "path": "/_next/static/chunks/0cz1d0mv5g_q7.js",
+      "status": 200
+    }
+  ]
+}

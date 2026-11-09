@@ -1,0 +1,14 @@
+{
+  "vehicles": 100,
+  "regions": 6,
+  "days": 36,
+  "perVehiclePerDay": 1000,
+  "verifiedRecords": 3600000,
+  "dailyRollups": 3600,
+  "chargingSessions": 4824,
+  "chargingEnergyMatches": true,
+  "nativeVehicleIdsMatch": true,
+  "allTimestampsAndCoordinatesValid": true,
+  "snapshotMatchesLastStoredPoint": true,
+  "uniqueVehicleFiles": 100
+}

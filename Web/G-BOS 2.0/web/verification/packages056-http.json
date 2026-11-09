@@ -1,0 +1,739 @@
+{
+  "ops": 74,
+  "count": 55,
+  "results": [
+    {
+      "path": "/gbos2/events/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/assets/vehicles/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/assets/terminals/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/assets/employees/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/maintenance/maintain/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/maintenance/inspection/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/maintenance/insurance/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/energy/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/energy-analysis/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/air-usage/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/ac-temperature/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/charge/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/fault/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/offline/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/today/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/running/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/alarm-stat/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/driving/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/rules/reminder/reminder/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/rules/reminders/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/rules/vehicle/vehicle/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/rules/platform/报警规则/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/rules/platform/超速/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/rules/platform/疲劳驾驶/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/protocols/version/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/protocols/resolution/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/protocols/collection/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/commands/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/commands/version-log/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/commands/query?type=MESSAGE",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/media/CAN/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/media/PHOTO/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/media/VIDEO/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/vehicleControlUnit/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/DrivingMotor/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/PowerBattery/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/Extinguisher/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/HydrogenFuel/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/ThermalManagement/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/RangeExtenders/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/SingleCharge/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/EngineSystem/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/EngineSystemData/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/TransmissionSystem/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/Ecas/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/Aebs/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/InstrumentSystem/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/TirePressure/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/signals/Air/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/rules/alarm/fault/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/rules/alarm/alarm/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/fences/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/monitor/query",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/reports/screen",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    },
+    {
+      "path": "/gbos2/telemetry/playback",
+      "web": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      },
+      "java": {
+        "http": 200,
+        "code": 200,
+        "shape": true
+      }
+    }
+  ],
+  "extra": {
+    "/api/accounts?pageNum=1&pageSize=1": [
+      200,
+      200
+    ],
+    "/api/gbos/gbos2/monitor/habit": [
+      200,
+      200
+    ],
+    "/api/gbos/resource/sms/code": [
+      503,
+      "LOGIN_METHOD_DISABLED"
+    ],
+    "/api/gbos/resource/email/code": [
+      503,
+      "LOGIN_METHOD_DISABLED"
+    ]
+  }
+}

@@ -1,0 +1,408 @@
+{
+  "routeCount": 58,
+  "routes": [
+    {
+      "path": "/index",
+      "loaded": true
+    },
+    {
+      "path": "/history/playline",
+      "loaded": true
+    },
+    {
+      "path": "/history/video",
+      "loaded": true
+    },
+    {
+      "path": "/history/photo",
+      "loaded": true
+    },
+    {
+      "path": "/history/message",
+      "loaded": true
+    },
+    {
+      "path": "/base/Irregular",
+      "loaded": true
+    },
+    {
+      "path": "/base/energyManage/energyConsume",
+      "loaded": true
+    },
+    {
+      "path": "/base/energyManage/ecStatistics",
+      "loaded": true
+    },
+    {
+      "path": "/base/energyManage/airUsage",
+      "loaded": true
+    },
+    {
+      "path": "/base/energyManage/acTemperature",
+      "loaded": true
+    },
+    {
+      "path": "/base/chargeManage/chargeRecord",
+      "loaded": true
+    },
+    {
+      "path": "/base/maintenance/MainRecord",
+      "loaded": true
+    },
+    {
+      "path": "/base/maintenance/inspection",
+      "loaded": true
+    },
+    {
+      "path": "/base/maintenance/insurance",
+      "loaded": true
+    },
+    {
+      "path": "/base/maintenance/expireSetting",
+      "loaded": true
+    },
+    {
+      "path": "/base/maintenance/expireQuery",
+      "loaded": true
+    },
+    {
+      "path": "/base/fault/FaultQuery",
+      "loaded": true
+    },
+    {
+      "path": "/statement/position/offline",
+      "loaded": true
+    },
+    {
+      "path": "/statement/mileage/today",
+      "loaded": true
+    },
+    {
+      "path": "/statement/mileage/mile",
+      "loaded": true
+    },
+    {
+      "path": "/statement/alarm/lmproper",
+      "loaded": true
+    },
+    {
+      "path": "/statement/vehicle/statement_menu_driving_behavior_rating",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/vehicles",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/terminal",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/emp",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/fence",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/ruleManage/vehicle",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/ruleManage/event",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/ruleManage/platform",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/dbc/DbcInstruction",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/dbc/dbcProtocol/dbcVersion",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/dbc/dbcProtocol/DbcResolutionProtocol",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/dbc/dbcProtocol/DbcFilterProtocol",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/dbc/dbcLog/CmdLog",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/dbc/dbcLog/VerLog",
+      "loaded": true
+    },
+    {
+      "path": "/manageCenter/dbc/deviceFileManage",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/dbcNewEnergy/vehicleControlUnit",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/dbcNewEnergy/DrivingMotor",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/dbcNewEnergy/PowerBattery",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/dbcNewEnergy/Extinguisher",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/dbcNewEnergy/HydrogenFuel",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/dbcNewEnergy/ThermalManagement",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/dbcNewEnergy/RangeExtenders",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/dbcNewEnergy/SingleCharge",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/powerControl/EngineSystem",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/powerControl/EngineSystemData",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/powerControl/TransmissionSystem",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/chassisControlSystem/Ecas",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/chassisControlSystem/Aebs",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/bodyControlSystem/InstrumentSystem",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/bodyControlSystem/TirePressure",
+      "loaded": true
+    },
+    {
+      "path": "/screen/dbcDataQuery/bodyControlSystem/Air",
+      "loaded": true
+    },
+    {
+      "path": "/permission/user",
+      "loaded": true
+    },
+    {
+      "path": "/permission/role",
+      "loaded": true
+    },
+    {
+      "path": "/permission/dept",
+      "loaded": true
+    },
+    {
+      "path": "/overview",
+      "loaded": true
+    },
+    {
+      "path": "/info/profile",
+      "loaded": true
+    },
+    {
+      "path": "/info/habit",
+      "loaded": true
+    }
+  ],
+  "mobile": [
+    {
+      "path": "/overview",
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 593,
+      "scrollHeight": 1344
+    },
+    {
+      "path": "/history/playline",
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 593,
+      "scrollHeight": 900
+    },
+    {
+      "path": "/statement/mileage/mile",
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 593,
+      "scrollHeight": 593
+    },
+    {
+      "path": "/manageCenter/vehicles",
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 593,
+      "scrollHeight": 593
+    },
+    {
+      "path": "/permission/user",
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 593,
+      "scrollHeight": 593
+    },
+    {
+      "path": "/info/profile",
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 593,
+      "scrollHeight": 593
+    }
+  ],
+  "calendar": {
+    "x": 8,
+    "y": 316,
+    "width": 374,
+    "height": 520,
+    "scrollHeight": 588
+  },
+  "independentCalendar": true,
+  "globe": [
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "body": [
+        390,
+        2197
+      ],
+      "app": [
+        390,
+        2197
+      ],
+      "cards": [
+        {
+          "x": 14,
+          "y": 1189.71875,
+          "width": 362,
+          "height": 545.34375,
+          "scrollHeight": 543
+        },
+        {
+          "x": 14,
+          "y": 530,
+          "width": 362,
+          "height": 645.71875,
+          "scrollHeight": 644
+        },
+        {
+          "x": 14,
+          "y": 1749.0625,
+          "width": 362,
+          "height": 382.109375,
+          "scrollHeight": 380
+        }
+      ]
+    },
+    {
+      "viewport": [
+        853,
+        480
+      ],
+      "body": [
+        853,
+        2110
+      ],
+      "app": [
+        853,
+        2110
+      ],
+      "cards": [
+        {
+          "x": 14,
+          "y": 1133.921875,
+          "width": 825,
+          "height": 545.34375,
+          "scrollHeight": 543
+        },
+        {
+          "x": 14,
+          "y": 530,
+          "width": 825,
+          "height": 589.921875,
+          "scrollHeight": 588
+        },
+        {
+          "x": 14,
+          "y": 1693.265625,
+          "width": 825,
+          "height": 373.109375,
+          "scrollHeight": 371
+        }
+      ]
+    },
+    {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "body": [
+        1920,
+        1080
+      ],
+      "app": [
+        1920,
+        1080
+      ],
+      "cards": [
+        {
+          "x": 1550,
+          "y": 105,
+          "width": 340,
+          "height": 458.203125,
+          "scrollHeight": 543
+        },
+        {
+          "x": 30,
+          "y": 105,
+          "width": 340,
+          "height": 885,
+          "scrollHeight": 883
+        },
+        {
+          "x": 1550,
+          "y": 604.796875,
+          "width": 340,
+          "height": 385.203125,
+          "scrollHeight": 383
+        }
+      ]
+    }
+  ],
+  "initialScripts": {
+    "count": 7,
+    "bytes": 161559
+  },
+  "errors": [],
+  "failed": []
+}

@@ -1,0 +1,9 @@
+{
+  "login": 200,
+  "secureCookie": true,
+  "httpOnly": true,
+  "getInfo": 200,
+  "monitor": 200,
+  "apiCache": "no-store",
+  "actuator": 404
+}

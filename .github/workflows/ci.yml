@@ -1,0 +1,77 @@
+name: G-BOS CI
+on:
+  pull_request:
+    branches: [dev, master]
+  push:
+    branches: [dev, master]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Web/G-BOS 2.0/backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: Web/G-BOS 2.0/backend/pom.xml
+      - name: Compile and run backend tests
+        run: mvn -B clean verify -Dgroups=dev -Dmaven.test.skip=false -DskipTests=false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: backend-test-reports
+          path: Web/G-BOS 2.0/backend/target/surefire-reports/
+          retention-days: 14
+          overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-jar
+          path: Web/G-BOS 2.0/backend/target/gbos-backend.jar
+          retention-days: 7
+          overwrite: true
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: Web/G-BOS 2.0/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            Web/G-BOS 2.0/web/portal/package-lock.json
+            Web/G-BOS 2.0/web/workspace/package-lock.json
+            Web/G-BOS 2.0/web/globe/package-lock.json
+      - run: npm run setup
+      - name: Frontend unit tests
+        run: npm run test --prefix portal
+      - name: Workspace type check
+        run: npm run typecheck --prefix workspace
+      - name: Build all three frontend applications
+        run: npm run build
+  delivery-tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Check deployment scripts and release packaging
+        run: |
+          find deploy/production/scripts -name '*.sh' -exec bash -n {} \;
+          node --test deploy/production/tests/*.test.mjs
+          bash deploy/production/tests/deploy.test.sh
+          bash deploy/production/tests/certificate.test.sh
