@@ -1,5 +1,6 @@
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system gbos && useradd --system --gid gbos gbos     && mkdir -p /app/logs /app/temp /app/data     && chown -R gbos:gbos /app
 COPY --chown=gbos:gbos target/gbos-backend.jar /app/app.jar
 USER gbos

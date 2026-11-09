@@ -36,15 +36,14 @@ export function BackendProfile({
       .then(setProfile)
       .catch((e) => setError(e instanceof Error ? e.message : "资料读取失败"));
   }, []);
-  useEffect(() => {
-    if (!file) {
-      setPreview("");
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  /** 选择时生成预览，替换或卸载后由effect回收URL，避免额外的同步渲染。 */
+  function chooseFile(next: File | null) {
+    setFile(next);
+    setPreview(next ? URL.createObjectURL(next) : "");
+  }
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
   /** 保存成功后重新读取服务器资料，表单失败时保留输入。 */
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -123,7 +122,7 @@ export function BackendProfile({
       const result = await response.json();
       if (!response.ok) throw Error(result.message || "头像保存失败");
       setVersion(Date.now());
-      setFile(null);
+      chooseFile(null);
       setZoom(1);
       window.dispatchEvent(new Event("gbos2:profilechange"));
       notify("头像已更新");
@@ -310,7 +309,7 @@ export function BackendProfile({
                       setError("请选择5MB以内的 JPG、PNG 或 WebP 图片");
                       return;
                     }
-                    setFile(selected);
+                    chooseFile(selected);
                     setZoom(1);
                     setError("");
                   }}
@@ -341,7 +340,7 @@ export function BackendProfile({
                 <button
                   disabled={!file || saving}
                   onClick={() => {
-                    setFile(null);
+                    chooseFile(null);
                     setZoom(1);
                   }}
                 >

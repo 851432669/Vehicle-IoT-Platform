@@ -63,6 +63,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.names.outputs.backend }}@${{ steps.backend.outputs.digest }}
+          version: v0.76.2
           scanners: vuln,secret
           severity: CRITICAL,HIGH
           exit-code: '1'
@@ -70,6 +71,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.names.outputs.web }}@${{ steps.web.outputs.digest }}
+          version: v0.76.2
           scanners: vuln,secret
           severity: CRITICAL,HIGH
           exit-code: '1'

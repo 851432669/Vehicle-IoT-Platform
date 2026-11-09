@@ -36,7 +36,6 @@ logging:
     com.wisdommotor.gbos: @logging.level@
     org.springframework: warn
     org.mybatis.spring.mapper: error
-    org.apache.fury: warn
   config: classpath:logback-plus.xml
 
 # 用户配置

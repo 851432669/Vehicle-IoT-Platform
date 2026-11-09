@@ -1,5 +1,5 @@
 # 在 Linux 构建三套前端，避免把 Windows node_modules 带入生产。
-FROM node:24-bookworm-slim AS build
+FROM node:24-alpine AS build
 WORKDIR /build
 COPY portal/package*.json portal/
 COPY workspace/package*.json workspace/
@@ -9,7 +9,9 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN node scripts/build.mjs
 
-FROM node:24-bookworm-slim
+FROM node:24-alpine
+# 运行镜像不需要包管理器，缩小体积和依赖攻击面。
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0     NODE_OPTIONS=--max-old-space-size=320 NEXT_TELEMETRY_DISABLED=1     GBOS2_AVATAR_DIR=/app/data/avatars GBOS2_SIMULATION_DIR=/app/data/simulation
 COPY --from=build --chown=node:node /build/workspace/.next/standalone ./
