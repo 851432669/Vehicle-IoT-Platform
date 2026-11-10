@@ -148,8 +148,8 @@ export function GbosApp() {
     if (route === path) navigate(remaining[remaining.length - 1]?.path || "/index");
   }
 
-  if (backend && !sessionReady && route!=="/login") return <main className="data-page" role="status">{bootstrapError || <Waiting/>}{bootstrapError&&<button onClick={()=>window.dispatchEvent(new Event("gbos2:session"))}>重新加载</button>}</main>;
-  if (!configReady) return <Waiting/>;
+  if (backend && !sessionReady && route!=="/login") return <main className="data-page" role="status">{bootstrapError || <Waiting fullscreen/>}{bootstrapError&&<button onClick={()=>window.dispatchEvent(new Event("gbos2:session"))}>重新加载</button>}</main>;
+  if (!configReady) return <Waiting fullscreen/>;
   if (route === "/screen/index") return <AccessContext.Provider value={level}><GlobeScreen />{notice && <div className="toast" role="status"><ShieldCheck size={18} />{notice}</div>}</AccessContext.Provider>;
   if (route === "/login") return <UnifiedLoginRedirect/>;
 

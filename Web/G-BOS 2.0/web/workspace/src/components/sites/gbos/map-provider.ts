@@ -2,7 +2,7 @@
 export const OPEN_MAP = {
   id: "osm",
   name: "OpenStreetMap",
-  tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  tiles: "/map-tiles/{z}/{x}/{y}.png",
   maxZoom: 19,
   attribution:
     '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>',

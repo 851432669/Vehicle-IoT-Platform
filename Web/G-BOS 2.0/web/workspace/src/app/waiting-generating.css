@@ -1,6 +1,6 @@
 /* Smooth Generating Loader – joao-canais / dexter-st, MIT. */
 .gbos-generating {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
   width: 100%;
@@ -10,7 +10,16 @@
   align-items: center;
   z-index: 200;
   background: linear-gradient(0deg, #1a3379, #0f172a, #000);
+  opacity: 0;
+  visibility: hidden;
+  animation: gbos-wait-appear .12s ease-out .35s forwards;
 }
+
+/* 普通功能仅覆盖内容/表格；全屏只供首次认证和独立大屏明确选择。 */
+.route-workspace { position: relative; isolation: isolate; }
+.gbos-generating--fullscreen { position: fixed; }
+.gbos-generating--immediate { animation: none; opacity: 1; visibility: visible; }
+@keyframes gbos-wait-appear { to { opacity: 1; visibility: visible; } }
 
 .gbos-generating-wrapper {
   position: relative;

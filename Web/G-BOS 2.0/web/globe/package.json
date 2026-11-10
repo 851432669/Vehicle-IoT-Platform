@@ -4,13 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "test:browser": "node tests/loading.browser.mjs"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "5.2.8",
+    "esbuild": "0.27.7",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "three": "^0.160.1",
-    "esbuild": "0.27.7",
-    "@fontsource/jetbrains-mono": "5.2.8"
+    "three": "^0.160.1"
+  },
+  "devDependencies": {
+    "sharp": "0.35.5"
   }
 }

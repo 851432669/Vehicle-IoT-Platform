@@ -13,6 +13,7 @@ services:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./http.conf:/etc/nginx/gbos-server.conf:ro
       - ./proxy.conf:/etc/nginx/gbos-proxy.conf:ro
+      - map_tiles:/var/cache/nginx/map-tiles
     depends_on:
       web: { condition: service_healthy }
     logging: *logs
@@ -26,6 +27,7 @@ services:
       GBOS2_API_URL: http://backend:8082
       GBOS2_AVATAR_DIR: /app/data/avatars
       GBOS2_SIMULATION_DIR: /app/data/simulation
+      GBOS2_PUBLIC_URL: ${GBOS2_PUBLIC_URL:-http://localhost:8088}
     secrets:
       - GBOS2_LOGIN_PUBLIC_KEY
       - GBOS2_LOGIN_PRIVATE_KEY
@@ -108,6 +110,7 @@ services:
       retries: 15
     logging: *logs
 volumes:
+  map_tiles:
   mysql_data:
   redis_data:
   web_data:
