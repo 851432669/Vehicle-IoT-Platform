@@ -60,14 +60,13 @@ import type { selectObservation } from '@/application/services/observatory';
 import type { TrafficAlert } from '@/application/services/traffic-alerts';
 import { alertColor } from './traffic-effects';
 import { MainThreadDracoLoader } from './main-thread-draco';
-import { base64Bytes } from './binary';
 import dayUrl from './globe-assets/earth_day_reference_4k.jpg';
 import cloudsUrl from './globe-assets/earth_clouds_reference_4k.jpg';
 import nightUrl from './globe-assets/earth_night_4096.jpg';
 import surfaceUrl from './globe-assets/earth_bump_roughness_clouds_4096.jpg';
 import milkywayUrl from './globe-assets/milkyway_4k.jpg';
-import starsBase64 from './globe-assets/stars.bin';
-import issBase64 from './globe-assets/iss.glb';
+import starsUrl from './globe-assets/stars.bin';
+import issUrl from './globe-assets/iss.glb';
 
 type TrafficView = ReturnType<typeof selectObservation>;
 
@@ -218,10 +217,18 @@ function radialTexture(stops: [number, string][], size = 128) {
   return texture;
 }
 
+/** 沙箱仅获取公开静态文件，HTTP 错误交给各资源已有降级处理。 */
+async function loadBinary(url: string) {
+  const response = await fetch(url, { credentials: 'omit' });
+  if (!response.ok) throw new Error(`Globe asset ${response.status}`);
+  return response.arrayBuffer();
+}
+
 function loadTexture(url: string, srgb: boolean, maxSize: number, anisotropy: number) {
   return new Promise<Texture>((resolve, reject) => {
     const image = new Image();
     image.decoding = 'async';
+    image.crossOrigin = 'anonymous';
     image.onload = () => {
       let source: HTMLImageElement | HTMLCanvasElement = image;
       if (image.width > maxSize) {
@@ -507,6 +514,7 @@ export function createGlobeScene(
   let activeFrame = 0;
   let needsRender = true;
   let ready = false;
+  let surfaceReady = false;
   let disposed = false;
   let selected: string | null = null;
   let mapTriggered = false;
@@ -555,7 +563,7 @@ export function createGlobeScene(
   controls.maxDistance = R * 9;
   controls.target.set(0, 0, 0);
 
-  const renderTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: mobile ? 2 : 4 });
+  const renderTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: mobile ? 0 : 2 });
   const composer = new EffectComposer(renderer, renderTarget);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.62, 0.55, 0.8);
@@ -594,53 +602,59 @@ export function createGlobeScene(
 
   const starUniforms = { uPx: { value: renderer.getPixelRatio() }, uOpacity: { value: 1 } };
   const starGeometry = new BufferGeometry();
-  try {
-    const bytes = base64Bytes(starsBase64);
-    const values = new Float32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 4));
-    const stride = mobile ? 2 : 1;
-    const total = Math.floor(values.length / 6);
-    const count = Math.ceil(total / stride);
-    const positions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-    const magnitudes = new Float32Array(count);
-    let cursor = 0;
-    for (let index = 0; index < total; index += stride) {
-      const offset = index * 6;
-      // Positions stay in sky-group space; the group supplies the galactic orientation.
-      const direction = new Vector3(values[offset], values[offset + 1], values[offset + 2]).multiplyScalar(5600);
-      positions[cursor * 3] = direction.x;
-      positions[cursor * 3 + 1] = direction.y;
-      positions[cursor * 3 + 2] = direction.z;
-      const red = values[offset + 3];
-      const green = values[offset + 4];
-      const blue = values[offset + 5];
-      const flux = Math.max(0.0001, red + green + blue);
-      const compression = (0.11 * Math.pow(flux, 0.85)) / flux;
-      colors[cursor * 3] = red * compression;
-      colors[cursor * 3 + 1] = green * compression;
-      colors[cursor * 3 + 2] = blue * compression;
-      magnitudes[cursor] = Math.min(1, Math.log10(1 + flux) / 1.8);
-      cursor++;
+  /** 星表在首帧后读取，不阻塞地球贴图与首次交互。 */
+  async function loadStars() {
+    try {
+      const buffer = await loadBinary(starsUrl);
+      if (disposed) return;
+      const values = new Float32Array(buffer);
+      const stride = mobile ? 2 : 1;
+      const total = Math.floor(values.length / 6);
+      const count = Math.ceil(total / stride);
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const magnitudes = new Float32Array(count);
+      let cursor = 0;
+      for (let index = 0; index < total; index += stride) {
+        const offset = index * 6;
+        // Positions stay in sky-group space; the group supplies the galactic orientation.
+        const direction = new Vector3(values[offset], values[offset + 1], values[offset + 2]).multiplyScalar(5600);
+        positions[cursor * 3] = direction.x;
+        positions[cursor * 3 + 1] = direction.y;
+        positions[cursor * 3 + 2] = direction.z;
+        const red = values[offset + 3];
+        const green = values[offset + 4];
+        const blue = values[offset + 5];
+        const flux = Math.max(0.0001, red + green + blue);
+        const compression = (0.11 * Math.pow(flux, 0.85)) / flux;
+        colors[cursor * 3] = red * compression;
+        colors[cursor * 3 + 1] = green * compression;
+        colors[cursor * 3 + 2] = blue * compression;
+        magnitudes[cursor] = Math.min(1, Math.log10(1 + flux) / 1.8);
+        cursor++;
+      }
+      starGeometry.setAttribute('position', new BufferAttribute(positions, 3));
+      starGeometry.setAttribute('aColor', new BufferAttribute(colors, 3));
+      starGeometry.setAttribute('aMag', new BufferAttribute(magnitudes, 1));
+      const starPoints = new Points(
+        starGeometry,
+        new ShaderMaterial({
+          uniforms: starUniforms,
+          vertexShader: STAR_VERTEX,
+          fragmentShader: STAR_FRAGMENT,
+          transparent: true,
+          depthWrite: false,
+          blending: AdditiveBlending
+        })
+      );
+      starPoints.frustumCulled = false;
+      starPoints.renderOrder = -9;
+      skyGroup.add(starPoints);
+      canvas.dataset.stars = 'ready';
+      needsRender = true;
+    } catch {
+      canvas.dataset.stars = 'unavailable';
     }
-    starGeometry.setAttribute('position', new BufferAttribute(positions, 3));
-    starGeometry.setAttribute('aColor', new BufferAttribute(colors, 3));
-    starGeometry.setAttribute('aMag', new BufferAttribute(magnitudes, 1));
-    const starPoints = new Points(
-      starGeometry,
-      new ShaderMaterial({
-        uniforms: starUniforms,
-        vertexShader: STAR_VERTEX,
-        fragmentShader: STAR_FRAGMENT,
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending
-      })
-    );
-    starPoints.frustumCulled = false;
-    starPoints.renderOrder = -9;
-    skyGroup.add(starPoints);
-  } catch {
-    // The panorama still renders if the star catalogue is unavailable.
   }
 
   const glowTexture = radialTexture([
@@ -687,7 +701,7 @@ export function createGlobeScene(
     uTheme: { value: initial.theme === 'light' ? 1 : 0 }
   };
   const earthMaterial = new ShaderMaterial({ uniforms: earthUniforms, vertexShader: EARTH_VERTEX, fragmentShader: EARTH_FRAGMENT });
-  const earth = new Mesh(new SphereGeometry(R, mobile ? 96 : 256, mobile ? 64 : 160), earthMaterial);
+  const earth = new Mesh(new SphereGeometry(R, mobile ? 96 : 160, mobile ? 64 : 100), earthMaterial);
   earth.name = 'Earth';
   earthSpin.add(earth);
   const cloudMaterial = new ShaderMaterial({
@@ -697,7 +711,7 @@ export function createGlobeScene(
     transparent: true,
     depthWrite: false
   });
-  const clouds = new Mesh(new SphereGeometry(R * 1.006, mobile ? 80 : 200, mobile ? 52 : 128), cloudMaterial);
+  const clouds = new Mesh(new SphereGeometry(R * 1.006, mobile ? 80 : 128, mobile ? 52 : 80), cloudMaterial);
   clouds.renderOrder = 2;
   earthSpin.add(clouds);
 
@@ -1414,9 +1428,9 @@ export function createGlobeScene(
     width = Math.max(1, Math.round(canvas.clientWidth));
     height = Math.max(1, Math.round(canvas.clientHeight));
     const pixelRatio = Math.min(
-      narrow() ? window.devicePixelRatio || 1 : Math.max(window.devicePixelRatio || 1, 1.2),
-      narrow() ? 1.55 : 1.8,
-      Math.sqrt((narrow() ? 2000000 : 3300000) / (width * height))
+      window.devicePixelRatio || 1,
+      narrow() ? 1.35 : 1.5,
+      Math.sqrt((narrow() ? 1400000 : 2400000) / (width * height))
     );
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
@@ -1498,42 +1512,44 @@ export function createGlobeScene(
   };
   canvas.addEventListener('webglcontextlost', handleContextLost);
 
-  const maxTexture = mobile ? 2048 : 4096;
-  Promise.allSettled([
-    loadTexture(dayUrl, true, maxTexture, renderer.capabilities.getMaxAnisotropy()),
-    loadTexture(cloudsUrl, false, maxTexture, renderer.capabilities.getMaxAnisotropy()),
-    loadTexture(nightUrl, true, maxTexture, renderer.capabilities.getMaxAnisotropy()),
-    loadTexture(surfaceUrl, false, maxTexture, renderer.capabilities.getMaxAnisotropy()),
-    loadTexture(milkywayUrl, true, maxTexture, renderer.capabilities.getMaxAnisotropy())
-  ]).then((results) => {
-    if (disposed) return;
-    const [day, cloud, night, surface, milky] = results;
-    if (day.status === 'fulfilled') {
-      earthUniforms.uDay.value = day.value;
-      disposedTextures.push(day.value);
-    }
-    if (cloud.status === 'fulfilled') {
-      earthUniforms.uClouds.value = cloud.value;
-      cloudUniforms.uClouds.value = cloud.value;
-      disposedTextures.push(cloud.value);
-    }
-    if (night.status === 'fulfilled') {
-      earthUniforms.uNight.value = night.value;
-      disposedTextures.push(night.value);
-    }
-    if (surface.status === 'fulfilled') {
-      earthUniforms.uSurf.value = surface.value;
-      disposedTextures.push(surface.value);
-      const image = surface.value.image as { width?: number; height?: number };
-      if (image.width && image.height) earthUniforms.uTexel.value.set(1 / image.width, 1 / image.height);
-    }
-    if (milky.status === 'fulfilled') {
-      skyUniforms.uMap.value = milky.value;
-      disposedTextures.push(milky.value);
-    }
-    canvas.dataset.assets = results.every((result) => result.status === 'fulfilled') ? 'ready' : 'partial';
+  // 2K 贴图约占原 4K 纹理四分之一显存；限制各向异性采样开销。
+  const maxTexture = 2048, anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  /** 只让日间地表阻塞首次可用状态，其余细节随后独立到达。 */
+  loadTexture(dayUrl, true, maxTexture, anisotropy).then(texture => {
+    if (disposed) { texture.dispose(); return; }
+    earthUniforms.uDay.value = texture;
+    disposedTextures.push(texture);
+    surfaceReady = true;
     needsRender = true;
+  }).catch(() => {
+    if (!disposed) options.onError('地表影像加载失败，请重试。');
   });
+
+  /** 装饰资源失败不遮住已可用地球；每张贴图到达后立即更新。 */
+  function loadDetails() {
+    if (disposed) return;
+    const textures = [
+      [cloudsUrl, false, (texture: Texture) => { earthUniforms.uClouds.value = texture; cloudUniforms.uClouds.value = texture; }],
+      [nightUrl, true, (texture: Texture) => { earthUniforms.uNight.value = texture; }],
+      [surfaceUrl, false, (texture: Texture) => {
+        earthUniforms.uSurf.value = texture;
+        const image = texture.image as { width: number; height: number };
+        earthUniforms.uTexel.value.set(1 / image.width, 1 / image.height);
+      }],
+      [milkywayUrl, true, (texture: Texture) => { skyUniforms.uMap.value = texture; }]
+    ] as const;
+    Promise.allSettled(textures.map(async ([url, srgb, apply]) => {
+      const texture = await loadTexture(url, srgb, maxTexture, anisotropy);
+      if (disposed) { texture.dispose(); return; }
+      apply(texture);
+      disposedTextures.push(texture);
+      needsRender = true;
+    })).then(results => {
+      if (!disposed) canvas.dataset.assets = results.every(result => result.status === 'fulfilled') ? 'ready' : 'partial';
+    });
+    void loadStars();
+    void loadIssModel();
+  }
 
   function addProceduralIss() {
     if (disposed || canvas.dataset.satellite !== 'loading') return;
@@ -1556,7 +1572,8 @@ export function createGlobeScene(
     needsRender = true;
   }
 
-  function loadIssModel() {
+  /** 卫星模型异步读取，保留现有解码失败时的简化模型。 */
+  async function loadIssModel() {
     let settled = false;
     const fail = () => {
       if (settled) return;
@@ -1564,10 +1581,10 @@ export function createGlobeScene(
       addProceduralIss();
     };
     try {
+      const buffer = await loadBinary(issUrl);
+      if (disposed) return;
       const loader = new GLTFLoader();
       (loader as unknown as { setDRACOLoader(value: unknown): void }).setDRACOLoader(new MainThreadDracoLoader());
-      const bytes = base64Bytes(issBase64);
-      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
       loader.parse(
         buffer,
         '',
@@ -1645,8 +1662,6 @@ export function createGlobeScene(
       fail();
     }
   }
-  loadIssModel();
-
   applyTheme();
   applyVisualState();
   arcParticlePositions();
@@ -1688,10 +1703,12 @@ export function createGlobeScene(
       updateLabels();
       composer.render();
       needsRender = false;
-      if (!ready) {
+      if (!ready && surfaceReady) {
         ready = true;
         canvas.dataset.ready = 'true';
         options.onReady();
+        // 让首帧先呈现，再开始星空、云层与卫星的下载和解码。
+        setTimeout(loadDetails, 0);
       }
     }
   }

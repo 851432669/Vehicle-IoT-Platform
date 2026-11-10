@@ -26,7 +26,7 @@ npm run build
 npm start
 ```
 
-首次迁移到其他电脑：安装Node24兼容环境，先npm run setup，再npm run build。修改官网/星环后重新build；npm run dev会刷新两者静态产物并启动同一端口的Next开发服务。
+首次迁移到其他电脑：安装Node24.5及以上兼容环境，先npm run setup，再npm run build。修改官网/星环后重新build；npm run dev会刷新两者静态产物并启动同一端口的Next开发服务。
 
 ## 目录
 
@@ -48,6 +48,20 @@ npm start
 
 星环通过受限iframe装载3D场景。父工作台从同一监控和统计接口读取授权车队，并向指定子窗口发送快照；大屏不再维护另一份18辆车数据。当前仍为模拟事实，不是实车接入。
 
+### 大屏加载（TASK-058）
+
+大屏使用轻量 HTML 外壳和分别带内容指纹的程序、2K WebP 贴图、星表与模型。日间地表绘制后即可操作；云层、夜景、星空和卫星在首帧后补齐。下载和首次绘制期间保留原版 Generating 动画，关键资源失败显示重试，慢网不伪装为加载完成。2K 纹理降低传输与显存占用，极近距离细节较原 4K 有所减少。
+
+iframe 仍只启用 allow-scripts、不持业务会话。CSP 允许本站素材；只有公开 /globe/cache/ 目录配置无凭据 CORS 与长期缓存，业务接口不增加跨源授权。修改后应执行完整统一构建，让 Next 编入最新 manifest；HTML 和 cache 资源一起发布。
+
+浏览器回归在 globe/tests/loading.browser.mjs，覆盖等待层、首帧优先、缓存、沙箱、失败重试和手机尺寸。已有 Playwright 可用 PLAYWRIGHT_MODULE 指定模块；没有时可在完整构建后临时准备测试工具：
+
+```powershell
+npm install --prefix globe --no-save --package-lock=false playwright
+npm exec --prefix globe -- playwright install chromium
+npm run test:browser --prefix globe
+```
+
 旧3011及重复源码已按用户清单归档清理；当前唯一Java后端位于同级backend，启动入口见项目根README。
 
 
@@ -57,7 +71,11 @@ npm start
 
 手机号、邮箱登录入口已准备，但本机尚未配置短信/邮件服务，默认禁用发送及该方式登录并显示说明。接入时需先在兼容后端配置提供商及客户端授权，再启用 workspace/.env.example 中对应 GBOS2 开关；仅打开前端开关不能代替真实服务。
 
-监控地图使用 Leaflet + OpenStreetMap 在线底图，无需申请密钥；网络可达时加载。同坐标车辆合并为可展开列表，坐标不做虚假偏移。供图地址与署名集中于 workspace/src/components/sites/gbos/map-provider.ts，后续可替换已授权服务；百度与卫星入口暂不伪装为可用。不得批量预取标准 OSM 公共瓦片。
+监控地图使用 Leaflet + OpenStreetMap 在线底图，无需申请密钥。浏览器请求本站 /map-tiles/{z}/{x}/{y}.png，由服务器读取固定 OSM 上游，访客无需直连外部瓦片站点。本机地图连接池兼容已有HTTPS_PROXY/NO_PROXY，云端未配置时直连；服务器仍需能访问 OSM；暂不可用时显示提示和重试，不伪造底图。同坐标车辆合并，坐标不做虚假偏移。客户端配置与署名在 workspace/src/components/sites/gbos/map-provider.ts，上游与有界缓存服务在 workspace/src/server/maps/tiles.ts；后续可替换已授权服务，百度与卫星暂未配置。
+
+仅请求当前视口，保留署名和应用来源，不预取区域或离线打包。进程最多8MiB缓存并合并同瓦片请求；生产Nginx另用独立256MiB上限持久卷，遵守上游有效期，无缓存头时默认七天，过期条件校验。地图链路不转发业务Cookie/Authorization，账号和车辆接口不缓存。见[OSM瓦片政策](https://operations.osmfoundation.org/policies/tiles/)。
+
+普通工作台 Generating 动画只在内容/表格内显示，实际等待超过350ms才出现，请求完成即卸载；导航和标签仍可操作。首次认证和独立大屏才允许覆盖整屏。查询/重置使用独立请求版本，同条件重查也准确跟踪等待状态。
 
 个人中心增加头像预览、缩放裁切、保存、资料还原、账号信息与退出登录。头像保存在服务器本地 .local/avatars，以后端确认的租户/用户标识隔离，刷新后保留；正式多实例部署时应替换为共享对象存储。GBOS2_AVATAR_DIR 可覆盖目录，需保留持久卷。现有个人资料/修改密码继续使用原后端接口。
 

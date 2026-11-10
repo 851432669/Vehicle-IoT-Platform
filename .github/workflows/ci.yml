@@ -59,6 +59,8 @@ jobs:
         run: npm run test --prefix portal
       - name: Workspace type check
         run: npm run typecheck --prefix workspace
+      - name: Map tile cache and request tests
+        run: node --test workspace/tests/*.test.mjs
       - name: Build all three frontend applications
         run: npm run build
   delivery-tools:
