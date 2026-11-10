@@ -46,3 +46,5 @@
 - [dev-r0007](docs/releases/dev-r0007.md)（2026-10-26）：回填dev-r0006实际验收，固化36项大屏浏览器测试并修复iframe/绘制就绪等待；归档TASK-038/039，分配A的TASK-040与B的TASK-041。应用源码与dev-r0006相同，正式版本仍0.1.0。
 
 - [dev-r0008](docs/releases/dev-r0008.md)：G-BOS 2.0审查与业务合入；[dev-r0009](docs/releases/dev-r0009.md)：独立1.0.0发布准备；[dev-r0010](docs/releases/dev-r0010.md)：正式发布与资产校验回执，不改变已发布应用或标签。
+
+- [dev-r0013](docs/releases/dev-r0013.md)：0.1.1已部署与公网验收回执；不修改应用或移动已发布标签。
