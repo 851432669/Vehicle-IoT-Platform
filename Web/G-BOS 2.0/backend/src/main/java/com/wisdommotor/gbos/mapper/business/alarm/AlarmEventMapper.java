@@ -1,0 +1,186 @@
+package com.wisdommotor.gbos.mapper.business.alarm;
+
+import com.wisdommotor.gbos.domain.business.alarm.bo.AlarmEventBo;
+
+import org.springframework.jdbc.core.namedparam.*;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Timestamp;
+import java.time.*;
+import java.util.*;
+
+import javax.sql.DataSource;
+
+/** 报警事实扩展SQL，基础处置仍复用原报警聚合及审计表。 */
+@Repository
+public class AlarmEventMapper {
+    private final NamedParameterJdbcTemplate jdbc;
+
+    /** 复用同一事务数据源。 */
+    public AlarmEventMapper(DataSource source) {
+        jdbc = new NamedParameterJdbcTemplate(source);
+    }
+
+    /** 同一车辆的来源事件只创建一次。 */
+    public String eventId(String tenant, Long dept, String vehicle, String event) {
+        var rows =
+                jdbc.queryForList(
+                        "SELECT id FROM gb2_alarm_detail WHERE tenant_id=:tenant AND dept_id=:dept"
+                                + " AND vehicle_id=:vehicle AND event_key=:event",
+                        new MapSqlParameterSource("tenant", tenant)
+                                .addValue("dept", dept)
+                                .addValue("vehicle", vehicle)
+                                .addValue("event", event),
+                        String.class);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    /** 基础事件与扩展字段同事务创建，处置初始状态固定未处理。 */
+    public void insert(String tenant, Long dept, String id, AlarmEventBo input) {
+        var args =
+                new MapSqlParameterSource("tenant", tenant)
+                        .addValue("dept", dept)
+                        .addValue("id", id)
+                        .addValue("vehicle", input.vehicleId())
+                        .addValue("from", Timestamp.from(input.startedAt()))
+                        .addValue(
+                                "to",
+                                input.endedAt() == null ? null : Timestamp.from(input.endedAt()))
+                        .addValue("state", input.endedAt() == null ? "ACTIVE" : "RECOVERED")
+                        .addValue("event", input.eventKey())
+                        .addValue("type", input.type())
+                        .addValue("level", input.level())
+                        .addValue("speed", input.speed())
+                        .addValue("description", input.description())
+                        .addValue("source", input.source())
+                        .addValue("risk", input.risk())
+                        .addValue("fault", input.faultCode());
+        jdbc.update(
+                "INSERT INTO"
+                    + " gb2_alarm(id,tenant_id,dept_id,vehicle_id,event_state,handle_state,version,started_at,ended_at)"
+                    + " VALUES(:id,:tenant,:dept,:vehicle,:state,'UNPROCESSED',0,:from,:to)",
+                args);
+        jdbc.update(
+                "INSERT INTO"
+                    + " gb2_alarm_detail(id,tenant_id,dept_id,vehicle_id,event_key,event_type,event_level,speed,description,source,risk,fault_code)"
+                    + " VALUES(:id,:tenant,:dept,:vehicle,:event,:type,:level,:speed,:description,:source,:risk,:fault)",
+                args);
+    }
+
+    /** 恢复只补结束时间与事件状态，不覆盖人工处理结果。 */
+    public void recover(String tenant, Long dept, String id, Instant end) {
+        jdbc.update(
+                "UPDATE gb2_alarm SET event_state='RECOVERED',ended_at=:end,version=version+1 WHERE"
+                        + " tenant_id=:tenant AND dept_id=:dept AND id=:id AND ended_at IS NULL AND"
+                        + " started_at<=:end",
+                new MapSqlParameterSource("tenant", tenant)
+                        .addValue("dept", dept)
+                        .addValue("id", id)
+                        .addValue("end", Timestamp.from(end)));
+    }
+
+    /** 完整列表读取同组织车辆显示名，半开时间范围不重复计入日边界。 */
+    public List<Map<String, Object>> query(
+            String tenant,
+            Long dept,
+            Map<String, String> filters,
+            Instant from,
+            Instant to,
+            int limit,
+            long offset) {
+        var args =
+                args(tenant, dept, filters, from, to)
+                        .addValue("limit", limit)
+                        .addValue("offset", offset);
+        return jdbc.queryForList(
+                "SELECT"
+                    + " a.*,d.event_type,d.event_level,d.speed,d.description,d.source,d.risk,d.fault_code,v.plate_no"
+                    + " FROM gb2_alarm a LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND"
+                    + " d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id LEFT JOIN gb2_vehicle v ON"
+                    + " v.id=a.vehicle_id AND v.tenant_id=a.tenant_id AND v.dept_id=a.dept_id"
+                        + where()
+                        + " ORDER BY a.started_at DESC,a.id LIMIT :limit OFFSET :offset",
+                args);
+    }
+
+    /** 总数与数据共用条件，缺扩展资料的历史报警仍可查询。 */
+    public long count(
+            String tenant, Long dept, Map<String, String> filters, Instant from, Instant to) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM gb2_alarm a LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND"
+                        + " d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id"
+                        + where(),
+                args(tenant, dept, filters, from, to),
+                Long.class);
+    }
+
+    /** 类型和等级分布直接在数据库按完整筛选聚合，不能只统计浏览器当前页。 */
+    public List<Map<String, Object>> distribution(
+            String tenant, Long dept, Map<String, String> filters, Instant from, Instant to) {
+        return jdbc.queryForList(
+                "SELECT d.event_type,d.event_level,count(*) AS event_count FROM gb2_alarm a LEFT"
+                        + " JOIN gb2_alarm_detail d ON d.id=a.id AND d.tenant_id=a.tenant_id AND"
+                        + " d.dept_id=a.dept_id"
+                        + where()
+                        + " GROUP BY d.event_type,d.event_level",
+                args(tenant, dept, filters, from, to));
+    }
+
+    /** 筛选语义集中定义，不能把五种处置状态压成两种。 */
+    private String where() {
+        return " WHERE a.tenant_id=:tenant AND a.dept_id=:dept AND a.started_at>=:from AND"
+                + " a.started_at<:to AND (:vehicle='' OR a.vehicle_id=:vehicle) AND (:type='' OR"
+                + " d.event_type=:type) AND (:level='' OR d.event_level=CAST(:level AS SIGNED))"
+                + " AND (:handle='' OR a.handle_state=:handle) AND (:source='' OR"
+                + " d.source=:source) AND (:method='' OR a.handling_method=:method) AND"
+                + " TIMESTAMPDIFF(SECOND,a.started_at,COALESCE(a.ended_at,:now))>=:minSeconds"
+                + " AND (:faultOnly=false OR (d.fault_code IS NOT NULL AND d.fault_code<>''))";
+    }
+
+    /** 转换中文筛选字典，未知状态由服务层拒绝。 */
+    private MapSqlParameterSource args(
+            String tenant, Long dept, Map<String, String> filters, Instant from, Instant to) {
+        String handle = filters.getOrDefault("处理状态", "");
+        handle =
+                switch (handle) {
+                    case "未处理" -> "UNPROCESSED";
+                    case "处理中" -> "PROCESSING";
+                    case "已处理" -> "HANDLED";
+                    case "已忽略" -> "IGNORED";
+                    case "误报" -> "FALSE_POSITIVE";
+                    default -> handle;
+                };
+        String method =
+                switch (filters.getOrDefault("处理方式", "")) {
+                    case "人工处理" -> "MANUAL";
+                    case "自动处理" -> "AUTOMATIC";
+                    default -> filters.getOrDefault("处理方式", "");
+                };
+        String duration = filters.getOrDefault("持续时长 >=", "");
+        double seconds = duration.isBlank() ? 0 : Double.parseDouble(duration);
+        if (seconds < 0)
+            throw new com.wisdommotor.gbos.domain.business.support.BusinessFault("QUERY_INVALID", "持续时长不能为负数");
+        String level = filters.getOrDefault("报警等级", filters.getOrDefault("故障等级", ""));
+        level =
+                switch (level) {
+                    case "零级" -> "0";
+                    case "一级" -> "1";
+                    case "二级" -> "2";
+                    case "三级" -> "3";
+                    default -> level;
+                };
+        return new MapSqlParameterSource("tenant", tenant)
+                .addValue("dept", dept)
+                .addValue("from", Timestamp.from(from))
+                .addValue("to", Timestamp.from(to))
+                .addValue("vehicle", filters.getOrDefault("vehicleId", ""))
+                .addValue("type", filters.getOrDefault("报警类型", filters.getOrDefault("故障类型", "")))
+                .addValue("method", method)
+                .addValue("now", Timestamp.from(Instant.now()))
+                .addValue("minSeconds", seconds)
+                .addValue("handle", handle)
+                .addValue("level", level)
+                .addValue("source", filters.getOrDefault("报警来源", ""))
+                .addValue("faultOnly", filters.getOrDefault("faultOnly", "false").equals("true"));
+    }
+}

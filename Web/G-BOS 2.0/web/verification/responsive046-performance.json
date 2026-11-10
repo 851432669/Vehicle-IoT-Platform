@@ -1,0 +1,58 @@
+{
+  "loginScripts": {
+    "count": 3,
+    "bytes": 75238
+  },
+  "headers": [
+    {
+      "path": "/",
+      "status": 200,
+      "cache": "no-cache",
+      "type": "text/html; charset=UTF-8"
+    },
+    {
+      "path": "/login",
+      "status": 200,
+      "cache": "no-cache",
+      "type": "text/html; charset=UTF-8"
+    },
+    {
+      "path": "/globe/cache/globe-96532f5d52f9.html",
+      "status": 200,
+      "cache": "public, max-age=31536000, immutable",
+      "type": "text/html; charset=UTF-8"
+    },
+    {
+      "path": "/brand/media/intro-1995dc3ed3e3.mp4",
+      "status": 200,
+      "cache": "public, max-age=31536000, immutable",
+      "type": "video/mp4"
+    },
+    {
+      "path": "/brand/media/login-0c0b83121906.mp4",
+      "status": 200,
+      "cache": "public, max-age=31536000, immutable",
+      "type": "video/mp4"
+    },
+    {
+      "path": "/portal/assets/wisdom-BhG3dV9K.js",
+      "status": 200,
+      "cache": "public, max-age=31536000, immutable",
+      "type": "application/javascript; charset=UTF-8"
+    },
+    {
+      "path": "/api/gbos/auth/code",
+      "status": 200,
+      "cache": "no-store",
+      "type": "application/json"
+    }
+  ],
+  "badLinks": [],
+  "publicCheck": {
+    "title": "威驰腾 Wisdom Motor · 城市向前",
+    "legacyLinks": [],
+    "introSkippedForReducedMotion": true
+  },
+  "loginVideoBytes": 894341,
+  "introVideoBytes": 887629
+}

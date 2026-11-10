@@ -232,3 +232,13 @@
 - 授权：开发者可提交/推送自身前缀任务分支与提PR，不合并、不维护版本或发布标签；Codex审查最新head和开发说明通过可合dev，master发布需用户批准。共用GitHub身份和本地钩子仍不等于服务端强制身份隔离，不擅自升级计划或公开仓库。
 - 本次实施：包括TASK-033未提交规则，更新钩子/安装器/离线测试、版本及说明；经维护PR集成dev并创建dev-r0001，再发布master的0.1.0代码基线。A的worktree准备在忽略的.local/worktrees/zcode-a，初始detached等待实际任务，不编造Issue或提前开发业务。
 - 关联：替代ADR-017；TASK-034，Issue #1，[分支与版本说明](git-workflow.md)。
+
+## ADR-019：G-BOS 2.0 Java 后端采用单工程 MVC
+
+- 日期：2026-11-09；状态：已接受。
+- 依据：用户明确选择“单个 Spring Boot 工程，按 controller/service/mapper/domain/config 分包”。
+- 决定：只迁移G-BOS 2.0实际Java后端，单pom、标准src，业务按层组织，共享基础包留在同工程common；主类com.wisdommotor.gbos.GbosApplication。
+- 保留：既有API、租户/认证、账号事务锁、MyBatis-Plus及生产资源预算；不以目录重构为理由更换认证/ORM。
+- 清理：未接入工作台的生成器、调度后台和流程设计器；旧源码/JAR保留本机回滚备份。
+- 兼容：旧序列化缓存可能含旧包名，切换独立Redis逻辑库1并重新登录；不清空DB0、不自动迁移数据库。
+- 边界：不迁移其他工程，网站BFF中的现有服务本轮保持，云端上线和额外业务迁移另行验收。

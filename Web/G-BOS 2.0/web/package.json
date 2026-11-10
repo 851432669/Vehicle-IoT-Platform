@@ -1,0 +1,11 @@
+{
+  "name": "gbos-unified-web",
+  "private": true,
+  "scripts": {
+    "setup": "npm ci --prefix portal && npm ci --prefix workspace && npm ci --prefix globe",
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/start.mjs",
+    "dev": "node scripts/dev.mjs",
+    "start:background": "node scripts/start-background.cjs"
+  }
+}

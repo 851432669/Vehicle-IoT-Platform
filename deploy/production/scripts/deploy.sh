@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+source "$HERE/common.sh"
+load_release "${1:?deployment root}" "${2:?release ID}"
+lock_deployment
+verify_release
+link_shared
+[[ -s "$RELEASE/tls/fullchain.pem" && -s "$RELEASE/tls/privkey.pem" ]] || { echo "Install the HTTPS certificate first" >&2; exit 1; }
+compose_at "$RELEASE" config --quiet
+# 首次初始化/SQL导入单独人工执行；应用发布不迁移数据库、不重建数据容器。
+compose_at "$RELEASE" exec -T mysql sh -c \
+  'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -Nse "SELECT 1" >/dev/null'
+INDEX_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
+  'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -N "$MYSQL_DATABASE"' <<'SQL'
+SELECT COUNT(DISTINCT INDEX_NAME)
+FROM information_schema.statistics
+WHERE table_schema=DATABASE()
+  AND table_name='sys_user'
+  AND index_name='uk_sys_user_active_name';
+SQL
+)
+[[ $INDEX_READY == 1 ]] || { echo 'Review and apply V017 before deployment' >&2; exit 1; }
+PREVIOUS=$(readlink -f "$ROOT/current" 2>/dev/null || true)
+[[ -d $PREVIOUS ]] || PREVIOUS=''
+if [[ -n $PREVIOUS ]]; then verify_release "$PREVIOUS"; fi
+# 在改变应用前完成拉取；拉取失败时原服务保持运行。
+compose_at "$RELEASE" pull backend web
+if [[ -n $PREVIOUS && $PREVIOUS != "$RELEASE" ]]; then
+  bash "$HERE/backup.sh" "$ROOT" database
+fi
+# 发布失败恢复应用镜像和网关配置，不自动恢复或倒序执行SQL。
+restore_previous() {
+  local code=$?
+  trap - ERR
+  if [[ -n $PREVIOUS && $PREVIOUS != "$RELEASE" ]]; then
+    echo 'Release failed; restoring previous application images' >&2
+    compose_at "$PREVIOUS" up -d --wait --no-deps backend web && \
+      compose_at "$PREVIOUS" up -d --wait --no-deps --force-recreate gateway && \
+      check_at "$PREVIOUS" || echo 'Rollback failed: operator intervention required' >&2
+  else
+    echo 'First deployment failed; inspect logs before retrying' >&2
+  fi
+  exit "$code"
+}
+trap restore_previous ERR
+compose_at "$RELEASE" up -d --wait --no-deps backend web
+compose_at "$RELEASE" up -d --wait --no-deps --force-recreate gateway
+check_at "$RELEASE"
+mark_current "$PREVIOUS"
+trap - ERR
+printf '%s deploy %s\n' "$(date -u +%FT%TZ)" "$ID" >> "$ROOT/shared/state/history.log"
+echo "Deployment verified: $ID"

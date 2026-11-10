@@ -28,7 +28,7 @@
 - tasks/completed/：已完成任务归档。
 
 ## 开发规则
-Web/backend和Web/frontend现为5173/8080指标总台；独立Web/G-BOS/backend与frontend为5174/8081车联网业务站（ADR-011/012）。两站各自后端/数据库/Redis/会话；5173仅接收5174白名单汇总流量，不持G-BOS业务登录或数据库凭据。5174必须使用全新产品界面，禁止复制总台/RuoYi布局、管理菜单或演示页面；可复用明确的认证/验证码逻辑。后端沿用Controller、Service、Mapper、Domain/BO/VO；前端app、presentation、application、infrastructure、shared五层，G-BOS各层使用gbos目录。修改两端同时遵守下级AGENTS，不将网页代码放回根目录backend/frontend。G-BOS自有接口和只读调研记录进入Web/G-BOS/api，未知参考接口保持待补齐。
+当前唯一应用源码为Web/G-BOS 2.0/backend及Web/G-BOS 2.0/web。本机Java端口8084，官网、登录、工作台和大屏统一网站端口5175。旧Web/backend、Web/frontend、Web/G-BOS和G-BOS 2.0/frontend等副本已按用户确认清理，历史文档中的旧端口/路径不表示仍应维护两站。后端为单个Spring Boot工程，沿用Controller→Service→Mapper和Domain/BO/VO，按领域细分子包；网页包含portal、workspace、globe，各自保留现有分层与同源接口。认证、租户、资源范围和数据隔离必须保留。生产配置与发布流程见deploy/production/CI-CD.md，不将本机凭据或数据纳入源码；未知外部能力保持待确认。
 
 1. 修改代码前检查实现和 Git 状态；不覆盖已有文档，不随意删除已有代码。
 2. 不擅自修改已确认架构。提出重要变更时先记录候选方案、影响和待确认事项；确认后才实施。

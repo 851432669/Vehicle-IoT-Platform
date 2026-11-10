@@ -1,0 +1,18 @@
+{
+  "whiteWordmark": true,
+  "coloredIcon": true,
+  "backLinkRemoved": true,
+  "styles": {
+    "autofill": true,
+    "background": "rgb(232, 240, 254)",
+    "shadow": "none",
+    "text": "rgb(23, 42, 62)",
+    "cardBackground": "linear-gradient(145deg, rgba(255, 255, 255, 0.81), rgba(255, 255, 255, 0.62))",
+    "cardBlur": "blur(24px) saturate(1.15)"
+  },
+  "controls": {
+    "height": 36,
+    "scrollHeight": 36,
+    "font": "12px"
+  }
+}

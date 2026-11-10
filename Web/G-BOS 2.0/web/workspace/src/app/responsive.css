@@ -1,0 +1,524 @@
+/* 全尺寸工作台：高度服从视口；窄屏重排顶栏，不用隐藏品牌或裁掉菜单适配。 */
+.gbos-app {
+  height: 100dvh;
+  min-height: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 40px minmax(0, 1fr);
+  overflow: hidden;
+}
+.topbar {
+  min-height: 64px;
+  height: auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.topbar .brand {
+  display: flex;
+  min-width: 0;
+  width: auto;
+}
+.topbar .brand span {
+  display: block;
+  max-width: 160px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+.topbar .business-navigation {
+  min-width: 0;
+}
+.topbar .business-nav {
+  min-width: 0;
+}
+.workspace-tabs {
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+.workspace-tab {
+  flex: none;
+}
+.tabs-grid {
+  flex: none;
+}
+.route-workspace {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.route-workspace > .monitoring,
+.route-workspace > .playback-page,
+.route-workspace > .manage-split {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.monitoring {
+  min-height: 0;
+  min-width: 0;
+}
+.map-panel,
+.vehicle-panel {
+  min-height: 0;
+}
+.map-view {
+  min-height: 130px;
+}
+.vehicle-table {
+  height: clamp(120px, 24dvh, 180px);
+  min-height: 0;
+}
+.data-page {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+}
+.data-filters {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.data-field {
+  min-width: 0;
+  max-width: 100%;
+}
+.data-field > input,
+.data-field > select,
+.data-field > .gbos-select {
+  max-width: 100%;
+}
+.data-card,
+.manage-main,
+.manage-split-main {
+  min-width: 0;
+  max-width: 100%;
+}
+.data-table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.data-pager {
+  height: auto;
+  min-height: 64px;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px;
+}
+.table-toolbar {
+  height: auto;
+  min-height: 48px;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.data-actions {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.gbos-dialog {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+/* 所有授权模块在顶栏换行展示，保留名称和展开按钮。 */
+@media (max-width: 1500px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    grid-template-rows: auto auto;
+    gap: 3px 16px;
+    padding: 6px 14px;
+  }
+  .topbar .brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .topbar .v2-top-overview {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+  }
+  .topbar .header-actions {
+    grid-column: 3;
+    grid-row: 1;
+    gap: 10px;
+  }
+  .topbar .business-navigation {
+    grid-column: 1/-1;
+    grid-row: 2;
+    width: 100%;
+    height: auto;
+  }
+  .business-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+    gap: 4px;
+    flex: 1;
+  }
+  .business-nav > button:nth-child(n) {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    height: auto;
+    flex: initial;
+    padding: 7px 6px;
+  }
+  .topbar .mobile-toggle {
+    display: none;
+  }
+  .topbar .atlas-header-tools .atlas-function-search {
+    min-width: 94px;
+    width: auto;
+    padding: 0 10px;
+  }
+  .topbar .atlas-function-search > span {
+    display: inline;
+  }
+  .all-menu-panel {
+    top: 110px;
+    max-height: calc(100dvh - 125px);
+    overflow: auto;
+  }
+}
+/* 矮屏允许概览内容滚动，避免强行把图表和底部操作裁掉。 */
+@media (max-height: 760px) {
+  .dashboard-overview {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto auto minmax(220px, 1fr) auto;
+    overflow: visible;
+  }
+  .dashboard-bottom {
+    min-height: 150px;
+  }
+  .table-card {
+    min-height: 280px;
+  }
+}
+@media (max-width: 900px) {
+  .topbar .brand {
+    display: flex;
+  }
+  .topbar .header-actions {
+    gap: 8px;
+  }
+  .monitoring {
+    grid-template-columns: 240px 12px minmax(0, 1fr);
+  }
+  .dashboard-heading {
+    flex-wrap: wrap;
+  }
+  .dashboard-main,
+  .dashboard-bottom {
+    min-width: 0;
+  }
+  .dashboard-range {
+    display: inline;
+  }
+}
+@media (max-width: 700px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto auto;
+    gap: 6px 8px;
+    padding: 6px 10px;
+  }
+  .topbar .brand {
+    grid-column: 1;
+    grid-row: 1;
+    gap: 2px;
+  }
+  .topbar .brand span {
+    font-size: 12px;
+    max-width: 120px;
+  }
+  .topbar .electric-brand-mark {
+    width: 42px;
+    height: 40px;
+  }
+  .topbar .header-actions {
+    display: contents;
+  }
+  .topbar .atlas-header-tools {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .topbar .profile {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .topbar .profile img {
+    width: 28px;
+    height: 28px;
+  }
+  .topbar .profile > button {
+    padding: 2px;
+    gap: 4px;
+  }
+  .topbar .v2-top-overview {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
+    justify-self: stretch;
+  }
+  .topbar .header-actions > .atlas-alarm {
+    grid-column: 2/4;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
+  }
+  .topbar .business-navigation {
+    grid-column: 1/-1;
+    grid-row: 3;
+    width: 100%;
+    height: auto;
+  }
+  .business-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    height: auto;
+  }
+  .business-nav > button:nth-child(n) {
+    font-size: 12px;
+    min-height: 34px;
+    gap: 5px;
+    padding: 6px 2px;
+  }
+  .business-popup > .business-menu {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+  }
+  .business-flyout,
+  .business-flyout.opens-left {
+    position: static;
+    left: auto;
+    right: auto;
+    top: auto;
+    padding: 0 0 0 10px;
+  }
+  .business-flyout > .business-menu {
+    width: 100%;
+    box-shadow: none;
+    border: 0;
+  }
+  .profile-menu {
+    max-height: calc(100dvh - 70px);
+    overflow: auto;
+  }
+  .all-menu-panel {
+    position: fixed;
+    top: 12px;
+    bottom: 12px;
+    max-height: none;
+    overflow: auto;
+  }
+  .monitoring {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 190px 24px minmax(420px, 1fr);
+    min-height: 100%;
+    height: auto;
+    overflow: visible;
+    padding: 12px;
+    gap: 8px;
+  }
+  .monitoring.sidebar-hidden {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 24px minmax(420px, 1fr);
+  }
+  .vehicle-panel {
+    height: 190px;
+    width: 100%;
+  }
+  .sidebar-handle {
+    width: 100%;
+    height: 24px;
+    justify-content: center;
+    align-self: center;
+  }
+  .sidebar-handle > svg {
+    transform: rotate(90deg);
+  }
+  .map-panel {
+    min-height: 420px;
+    width: 100%;
+    overflow: hidden;
+  }
+  .map-panel .map-tabs {
+    height: auto;
+    min-height: 40px;
+    flex-wrap: wrap;
+  }
+  .map-panel .map-expand {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .map-panel .map-expand > button {
+    font-size: 11px;
+  }
+  .vehicle-table {
+    width: 100%;
+    height: 160px;
+  }
+  .map-options {
+    max-width: calc(100% - 70px);
+  }
+  .data-page,
+  .manage-main,
+  .manage-split {
+    padding: 12px;
+    gap: 12px;
+  }
+  .data-filters {
+    gap: 12px;
+    padding: 12px;
+  }
+  .data-field {
+    flex-wrap: wrap;
+  }
+  .data-field > .gbos-date-range {
+    max-width: 100%;
+  }
+  .filter-buttons {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .table-card {
+    padding: 10px 10px 0;
+    min-height: 320px;
+  }
+  .data-pager {
+    justify-content: center;
+    padding: 10px 0;
+  }
+  .manage-split {
+    flex-direction: column;
+    overflow: visible;
+    height: auto;
+    min-height: 100%;
+  }
+  .manage-split > .org-tree {
+    max-height: 200px;
+    overflow: auto;
+    flex: none;
+    width: 100%;
+  }
+  .manage-split-main {
+    overflow: visible;
+    min-height: 420px;
+  }
+  .playback-page {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+    flex-direction: column;
+  }
+  .playback-page .playback-sidebar {
+    width: 100%;
+    max-height: 330px;
+    min-height: 220px;
+    overflow: auto;
+    flex: none;
+  }
+  .playback-workspace,
+  .playback-media-workspace {
+    min-height: 520px;
+    width: 100%;
+    min-width: 0;
+    flex: none;
+  }
+  .record-two-columns .record-grid {
+    grid-template-columns: 1fr;
+  }
+  .dashboard-overview {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .dashboard-main,
+  .dashboard-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .dashboard-main > .dashboard-panel {
+    min-height: 300px;
+  }
+  .dashboard-bottom > .dashboard-panel {
+    min-height: 180px;
+  }
+  .dashboard-trend .dashboard-total {
+    flex-wrap: wrap;
+  }
+  .dashboard-total output {
+    margin-left: 0;
+    max-width: 100%;
+  }
+}
+
+/* 日期选择保持独立月份；手机纵向排两个月，弹窗内部滚动。 */
+.gbos-calendar {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 600px) {
+  .gbos-calendar {
+    flex-direction: column;
+  }
+  .gbos-calendar > aside {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    border-right: 0;
+    border-bottom: 1px solid var(--v-line);
+    padding: 6px;
+  }
+  .gbos-calendar > aside button {
+    width: auto;
+    padding: 8px 10px;
+  }
+  .calendar-months {
+    flex-direction: column;
+    flex: none;
+  }
+  .calendar-months > section {
+    width: 100%;
+    padding: 10px;
+  }
+  .calendar-months > section + section {
+    border-left: 0;
+    border-top: 1px solid var(--v-line);
+  }
+}
+/* 个人中心按内容撑开卡片，分页签和操作可换行，滚动由页面承接。 */
+.route-workspace .account-profile {height:auto;min-height:100%;overflow:visible;flex:none;width:100%}
+.account-profile .account-card {height:auto;min-height:0;overflow:visible;max-width:min(100%,1000px)}
+.account-summary,.account-tabs,.account-form-actions {flex-wrap:wrap}
+.account-summary > div,.account-form,.account-info,.account-info dd {min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){
+.account-form .dialog-field {flex-direction:column;align-items:stretch;gap:6px}
+.account-form .dialog-field input,.account-form .dialog-field select {width:100%;min-width:0;max-width:100%}
+.account-profile .account-avatar-editor {grid-template-columns:minmax(0,1fr)}
+.account-profile .account-info dl>div {grid-template-columns:minmax(68px,auto) minmax(0,1fr)}
+}

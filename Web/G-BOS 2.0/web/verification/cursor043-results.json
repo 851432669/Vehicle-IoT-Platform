@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "/",
+    "/login",
+    "/brand/motion-short/index.html",
+    "工作台：自绘箭头/自绘按钮手形/地图抓取及拖动",
+    "大屏默认小箭头及按钮手形"
+  ],
+  "semantic": {
+    "disabled": "not-allowed",
+    "busy": "progress"
+  },
+  "pageErrors": []
+}

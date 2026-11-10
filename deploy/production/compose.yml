@@ -1,0 +1,142 @@
+name: gbos-production
+x-logging: &logs
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+services:
+  gateway:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - "${GBOS2_HTTP_BIND:-127.0.0.1:8088}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./http.conf:/etc/nginx/gbos-server.conf:ro
+      - ./proxy.conf:/etc/nginx/gbos-proxy.conf:ro
+    depends_on:
+      web: { condition: service_healthy }
+    logging: *logs
+  web:
+    image: ${GBOS2_WEB_IMAGE:-gbos-web:local}
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 2.0
+    env_file: ./private/web.env
+    environment:
+      GBOS2_API_URL: http://backend:8082
+      GBOS2_AVATAR_DIR: /app/data/avatars
+      GBOS2_SIMULATION_DIR: /app/data/simulation
+    secrets:
+      - GBOS2_LOGIN_PUBLIC_KEY
+      - GBOS2_LOGIN_PRIVATE_KEY
+      - GBOS2_CAPTCHA_SIGNING_KEY
+    volumes: [web_data:/app/data]
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *logs
+  backend:
+    image: ${GBOS2_BACKEND_IMAGE:-gbos-backend:local}
+    restart: unless-stopped
+    mem_limit: 1280m
+    cpus: 2.0
+    env_file: ./private/backend.env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/
+      GBOS2_PORT: 8082
+      GBOS2_DB_URL: jdbc:mysql://mysql:3306/${GBOS2_DATABASE:-gbos2_task043}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+      GBOS2_DB_USERNAME: gbos_app
+      GBOS2_REDIS_HOST: redis
+      GBOS2_REDIS_PORT: 6379
+    secrets:
+      - GBOS2_DB_PASSWORD
+      - GBOS2_REDIS_PASSWORD
+      - GBOS2_MAIN_APPLICATION_CREDENTIAL_60
+      - GBOS2_MAIN_APPLICATION_CREDENTIAL_61
+      - GBOS2_MAIN_APPLICATION_CREDENTIAL_62
+      - GBOS2_MAIN_APPLICATION_CREDENTIAL_63
+      - GBOS2_MAIN_APPLICATION_CREDENTIAL_64
+      - GBOS2_MONITOR_USERNAME
+      - GBOS2_MONITOR_PASSWORD
+    volumes: [backend_data:/app/data, backend_logs:/app/logs]
+    stop_grace_period: 35s
+    healthcheck:
+      test: [CMD, bash, -c, "echo > /dev/tcp/127.0.0.1/8082"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
+      start_period: 60s
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    logging: *logs
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    mem_limit: 896m
+    environment:
+      MYSQL_DATABASE: ${GBOS2_DATABASE:-gbos2_task043}
+      MYSQL_USER: gbos_app
+      MYSQL_PASSWORD_FILE: /run/secrets/GBOS2_DB_PASSWORD
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+    secrets: [GBOS2_DB_PASSWORD, mysql_root_password]
+    volumes: [mysql_data:/var/lib/mysql]
+    command: [--innodb-buffer-pool-size=512M, --max-connections=50, --innodb-lock-wait-timeout=5, --slow-query-log=ON, --long-query-time=1]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+    logging: *logs
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    mem_limit: 192m
+    secrets: [GBOS2_REDIS_PASSWORD]
+    volumes: [redis_data:/data]
+    command: [sh, -c, 'exec redis-server --requirepass "$$(cat /run/secrets/GBOS2_REDIS_PASSWORD)" --maxmemory 96mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec']
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$(cat /run/secrets/GBOS2_REDIS_PASSWORD)" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging: *logs
+volumes:
+  mysql_data:
+  redis_data:
+  web_data:
+  backend_data:
+  backend_logs:
+secrets:
+  GBOS2_DB_PASSWORD:
+    file: ./secrets/GBOS2_DB_PASSWORD
+  GBOS2_REDIS_PASSWORD:
+    file: ./secrets/GBOS2_REDIS_PASSWORD
+  mysql_root_password:
+    file: ./secrets/mysql_root_password
+  GBOS2_LOGIN_PUBLIC_KEY:
+    file: ./secrets/GBOS2_LOGIN_PUBLIC_KEY
+  GBOS2_LOGIN_PRIVATE_KEY:
+    file: ./secrets/GBOS2_LOGIN_PRIVATE_KEY
+  GBOS2_CAPTCHA_SIGNING_KEY:
+    file: ./secrets/GBOS2_CAPTCHA_SIGNING_KEY
+  GBOS2_MAIN_APPLICATION_CREDENTIAL_60:
+    file: ./secrets/GBOS2_MAIN_APPLICATION_CREDENTIAL_60
+  GBOS2_MAIN_APPLICATION_CREDENTIAL_61:
+    file: ./secrets/GBOS2_MAIN_APPLICATION_CREDENTIAL_61
+  GBOS2_MAIN_APPLICATION_CREDENTIAL_62:
+    file: ./secrets/GBOS2_MAIN_APPLICATION_CREDENTIAL_62
+  GBOS2_MAIN_APPLICATION_CREDENTIAL_63:
+    file: ./secrets/GBOS2_MAIN_APPLICATION_CREDENTIAL_63
+  GBOS2_MAIN_APPLICATION_CREDENTIAL_64:
+    file: ./secrets/GBOS2_MAIN_APPLICATION_CREDENTIAL_64
+  GBOS2_MONITOR_USERNAME:
+    file: ./secrets/GBOS2_MONITOR_USERNAME
+  GBOS2_MONITOR_PASSWORD:
+    file: ./secrets/GBOS2_MONITOR_PASSWORD

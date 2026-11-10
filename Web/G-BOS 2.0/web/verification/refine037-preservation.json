@@ -1,0 +1,20 @@
+{
+  "originalBusinessFilesUnchanged": 28,
+  "intentionalChanges": [
+    "AlarmCenter.tsx",
+    "BackendAlarm.tsx",
+    "BackendProfile.tsx",
+    "business-api.ts",
+    "data.ts",
+    "DataPage.tsx",
+    "GbosApp.tsx",
+    "MonitorMap.tsx",
+    "Overview.tsx",
+    "PlaybackPage.tsx",
+    "tableModel.ts"
+  ],
+  "unexpectedChanges": [],
+  "originalRouteAndDataDeclarationsRetained": true,
+  "onlyVehicleRegionTypeAdded": true,
+  "privateBrowserArtifactMatches": 0
+}

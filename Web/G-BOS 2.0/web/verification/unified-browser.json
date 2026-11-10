@@ -1,0 +1,22 @@
+{
+  "port": "5175",
+  "home": true,
+  "publicCatalog": true,
+  "originalLogo": true,
+  "sharedFavicon": true,
+  "unauthenticatedRedirect": true,
+  "realCaptchaLogin": true,
+  "indexAfterLogin": true,
+  "sharedHttpOnlySession": true,
+  "reload": true,
+  "overview": true,
+  "exactGlobeSource": true,
+  "globePause": true,
+  "globeReturn": true,
+  "globeFullscreen": true,
+  "routes": 58,
+  "mobile": true,
+  "logout": true,
+  "foreignPorts": [],
+  "errors": []
+}

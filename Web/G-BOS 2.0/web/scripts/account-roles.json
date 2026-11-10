@@ -1,0 +1,37 @@
+[
+  {
+    "roleKey": "gbos_admin",
+    "roleName": "管理员",
+    "dataScope": "1",
+    "accessType": "WEB",
+    "permissions": [
+      "gbos2:*",
+      "system:user:list",
+      "system:user:query",
+      "system:user:add",
+      "system:user:edit",
+      "system:user:remove",
+      "system:user:resetPwd",
+      "system:role:list",
+      "system:role:query",
+      "monitor:online:list",
+      "monitor:online:forceLogout"
+    ]
+  },
+  {
+    "roleKey": "gbos_viewer",
+    "roleName": "非管理员",
+    "dataScope": "4",
+    "accessType": "WEB",
+    "permissions": [
+      "gbos2:monitor:read",
+      "gbos2:asset:read",
+      "gbos2:telemetry:read",
+      "gbos2:report:read",
+      "gbos2:media:read",
+      "gbos2:command:read",
+      "gbos2:alarm:list",
+      "gbos2:alarm:query"
+    ]
+  }
+]

@@ -76,3 +76,16 @@ ADR-012最新实现：5173总台与5174G-BOS是独立网站。G-BOS前端实际�
 
 ## G-BOS工作流分层（TASK-017）
 沿用web/integration/n8n的Controller→Service→LegacyN8nClient，RedisN8nBatchStore只保存本站账号批次/回执，domain/vo明确连接/上传视图，不加载旧工作流私有数据库。前端WorkflowPanel负责表单/显示，application/gbos/workflows负责顺序上传/状态/跨账号过期响应清理，infrastructure/gbos/workflows与auth提供HTTP/multipart，shared/gbos/workflow-types和workflow-rules为纯类型/规则。工作流不是模拟数据，业务模拟标识只显示在模拟页面；旧编排器独立登录。
+
+## G-BOS 2.0 前端（2026-10-28）
+新增Web/G-BOS 2.0/frontend，复用旧G-BOS固定依赖、共享认证类型和加密工具，重建app/gbos路由、presentation/gbos工作台和三组业务视图、application/gbos业务用例、infrastructure/gbos类型化认证/API及shared/gbos规则/样式。默认5176代理8082，独立会话键。18项测试、类型/构建及31项合成浏览器检查通过，真实HTTP联调未验证。[气泡按钮与数据映射](../Web/G-BOS%202.0/docs/前端视图与气泡按钮.md)。
+
+
+## TASK-037本地模拟读适配（2026-11-06）
+
+统一web工程增加显式开关控制的本机合成事实读取：HTTP控制与原身份/资产范围集成，simulation业务服务负责查询、聚合及评分，store文件仓库负责按偏移读取。只为本地演示，不替换Java MVC、正式持久化或遥测技术选型。100个业务车辆ID由原后端API创建/保留；360万历史点保存在被忽略的私有文件库，原报警仍由原服务提供，其他写操作不被模拟截获。星环iframe不持认证凭据，经指定父窗口接收同一授权快照。见[运行边界](../Web/G-BOS%202.0/web/README.md)。
+
+
+## TASK-039统一站点账号边界（2026-11-06）
+
+5175的Next BFF新增账号控制器→账号业务服务→原生API仓库适配器，继续复用8084兼容服务的数据库、认证和租户/资源范围。前后端共用两类身份纯策略；服务端实时getInfo检查与只读白名单位于模拟适配之前。原生用户/角色/组织管理代理关闭，账号仅从固定业务服务写入。不存在新增账号存储、Controller直接SQL或自动数据库迁移；服务不持久缓存身份，管理写入后按目标租户及用户核实并撤销旧会话。细分权限后续另行规划，[验证](../Web/G-BOS%202.0/web/verification/accounts039.md)。

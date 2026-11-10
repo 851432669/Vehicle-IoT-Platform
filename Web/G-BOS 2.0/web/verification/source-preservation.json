@@ -1,0 +1,8 @@
+{
+  "workspaceUnchangedBusinessFiles": 37,
+  "unexpectedDifferences": [],
+  "originalRouteCatalogIdentical": true,
+  "globeSource": "Vehicle-IoT-Platform/.local/worktrees/earth-globe/Web/frontend/src/presentation/reference/agent-cockpit",
+  "publishedBackend": "gbos2-v1.0.0",
+  "noDatabaseMigrations": true
+}
