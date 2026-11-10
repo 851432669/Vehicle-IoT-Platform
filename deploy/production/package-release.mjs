@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 const source=path.dirname(fileURLToPath(import.meta.url));
 /** 收集公开部署文件；凭据、数据和本机环境文件不进入发布包。 */
 export async function packageRelease(output, values) {
-  const {commit,releaseId,backendImage,webImage}=values;
+  const {commit,releaseId,backendImage,webImage,reviewFile}=values;
   if(!/^[a-f0-9]{40}$/.test(commit)||!new RegExp('^'+commit+'-[0-9]+-[0-9]+$').test(releaseId))throw Error('Invalid release identity');
   const digest=/^[a-z0-9./_-]+@sha256:[a-f0-9]{64}$/;
   if(!digest.test(backendImage)||!digest.test(webImage))throw Error('Immutable image digests are required');
@@ -14,6 +14,9 @@ export async function packageRelease(output, values) {
   for(const name of files)await fs.copyFile(path.join(source,name),path.join(output,name));
   await fs.cp(path.join(source,'scripts'),path.join(output,'scripts'),{recursive:true});
   await fs.cp(path.join(source,'systemd'),path.join(output,'systemd'),{recursive:true});
+  await fs.cp(path.join(source,'security'),path.join(output,'security'),{recursive:true});
+  // 随发布包保存当前镜像的限期评估，摘要同时覆盖该文件。
+  if(reviewFile)await fs.copyFile(reviewFile,path.join(output,'backend.vex.json'));
   await fs.writeFile(path.join(output,'commit.txt'),commit+'\n');
   await fs.writeFile(path.join(output,'release.id'),releaseId+'\n');
   await fs.writeFile(path.join(output,'images.env'),`GBOS2_BACKEND_IMAGE=${backendImage}\nGBOS2_WEB_IMAGE=${webImage}\n`);
@@ -31,5 +34,5 @@ export async function packageRelease(output, values) {
   await fs.writeFile(path.join(output,'SHA256SUMS'),records.join('\n')+'\n');
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- await packageRelease(path.resolve(process.argv[2]||'release'),{commit:process.env.GBOS2_RELEASE_SHA,releaseId:process.env.GBOS2_RELEASE_ID,backendImage:process.env.GBOS2_BACKEND_IMAGE,webImage:process.env.GBOS2_WEB_IMAGE});
+ await packageRelease(path.resolve(process.argv[2]||'release'),{commit:process.env.GBOS2_RELEASE_SHA,releaseId:process.env.GBOS2_RELEASE_ID,backendImage:process.env.GBOS2_BACKEND_IMAGE,webImage:process.env.GBOS2_WEB_IMAGE,reviewFile:process.env.GBOS2_RELEASE_VEX_FILE});
 }

@@ -24,3 +24,14 @@ test('rejects mutable tags and invalid release IDs',async()=>{
  await assert.rejects(()=>packageRelease('unused',{...values,backendImage:'gbos-backend:latest'}));
  await assert.rejects(()=>packageRelease('unused',{...values,releaseId:'../invalid'}));
 });
+
+/** 随发布保存的评估也必须进入摘要，防止上传后被替换。 */
+test('release checksum covers the supplied applicability assessment',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'gbos-review-'));
+ try{
+  const review=path.join(root,'review.json');await fs.writeFile(review,'{"statements":[]}\n');
+  const output=path.join(root,'release');await packageRelease(output,{...values,reviewFile:review});
+  const digest=createHash('sha256').update(await fs.readFile(review)).digest('hex');
+  assert((await fs.readFile(path.join(output,'SHA256SUMS'),'utf8')).includes(digest+'  backend.vex.json'));
+ }finally{await fs.rm(root,{recursive:true,force:true});}
+});

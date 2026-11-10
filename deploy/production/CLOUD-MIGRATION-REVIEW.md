@@ -22,4 +22,4 @@ DROP INDEX uk_sys_user_active_name ON sys_user;
 另外将服务器`/opt/gbos/shared/private/web.env`中的`GBOS2_SIMULATION_ENABLED`从false改为true，使已恢复的模拟数据在后续启动的网站中启用。
 回退只需恢复false并重建web容器。此项配置本身不启动或公开应用，不影响本机账号或记录。
 
-自动审批要求单独确认上述SQL及配置变更；当前尚未执行。它们不会由应用启动或日常发布脚本自动运行。
+自动审批要求单独确认上述SQL及配置变更；用户已于2026-11-10明确批准，已执行并核对V017_ready=1、模拟开关=true。它们不会由应用启动或日常发布脚本自动运行。

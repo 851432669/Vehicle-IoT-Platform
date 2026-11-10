@@ -1,0 +1,16 @@
+{
+  "backendTree": "58e31d6dcda702658b241a1d32b5f2ea200fc4e8",
+  "reviewedAt": "2026-11-10T00:33:58Z",
+  "expiresAt": "2026-12-10T00:00:00Z",
+  "component": "pkg:maven/org.springframework/spring-webmvc@6.2.19",
+  "statements": [
+    {
+      "cve": "CVE-2026-47884",
+      "reason": "Owner approved current-code assessment: REST-only controllers; no XsltView or implicit wildcard view mapping. See SECURITY-REVIEW.md and https://spring.io/security/cve-2026-47884/"
+    },
+    {
+      "cve": "CVE-2026-47890",
+      "reason": "Owner approved current-code assessment: SSE sends strings and heartbeat comments, without view fragments or FragmentsRendering. See SECURITY-REVIEW.md and https://spring.io/security/cve-2026-47890/"
+    }
+  ]
+}
