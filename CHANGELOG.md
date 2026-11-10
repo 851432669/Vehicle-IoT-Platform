@@ -54,3 +54,5 @@
 - [dev-r0008](docs/releases/dev-r0008.md)：G-BOS 2.0审查与业务合入；[dev-r0009](docs/releases/dev-r0009.md)：独立1.0.0发布准备；[dev-r0010](docs/releases/dev-r0010.md)：正式发布与资产校验回执，不改变已发布应用或标签。
 
 - [dev-r0013](docs/releases/dev-r0013.md)：0.1.1已部署与公网验收回执；不修改应用或移动已发布标签。
+
+- [dev-r0015](docs/releases/dev-r0015.md)：0.1.2云端部署/HTTP2/真实页面验收回执，不改变已部署应用或移动正式标签。
