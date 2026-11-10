@@ -103,7 +103,10 @@ export function MonitorMap({
           ],
           attribution: OPEN_MAP.attribution,
         });
-        layer.on("tileerror", () => setTileError(true));
+        let failedTiles = 0;
+        layer.on("loading", () => { failedTiles = 0; setTileError(false); });
+        layer.on("tileerror", () => { failedTiles++; setTileError(true); });
+        layer.on("load", () => setTileError(failedTiles > 0));
         layer.addTo(instance);
         tiles.current = layer;
         L.control
@@ -326,7 +329,7 @@ export function MonitorMap({
       )}
       {tileError && (
         <div className="osm-map-error" role="status">
-          部分地图瓦片未能加载，请检查网络。
+          底图暂时未能完整加载，车辆定位仍可查看。
           <button
             onClick={() => {
               setTileError(false);

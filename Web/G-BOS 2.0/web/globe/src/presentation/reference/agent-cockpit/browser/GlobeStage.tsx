@@ -36,6 +36,16 @@ export function GlobeStage({
   const settings = useRef({ view, paused, theme, alert, autoRotate, links });
   settings.current = { view, paused, theme, alert, autoRotate, links };
 
+  /** 首张地表真正绘制后才撤去宿主与独立页面的等待层。 */
+  useEffect(() => {
+    if (!ready && !failed) return;
+    const loader = document.getElementById('globe-loading');
+    if (loader) loader.hidden = true;
+    if (window.parent !== window) window.parent.postMessage({
+      channel: 'gbos2:scene', state: failed ? 'failed' : 'ready', message: failed
+    }, '*');
+  }, [ready, failed]);
+
   useEffect(() => {
     const element = canvas.current,
       layer = labels.current;
@@ -99,12 +109,6 @@ export function GlobeStage({
         <>
           <canvas ref={canvas} aria-label="全球车辆锚点与漳州港总部的模拟流量星环，可拖动旋转、滚轮缩放并点击节点拉近" />
           <div className="globe-labels" ref={labels} aria-hidden="true" />
-          {!ready && (
-            <div className="globe-loading" role="status">
-              <span>LOADING ORBITAL SURVEY</span>
-              <b>载入地表影像与 ISS 轨道模型</b>
-            </div>
-          )}
         </>
       )}
       {!fleet && (

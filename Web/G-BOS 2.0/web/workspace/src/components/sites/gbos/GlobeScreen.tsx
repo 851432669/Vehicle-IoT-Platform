@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ScreenRegionMap } from "./ScreenRegionMap";
 import type { Vehicle } from "./data";
 import { api } from "./business-api";
+import { Waiting } from "./Waiting";
 type FleetData = { vehicles: Vehicle[]; metrics: Record<string, unknown> };
 /** 大屏与监控中心共用业务接口；只向指定子窗口发送当前授权快照。 */
 export function GlobeScreen() {
@@ -10,8 +11,25 @@ export function GlobeScreen() {
     host = useRef<HTMLElement>(null),
     snapshot = useRef<FleetData | null>(null);
   const [error, setError] = useState(""),
+    [sceneState, setSceneState] = useState<"loading" | "ready" | "failed">("loading"),
+    [sceneError, setSceneError] = useState(""),
+    [slow, setSlow] = useState(false),
+    [attempt, setAttempt] = useState(0),
     [data, setData] = useState<FleetData | null>(null),
     [mapRegion, setMapRegion] = useState<string | null>(null);
+  /** 下载慢时保留等待动画与重试入口，不用定时器伪装加载完成。 */
+  useEffect(() => {
+    if (sceneState !== "loading") return;
+    const timer = setTimeout(() => setSlow(true), 30000);
+    return () => clearTimeout(timer);
+  }, [sceneState, attempt]);
+  /** 仅重新创建失败的大屏，不影响宿主登录与车队快照。 */
+  const retry = () => {
+    setSceneState("loading");
+    setSceneError("");
+    setSlow(false);
+    setAttempt(value => value + 1);
+  };
   /** 缩出地图只恢复原iframe场景，不跳转路由或重新加载地球资源。 */
   const returnToGlobe = useCallback(() => {
     setMapRegion(null);
@@ -53,6 +71,14 @@ export function GlobeScreen() {
       if (event.source !== frame.current?.contentWindow) return;
       if (event.data?.channel === "gbos2:ready") {
         deliver();
+        return;
+      }
+      if (event.data?.channel === "gbos2:scene") {
+        if (event.data.state === "ready") setSceneState("ready");
+        if (event.data.state === "failed") {
+          setSceneState("failed");
+          setSceneError(String(event.data.message || "地球场景加载失败"));
+        }
         return;
       }
       if (event.data?.channel !== "traffic-workspace:navigate") return;
@@ -116,14 +142,25 @@ export function GlobeScreen() {
     <main
       ref={host}
       className={"gbos-globe-screen" + (mapRegion ? " is-map" : "")}
+      aria-busy={sceneState === "loading"}
     >
       <iframe
         ref={frame}
+        key={attempt}
         title="地球星环车队大屏"
         src={process.env.NEXT_PUBLIC_GBOS2_GLOBE_ASSET || "/globe/globe.html"}
         sandbox="allow-scripts"
         allow="fullscreen"
       />
+      {sceneState !== "ready" && (
+        <div className="globe-screen-loader">
+          {sceneState === "loading" && <Waiting label="正在载入地球场景" immediate />}
+          <div className="globe-screen-load-message" role={sceneState === "failed" ? "alert" : "status"}>
+            <p>{sceneError || (slow ? "资源加载较慢，请稍候或重试" : "正在载入地球场景")}</p>
+            {(slow || sceneState === "failed") && <button onClick={retry}>重新加载</button>}
+          </div>
+        </div>
+      )}
       {error && (
         <p className="globe-data-error" role="alert">
           {error}

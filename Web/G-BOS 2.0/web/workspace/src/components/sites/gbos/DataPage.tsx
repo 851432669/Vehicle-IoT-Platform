@@ -79,9 +79,10 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   }, []);
   function query() {
     if(filters.some(field => field.kind === "range" && values[field.label + ":from"] && values[field.label + ":to"] && values[field.label + ":from"] > values[field.label + ":to"])) { notify("结束日期不能早于开始日期"); return; }
-    setApplied({ ...values }); setPage(1); onSelectionChange?.([]);
+    // 每次主动查询都有独立版本，同条件重查也准确显示请求等待状态。
+    setApplied({ ...values }); setPage(1); setRevision(value => value + 1); onSelectionChange?.([]);
   }
-  function reset() { setValues(initialFilters(filters)); setApplied(initialFilters(filters)); setPage(1); onSelectionChange?.([]); }
+  function reset() { setValues(initialFilters(filters)); setApplied(initialFilters(filters)); setPage(1); setRevision(value => value + 1); onSelectionChange?.([]); }
   /** 导出使用服务端全部筛选页；失败时不下载一份伪空文件。 */
   async function exportRows() {
     try {
@@ -103,7 +104,7 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
       <div className="filter-buttons"><MotionButton kind="query" className="primary"/><MotionButton kind="reset" onClick={reset}/>{filters.length > collapsedCount && <button type="button" className="expand-filters" aria-expanded={more} onClick={()=>setMore(!more)}>{more ? "收起" : "展开"}<ChevronDown size={12}/></button>}</div>
     </form>}
     {backend ? (children || Object.keys(remote.summary || {}).length > 0) && <BusinessCharts summary={remote.summary || {}} /> : children}
-    <section ref={card} className={"data-card table-card" + (full ? " table-fullscreen" : "")} aria-label={title}>
+    <section ref={card} className={"data-card table-card" + (full ? " table-fullscreen" : "")} aria-label={title} aria-busy={Boolean(backend && endpoint && loadedKey !== queryKey)}>
       <div className="data-card-head table-toolbar">
         <div className="data-actions">
           {(actions || []).filter(a=>a.label !== "导出").map(action=><button type="button" key={action.label} disabled={action.disabled} className={"action-" + (action.label.includes("新增") ? "add" : action.label.includes("删除") ? "delete" : action.label.includes("导入") ? "import" : action.primary ? "primary" : "default")} onClick={()=>action.onClick ? action.onClick() : notify("此操作需要连接业务接口，当前尚未配置")}>{actionIcon(action.label)}{action.label}</button>)}

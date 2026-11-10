@@ -34,6 +34,8 @@ const nextConfig: NextConfig = {
       {
         source: "/globe/cache/:path*",
         headers: [
+          // 仅公开大屏静态文件允许无凭据跨源读取，供 opaque-origin 沙箱上传 WebGL 纹理。
+          { key: "Access-Control-Allow-Origin", value: "*" },
           {
             key: "Cache-Control",
             value: "public, max-age=31536000, immutable",

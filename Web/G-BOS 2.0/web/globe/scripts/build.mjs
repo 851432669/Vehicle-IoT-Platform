@@ -3,9 +3,11 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import sharp from 'sharp';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pointerCss = await readFile(path.join(root, '../workspace/public/brand/platform-pointer.css'), 'utf8');
+const waitingCss = await readFile(path.join(root, '../workspace/src/app/waiting-generating.css'), 'utf8');
 const source = path.join(root, 'src/presentation/reference/agent-cockpit');
 const output = path.join(root, 'public/agent-cockpit');
 const upstreamCss = (await readFile(path.join(source, 'src/index.css'), 'utf8')).replace(/^@import url\([^\n]+\);\s*/m, '');
@@ -14,7 +16,7 @@ for (const weight of [400, 500, 600, 700, 800]) {
   const bytes = await readFile(path.join(root, `node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-${weight}-normal.woff2`));
   fonts += `@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${bytes.toString('base64')}) format('woff2');}`;
 }
-// Opaque-origin iframe: no host storage, network, desktop bridge, or parent DOM access.
+// 受限 iframe 仅读取公开静态素材，不访问宿主存储、业务接口或父窗口 DOM。
 const bootstrap = `const memory=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,String(v)),removeItem:k=>memory.delete(k),clear:()=>memory.clear()}});localStorage.setItem('agent-cockpit-theme','dark');`;
 await mkdir(output, { recursive: true });
 for (const kind of ['globe']) {
@@ -24,17 +26,34 @@ for (const kind of ['globe']) {
     entryPoints: [path.join(source, globe ? 'browser/globe-main.tsx' : traffic ? 'browser/traffic-main.tsx' : 'browser/main.tsx')],
     bundle: true,
     write: false,
+    outdir: path.join(output, 'cache'),
+    entryNames: '[name]-[hash]',
+    assetNames: '[name]-[hash]',
+    publicPath: '/globe/cache',
     format: 'iife',
     jsx: 'automatic',
     minify: true,
     target: 'es2020',
     alias: { '@': path.join(root, 'src') },
-    // Self-contained iframe: textures, star catalogue, ISS and the Draco decoder ride inside the HTML.
-    loader: { '.svg': 'dataurl', '.jpg': 'dataurl', '.bin': 'base64', '.glb': 'base64', '.wasm': 'base64' },
+    // 大素材单独缓存，避免首次显示必须解析整包 Base64；解码器仍随程序提供。
+    loader: { '.svg': 'dataurl', '.bin': 'file', '.glb': 'file', '.wasm': 'base64' },
     // The Draco UMD wrapper has dormant Node branches; the browser path never requires these.
     external: ['fs', 'path'],
     define: { 'process.env.NODE_ENV': '"production"' },
     plugins: [
+      {
+        name: 'compact-globe-textures',
+        setup(builder) {
+          // 构建时缩小 GPU 纹理并转 WebP，保留原始图片与授权文件。
+          builder.onResolve({ filter: /\.jpg$/ }, args => ({
+            path: path.resolve(args.resolveDir, args.path) + '.webp', namespace: 'globe-texture'
+          }));
+          builder.onLoad({ filter: /\.webp$/, namespace: 'globe-texture' }, async args => ({
+            contents: await sharp(args.path.slice(0, -5)).resize({ width: 2048, withoutEnlargement: true }).webp({ quality: 84 }).toBuffer(),
+            loader: 'file'
+          }));
+        }
+      },
       {
         name: 'isolated-presentation',
         setup(builder) {
@@ -99,7 +118,9 @@ for (const kind of ['globe']) {
       }
     ]
   });
-  const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+  await mkdir(path.join(output, 'cache'), { recursive: true });
+  for (const file of result.outputFiles) await writeFile(file.path, file.contents);
+  const script = result.outputFiles.find(file => file.path.endsWith('.js'));
   const css =
     upstreamCss +
     (traffic ? await readFile(path.join(source, 'browser/traffic.css'), 'utf8') : '') +
@@ -109,7 +130,9 @@ for (const kind of ['globe']) {
     : traffic
       ? 'Vehicle IoT · 流量监控 · 模拟'
       : 'AgentCockpit 原版浏览器预览 · 全部模拟';
-  const html = `<!doctype html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>${title}</title><style>${fonts}${css}${pointerCss}</style></head><body><div id="root"></div><script>${bootstrap}${js}</script></body></html>`;
+  const loader = `<div id="globe-loading" class="gbos-generating" role="status" aria-label="正在加载地球大屏"><div class="gbos-generating-wrapper" aria-hidden="true">${Array.from('Generating...').map(letter => `<span class="gbos-generating-letter">${letter}</span>`).join('')}<div class="gbos-generating-circle"></div></div></div>`;
+  // HTML 先显示原版等待动画；公开素材仅允许从当前站点的固定目录加载。
+  const html = `<!doctype html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>${title}</title><style>${fonts}${css}${pointerCss}${waitingCss}#globe-loading[hidden]{display:none}</style></head><body><div id="root"></div>${loader}<script>${bootstrap}</script><script defer src="/globe/cache/${path.basename(script.path)}" onerror="document.getElementById('globe-loading').textContent='大屏资源加载失败，请刷新重试'"></script></body></html>`;
   await writeFile(path.join(output, globe ? 'globe.html' : traffic ? 'index.html' : 'original.html'), html);
   // 静态大屏按内容指纹缓存，车队数据仍通过受授权的父窗口消息传入。
   const version = createHash('sha256').update(html).digest('hex').slice(0, 12);
@@ -118,7 +141,7 @@ for (const kind of ['globe']) {
   await writeFile(path.join(output, 'manifest.json'), JSON.stringify({ asset: `/globe/cache/globe-${version}.html` }));
 
   console.log(
-    `${globe ? 'Standalone fleet globe' : traffic ? 'Traffic observatory' : 'Original reference'} built (${Math.round(Buffer.byteLength(html) / 1024)} KB, self-contained)`
+    `${globe ? 'Standalone fleet globe' : traffic ? 'Traffic observatory' : 'Original reference'} built (shell ${Math.round(Buffer.byteLength(html) / 1024)} KB; resources ${Math.round(result.outputFiles.reduce((sum, file) => sum + file.contents.length, 0) / 1024)} KB, individually cached)`
   );
 }
 await writeFile(path.join(output, 'LICENSE'), await readFile(path.join(source, 'LICENSE')));

@@ -41,11 +41,12 @@ function GlobeApp() {
       if (event.data.action === 'pause' && typeof event.data.value === 'boolean') setPaused(event.data.value);
       if (event.data.action === 'reset-globe') setRegionId('');
     };
-    send({channel:'gbos2:ready'});
     preference();
     media.addEventListener('change', preference);
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('message', receive);
+    // 先安装接收器，避免宿主立即返回的车队消息丢失。
+    send({channel:'gbos2:ready'});
     return () => {
       media.removeEventListener('change', preference);
       document.removeEventListener('visibilitychange', visibility);
