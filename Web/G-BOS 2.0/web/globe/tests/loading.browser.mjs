@@ -36,7 +36,7 @@ createRoot(document.getElementById('app')).render(location.pathname==='/workspac
   define: { 'process.env.NODE_ENV': '"production"', 'process.env.NEXT_PUBLIC_GBOS2_GLOBE_ASSET': '"/globe/globe.html"' }
 });
 const css = (await Promise.all(['globals.css','design-system.css','variant.css','atlas-navigation.css','atlas-exact-effects.css','responsive.css','waiting-generating.css'].map(name => fs.readFile(path.join(workspace,'src/app',name),'utf8')))).join('\n');
-const types = { '.html': 'text/html', '.js': 'application/javascript', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream' };
+const types = { '.woff2': 'font/woff2', '.html': 'text/html', '.js': 'application/javascript', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream' };
 /** 保留生产的大屏沙箱、CSP、静态目录与无凭据 CORS 语义。 */
 const server = http.createServer(async (req, res) => {
   try {
@@ -101,10 +101,15 @@ try {
   assert.equal(await page.locator('.globe-screen-loader').isVisible(), true);
   releaseDay();
   await ready(page);
+  const critical = [...hits.entries()].filter(([url]) => url.includes('earth_day_reference_4k') || (url.includes('/globe-main-') && url.endsWith('.js')));
+  assert.equal(critical.length, 2);
+  assert(critical.every(([, count]) => count === 1), 'Preload downloaded critical resources twice');
   assert.equal(await frame.locator('canvas').getAttribute('data-assets'), 'pending');
   checks.push('等待关键地表首帧；云层、星表和卫星未完成也能先交互');
   releaseDetails();
   await frame.locator('canvas[data-assets="ready"][data-stars="ready"][data-satellite="iss"]').waitFor({ timeout: 60000 });
+  await frame.evaluate(() => document.fonts.ready);
+  assert(await frame.evaluate(() => [...document.fonts].some(font => font.family.includes('JetBrains Mono') && font.status === 'loaded')), 'External font failed in sandbox');
   assert.match(await frame.locator('.fleet-kpis').innerText(), /100/);
   assert.match(await frame.locator('.globe-regions button').first().innerText(), /100/);
   assert.equal(await frame.evaluate(() => window.origin), 'null');
