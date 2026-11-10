@@ -1,0 +1,122 @@
+[
+  {
+    "size": [
+      1920,
+      1080
+    ],
+    "body": [
+      1920,
+      1080
+    ],
+    "panel": [
+      623,
+      623
+    ],
+    "input": {
+      "background": "rgba(0, 0, 0, 0)",
+      "shadow": "none",
+      "outline": "rgb(23, 42, 62) none 3px",
+      "colorScheme": "light"
+    },
+    "guides": 0,
+    "video": "http://127.0.0.1:5175/brand/media/login-0c0b83121906.mp4",
+    "brand": "rgba(255, 255, 255, 0.03)",
+    "eye": "text"
+  },
+  {
+    "size": [
+      1366,
+      768
+    ],
+    "body": [
+      1366,
+      768
+    ],
+    "panel": [
+      623,
+      623
+    ],
+    "input": {
+      "background": "rgba(0, 0, 0, 0)",
+      "shadow": "none",
+      "outline": "rgb(23, 42, 62) none 3px",
+      "colorScheme": "light"
+    },
+    "guides": 0,
+    "video": "http://127.0.0.1:5175/brand/media/login-0c0b83121906.mp4",
+    "brand": "rgba(255, 255, 255, 0.03)",
+    "eye": "text"
+  },
+  {
+    "size": [
+      853,
+      480
+    ],
+    "body": [
+      853,
+      480
+    ],
+    "panel": [
+      402,
+      472
+    ],
+    "input": {
+      "background": "rgba(0, 0, 0, 0)",
+      "shadow": "none",
+      "outline": "rgb(23, 42, 62) none 3px",
+      "colorScheme": "light"
+    },
+    "guides": 0,
+    "video": "http://127.0.0.1:5175/brand/media/login-0c0b83121906.mp4",
+    "brand": "rgba(255, 255, 255, 0.03)",
+    "eye": "text"
+  },
+  {
+    "size": [
+      390,
+      844
+    ],
+    "body": [
+      390,
+      844
+    ],
+    "panel": [
+      623,
+      623
+    ],
+    "input": {
+      "background": "rgba(0, 0, 0, 0)",
+      "shadow": "none",
+      "outline": "rgb(23, 42, 62) none 3px",
+      "colorScheme": "light"
+    },
+    "guides": 0,
+    "video": "http://127.0.0.1:5175/brand/media/login-0c0b83121906.mp4",
+    "brand": "rgba(255, 255, 255, 0.03)",
+    "eye": "text"
+  },
+  {
+    "size": [
+      320,
+      568
+    ],
+    "body": [
+      320,
+      568
+    ],
+    "panel": [
+      472,
+      472
+    ],
+    "input": {
+      "background": "rgba(0, 0, 0, 0)",
+      "shadow": "none",
+      "outline": "rgb(23, 42, 62) none 3px",
+      "colorScheme": "light"
+    },
+    "guides": 0,
+    "video": "http://127.0.0.1:5175/brand/media/login-0c0b83121906.mp4",
+    "brand": "rgba(255, 255, 255, 0.03)",
+    "eye": "text"
+  }
+]

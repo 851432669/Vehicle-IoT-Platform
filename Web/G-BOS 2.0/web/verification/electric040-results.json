@@ -1,0 +1,29 @@
+{
+  "checks": [
+    {
+      "variant": "blue",
+      "color": "#3b82f6",
+      "canvasAnimated": true,
+      "layoutStable": true
+    },
+    {
+      "variant": "indigo",
+      "color": "#6366f1",
+      "canvasAnimated": true,
+      "layoutStable": true
+    }
+  ],
+  "viewports": [
+    1920,
+    1536,
+    1440,
+    1280,
+    1024,
+    390
+  ],
+  "reducedMotion": true,
+  "contextLossFallback": true,
+  "pageErrors": [],
+  "graphicsErrors": [],
+  "loginFlowUnchanged": true
+}

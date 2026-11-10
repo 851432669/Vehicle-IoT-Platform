@@ -1,0 +1,215 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { OBSERVATION_REGIONS } from '@/infrastructure/api/ops/observatory-demo';
+import { GLOBE_LINK_LABELS, type GlobeDemoLink } from '@/infrastructure/api/ops/globe-fleet-demo';
+import type { selectObservation } from '@/application/services/observatory';
+import type { TrafficAlert } from '@/application/services/traffic-alerts';
+import { createGlobeScene, HEADQUARTERS, type GlobeSceneHandle } from './globe-scene';
+
+type TrafficView = ReturnType<typeof selectObservation>;
+
+export function GlobeStage({
+  view,
+  paused,
+  theme,
+  alert,
+  fleet = false,
+  links,
+  onSelectionChange,
+  regionCounts = {}
+}: {
+  view: TrafficView;
+  paused: boolean;
+  theme: string;
+  alert: TrafficAlert;
+  fleet?: boolean;
+  links?: GlobeDemoLink[];
+  onSelectionChange?(id: string): void;
+  regionCounts?: Record<string, number>;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const labels = useRef<HTMLDivElement>(null);
+  const scene = useRef<GlobeSceneHandle | null>(null);
+  const [selected, setSelected] = useState('');
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState('');
+  const settings = useRef({ view, paused, theme, alert, autoRotate, links });
+  settings.current = { view, paused, theme, alert, autoRotate, links };
+
+  useEffect(() => {
+    const element = canvas.current,
+      layer = labels.current;
+    if (!element || !layer) {
+      setFailed('当前浏览器无法创建地球画布。');
+      return;
+    }
+    try {
+      scene.current = createGlobeScene(element, layer, settings.current, {
+        onSelect: (id) => {
+          setSelected(id);
+          onSelectionChange?.(id);
+        },
+        onMap: openMap,
+        onAutoRotateChange: setAutoRotate,
+        onReady: () => setReady(true),
+        onError: (message) => {
+          setFailed(message);
+          scene.current?.dispose();
+          scene.current = null;
+        }
+      });
+    } catch {
+      setFailed('当前浏览器无法绘制地球，请使用下方锚点列表查看模拟流量。');
+    }
+    return () => {
+      scene.current?.dispose();
+      scene.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    scene.current?.update({ view, paused, theme, alert, autoRotate, links });
+  }, [view, paused, theme, alert, autoRotate, links]);
+
+  const headquartersSelected = selected === HEADQUARTERS.id;
+  const selectedData = view.regions.find((region) => region.id === selected);
+  function linkSummary(id: string) {
+    const link = links?.find((item) => item.regionId === id);
+    return link ? `${GLOBE_LINK_LABELS[link.condition]} · ${link.latencyMs === null ? '请求超时' : `${link.latencyMs} ms`}` : '';
+  }
+  function openMap(id: string) {
+    if (window.parent !== window) window.parent.postMessage({ channel: 'traffic-workspace:navigate', target: 'demo-map', node: id }, '*');
+  }
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      if (event.source === window.parent && event.data?.channel === 'traffic-workspace:command' && event.data.action === 'reset-globe')
+        scene.current?.reset();
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, []);
+
+  return (
+    <main className="globe-stage" aria-busy={!ready && !failed}>
+      {failed ? (
+        <div className="globe-fallback" role="status">
+          {failed}
+        </div>
+      ) : (
+        <>
+          <canvas ref={canvas} aria-label="全球车辆锚点与漳州港总部的模拟流量星环，可拖动旋转、滚轮缩放并点击节点拉近" />
+          <div className="globe-labels" ref={labels} aria-hidden="true" />
+          {!ready && (
+            <div className="globe-loading" role="status">
+              <span>LOADING ORBITAL SURVEY</span>
+              <b>载入地表影像与 ISS 轨道模型</b>
+            </div>
+          )}
+        </>
+      )}
+      {!fleet && (
+        <div className="globe-title">
+          <span>FLEET LINKS / 02</span>
+          <h1>全球车辆 · 总部链路</h1>
+          <p>模拟车辆锚点接入漳州港总部，弧线随区域汇总流量呼吸。</p>
+        </div>
+      )}
+      <aside className="globe-regions">
+        <header>
+          {fleet ? '区域车队' : '车辆锚点地区'} <small>模拟</small>
+        </header>
+        {view.regions.map((region, index) => (
+          <button
+            key={region.id}
+            className={selected === region.id ? 'active' : ''}
+            data-link-state={links?.find((link) => link.regionId === region.id)?.condition}
+            aria-pressed={selected === region.id}
+            onClick={() => scene.current?.focus(region.id)}
+          >
+            <span>
+              <i>{String(index + 1).padStart(2, '0')}</i>
+              {region.name}
+              {links && <small className="region-link-status">{linkSummary(region.id)}</small>}
+            </span>
+            <b>
+              {fleet ? (regionCounts[region.id] || 0) : (region.requests / 2).toLocaleString()}
+              <small>{fleet ? ' 辆' : ' req/s'}</small>
+            </b>
+            {!fleet && <em style={{ width: `${view.requests ? (region.requests / view.requests) * 100 : 0}%` }} />}
+          </button>
+        ))}
+        <button
+          className={`hq${headquartersSelected ? ' active' : ''}`}
+          aria-pressed={headquartersSelected}
+          onClick={() => scene.current?.focus(HEADQUARTERS.id)}
+        >
+          <span>
+            <i>HQ</i>
+            {HEADQUARTERS.name}
+          </span>
+          <b>
+            总部<small> 锚点</small>
+          </b>
+        </button>
+      </aside>
+      {!fleet && (
+        <aside className="globe-detail">
+          <span>{headquartersSelected ? 'HEADQUARTERS / 总部锚点' : selectedData ? 'VEHICLE ANCHOR / 区域汇总' : 'GLOBAL FLEET / 全球汇总'}</span>
+          <h2>{headquartersSelected ? HEADQUARTERS.name : (selectedData?.name ?? '全球汇总')}</h2>
+          <strong>
+            {((headquartersSelected ? view.requests : (selectedData?.requests ?? view.requests)) / 2).toLocaleString()}
+            <small>req/s</small>
+          </strong>
+          <p>
+            {headquartersSelected
+              ? '演示近似坐标 118.05°E / 24.45°N，汇总全部模拟车辆链路。'
+              : selectedData
+                ? `占当前筛选流量 ${view.requests ? ((selectedData.requests / view.requests) * 100).toFixed(1) : '—'}%，模拟链路汇入漳州港总部。`
+                : '点击地区节点，镜头拉近并查看该锚点至总部的模拟链路。'}
+          </p>
+          <dl>
+            <div>
+              <dt>{headquartersSelected ? '车辆锚点' : '连接总部'}</dt>
+              <dd>{headquartersSelected ? `${view.regions.length} 个` : '漳州港'}</dd>
+            </div>
+            <div>
+              <dt>{headquartersSelected ? '汇总 P95' : '模拟链路'}</dt>
+              <dd>{headquartersSelected ? `${view.p95Ms ?? '—'} ms` : selectedData ? '1 条' : `${view.regions.length} 条`}</dd>
+            </div>
+            <div>
+              <dt>数据状态</dt>
+              <dd>{view.available ? '模拟采样' : '采集中断'}</dd>
+            </div>
+          </dl>
+          <p className="globe-boundary">
+            {headquartersSelected
+              ? '总部坐标与全部链路均为演示模拟，不表示真实设施或生产数据。'
+              : '弧线表示模拟车辆锚点至总部的汇总流量，不表示真实车辆位置、轨迹或网络路由。'}
+          </p>
+        </aside>
+      )}
+      {!failed && !fleet && (
+        <div className="globe-render-status" aria-hidden="true">
+          <span>EARTH SURVEY · ISS ORBIT</span>
+          <b>真实影像 / 模拟链路</b>
+        </div>
+      )}
+      {!failed && (
+        <div className="globe-controls">
+          {selected && <button onClick={() => openMap(selected)}>进入区域地图</button>}
+          <button onClick={() => scene.current?.zoom(0.1)} aria-label="放大地球">
+            ＋
+          </button>
+          <button onClick={() => scene.current?.zoom(-0.1)} aria-label="缩小地球">
+            －
+          </button>
+          <button aria-pressed={autoRotate} onClick={() => setAutoRotate(!autoRotate)}>
+            {autoRotate ? '暂停自转' : '恢复自转'}
+          </button>
+          <button onClick={() => scene.current?.reset()}>重置视角</button>
+          <span>点击节点 · 继续放大进入区域地图</span>
+        </div>
+      )}
+    </main>
+  );
+}

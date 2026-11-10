@@ -1,2 +1,13 @@
 # Keep shell hooks compatible with Git for Windows.
 scripts/hooks/* text eol=lf
+
+# Unified source and delivery scripts must remain usable on Linux.
+"Web/G-BOS 2.0/backend/**" text=auto eol=lf
+"Web/G-BOS 2.0/web/**" text=auto eol=lf
+"Web/G-BOS 2.0/docs/**" text=auto eol=lf
+.github/** text eol=lf
+deploy/** text=auto eol=lf
+docs/** text=auto eol=lf
+tasks/** text=auto eol=lf
+README.md text eol=lf
+Start-Gbos.ps1 text eol=lf

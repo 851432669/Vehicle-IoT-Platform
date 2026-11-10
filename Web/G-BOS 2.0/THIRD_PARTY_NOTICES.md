@@ -33,3 +33,57 @@
 2026-10-22 / TASK-027：按用户要求先复现[AgentCockpit](https://github.com/levywang/AgentCockpit)原版视觉，引入固定提交65db66cdfdd6ab5d9b4d0e3429ab9d65135fb9ea的MIT前端源码至Web/frontend/src/presentation/reference/agent-cockpit，保留2026 Levy,Wang版权与LICENSE；逐文件哈希与适配说明随目录保存。原Canvas/CSS/五面板直接复用，修改模拟提示并提供隔离浏览器入口与仅视觉控制台；未启动原Go/Wails程序或本机监听。React/react-dom19.2.8（MIT）、esbuild0.27.7（MIT）仅用于构建独立预览，主工程仍Vue；JetBrains Mono5.2.8字体为SIL OFL1.1，许可保存于FONT-LICENSE。字体本地内嵌，构建输出同时保留上游/React/ReactDOM/字体许可。
 
 2026-10-22 / TASK-028：在TASK-027隔离展示基础上增加自有Canvas球面/星环和流量语义适配。原MainStage源码保留，构建衍生版本修改文案、配色及粒子密度；原版产物另存original.html。陆地轮廓使用[Natural Earth公开领域数据](https://www.naturalearthdata.com/about/terms-of-use/)，固定natural-earth-vector提交ca96624a56bd078437bca8184e78163e5039ad19，文件URL/SHA与坐标/点阵处理见Web/frontend/src/shared/assets/maps/source.json及docs/traffic-operations.md；无地图SDK或外部瓦片调用。新缩略图为本地合成流量画面的截图。
+
+## dexter-st / AI Loader
+
+Source: https://uiverse.io/dexter-st/bright-lizard-8 . Used in the G-BOS workbench with scoped names and localized loading text.
+
+MIT License
+
+Copyright (c) 2026 dexter-st
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+## Smooth Generating Loader
+Source: https://uiverse.io/joao-canais/bitter-earwig-55
+
+MIT License
+
+Copyright (c) 2026 dexter-st
+Copyright (c) 2026 joao-canais (João Canais)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+

@@ -1,0 +1,7 @@
+{
+  "serverEnforcedSeconds": 60,
+  "waitedSeconds": 61,
+  "extendedBrowserCookieDoesNotBypass": true,
+  "expiredChallengeStatus": 400,
+  "anonymousDatasetStatus": 401
+}

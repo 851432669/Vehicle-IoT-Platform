@@ -98,3 +98,23 @@ SaaS、基础平台范围和 RuoYi 底座已确认（ADR-002/004/005）。以下
 
 ## 变更流程
 重要技术选择使用 [决策模板](templates/decision.md)，追加到 [决策记录](decisions.md)。候选方案先标记“待确认”；获得确认后记录依据并更新本文件，再实施。
+
+## G-BOS 2.0 本地开发工程（2026-10-28）
+用户明确授权新增Web/G-BOS 2.0目录。新工程复用认证/租户底座，业务代码置于backend/gbos-modules/gbos-business，沿用Controller/Service/Mapper/Domain/BO/VO。Maven坐标org.dromara.gbos2，端口候选8082，数据与密钥使用GBOS2变量。当前为部分实现和编译产物，运行环境、迁移与全功能尚未验收。具体状态见[2.0入口](../Web/G-BOS%202.0/README.md)，版本说明待用户确认后才允许提交推送。
+
+
+## 统一网页装配（TASK-035，2026-11-06）
+
+用户明确要求三个页面统一目录和端口。新增Web/G-BOS 2.0/web：Vue官网/登录构建为静态产物、React工作台由Next提供，并同源装载earth-globe独立模拟大屏；浏览器只使用5175。身份沿用已有GBOS2验证后端的同源BFF/HttpOnly Cookie，不采用官网旧sessionStorage Token。内部后端回环8084及其隔离数据库/Redis保持；原Web/G-BOS 2.0/backend/frontend契约重构与总台工程保留。此变更为网页集成，不改变生产存储/中间件选型。
+
+## G-BOS 2.0 单工程 MVC（2026-11-09，ADR-019）
+
+用户选择将G-BOS 2.0 Java后端整理为单一Maven Spring Boot JAR，按controller/service/mapper/domain/config分包，common保留共享基础设施。实际源码位于P1/Vehicle-IoT-Platform/Web/G-BOS 2.0/backend。沿用MyBatis-Plus与Sa-Token，不改变总台和其他G-BOS工程。网站BFF仍有账号适配、头像和模拟库服务，尚未全部迁入Java。详情见TASK-054。
+
+## 2026-11-09 目录归并结果（TASK-055）
+
+G-BOS 2.0源码唯一位于Vehicle-IoT-Platform/Web/G-BOS 2.0/backend与web；旧总台、旧G-BOS和临时工作区源码已压缩归档。技术架构仍为ADR-019单工程MVC和统一网页BFF，部署配置集中在deploy/local及deploy/production。CAN/VCU和n8n保持独立，不随旧Web目录清理。
+
+## MVC领域子包（2026-11-09，TASK-056）
+
+各层在business/system下按fleet、alarm、telemetry、account、organization等领域对应分包；实体的BO/VO随领域组织，共享工具按用途分组。单工程与Controller→Service→Mapper边界保持，当前单个生产叶子包最多8个Java文件。完整职责见[分包说明](../Web/G-BOS%202.0/docs/后端分包说明.md)。

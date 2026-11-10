@@ -1,0 +1,13 @@
+{
+  "concurrentEdit": [
+    200,
+    200
+  ],
+  "roleCount": 1,
+  "softDeletedNameReusable": true,
+  "duplicateRejected": true,
+  "passwordEndpoint": {
+    "http": 200,
+    "code": 200
+  }
+}

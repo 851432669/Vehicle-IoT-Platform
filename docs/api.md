@@ -89,3 +89,34 @@ batchId 是创建接口返回的 32 位小写十六进制标识；只能访问�
 创建示例：`{"count":2}`；创建回执为 R.data 内的 `{"batchId":"0123456789abcdef0123456789abcdef","count":2,"status":"created"}`，示例标识不能用于真实调用。提交示例：`{"confirmExternalEffects":true}`，仅用于已明确确认真实执行效果的操作，不是默认参数。
 
 错误 code：400 参数/文件；403 权限/租户/执行确认；404 批次归属；503 禁用/配置/缓存；502 旧服务或回执；504 超时。按框架 R.code 判断业务结果，HTTP 状态不等于此业务 code。无自动重试、无执行完成查询接口；submitted 不能标为 completed。
+
+## G-BOS 2.0 本地已编码契约（2026-10-28）
+新增/gbos2/fleet/vehicles、/terminals、/bindings及/gbos2/alarms/{id}、/{id}/handling。接口方法、BO/VO、权限与范围见[2.0API](../Web/G-BOS%202.0/docs/API.md)。报警/资产事务及隔离通过H2测试，HTTP真实登录和生产数据库未验证；完整页面能力不因这些基础接口存在而标为完成。
+
+### G-BOS 2.0 前端接入（2026-10-28）
+前端类型化接入六个已编码业务接口和既有认证入口，未新增后端路径。分页/车辆和终端BO/绑定UTC时间/报警expectedVersion均有契约测试；409重读且不重试写入、401退出和只读按钮控制已通过合成浏览器验证。真实HTTP联调尚未验证。[视图对照](../Web/G-BOS%202.0/docs/前端视图与气泡按钮.md)。
+
+### 车辆台账接口增量（2026-10-28）
+/gbos2/fleet/vehicles扩展筛选，新增详情GET、版本PUT/DELETE、批量import和范围export；权限、BO/VO和限额见[台账契约](../Web/G-BOS%202.0/docs/车辆台账实施说明.md)。V003审计迁移须先应用。SQL/契约与合成UI已验证，真实HTTP/运行库未验证。
+
+## TASK-036：统一网页头像与登录方式（2026-11-06）
+
+统一网页新增同源 GET/POST /api/profile/avatar。使用已有HttpOnly会话，由固定业务后端getInfo确认tenantId/userId；客户端不提交用户或租户编号。GET返回当前用户图片，无头像时307到默认图片；POST为multipart avatar，接受PNG/JPEG/WebP、业务上限512KB，成功200返回版本URL，未登录401、来源不匹配403、文件过大413、类型不合法400。HTTP控制、业务服务、本地仓库分层；非SQL迁移。
+
+/api/gbos/config新增loginMethods能力标识，短信/邮箱默认禁用；仅在真实后端服务和客户端授权配置后启用对应GBOS2开关。新增代理只放行短信/邮箱验证码两个明确路径，不开放通用resource代理。具体说明见[统一网页运行说明](../Web/G-BOS%202.0/web/README.md)。
+
+
+## TASK-037：统一模拟读模型与验证码窗口（2026-11-06）
+
+统一网页BFF在GBOS2_SIMULATION_ENABLED显式启用且当前可信租户/组织存在数据集时，为既有监控查询、运营统计和16个信号入口提供合成事实投影。接口路径及分页信封不变；功能权限来自原getInfo，资源集合由原后端的授权资产/监控查询确认，禁止客户端选择租户或本地文件。未启用、无数据集、非白名单动作继续使用原业务接口，资产及其他写操作不被模拟成成功。
+
+样本范围2026-10-01至2026-11-05，北京时间，每车每天1000条、100辆共360万条；本机文件事实库+预聚合，不是MySQL遥测回填。raw明细最多200条/页，日/月/汇总按原用途投影，充电记录按真实合成样本的充电段识别。大屏仍读取POST /gbos2/monitor/query与/reports/screen，由父页面向受限iframe传递同一快照。
+
+GET /api/gbos/auth/code增加expiresIn=60并签发HttpOnly签名挑战Cookie；POST /auth/login在服务器校验UUID绑定、签名及60秒期限，过期400，不依赖客户端倒计时。独立Java后端原验证码持久化期限未改变；该期限约束适用于统一网页入口。多实例需统一私有签名密钥。详情见[统一站点说明](../Web/G-BOS%202.0/web/README.md)。
+
+
+## TASK-039：5175账号管理同源接口（2026-11-06）
+
+/api/accounts仅管理员可用，会话为HttpOnly gbos2-session，身份与租户来自原生getInfo。GET支持pageNum/pageSize（1~200）及userName/status，默认不传创建日期，返回data.rows/total；GET /{userId}读取原生详情，密码不返回。POST新建、PUT编辑：userId（仅编辑）、userName、nickName、email、phonenumber、status（0/1）、level（admin/viewer）、password（仅新建6~30位）；组织使用创建者可信组织/编辑目标原组织，角色ID由服务器解析固定两类业务角色。PUT /{userId}/password接收password，DELETE /{userId}原生软删除。账号更新/重置/删除撤销被修改用户现有会话；内置管理员和本人账号不允许在此处改权、停用或重置。
+
+统一响应{code:200,data}；HTTP401登录失效、403非管理员/跨租户、400表单或业务拒绝、409两类角色未配置、503不可用。控制器调用账号服务，再由固定原生API适配器持久化；无自动SQL迁移。非管理员车辆POST查询有白名单，写入和原生system管理代理返回403，不能仅靠隐藏菜单限制。版本库不保存会话、密码、私有连接配置。

@@ -1,0 +1,17 @@
+{
+  "singleMavenProject": true,
+  "mainClass": "com.wisdommotor.gbos.GbosApplication",
+  "controllerFilesCompared": 37,
+  "httpMappingsPreserved": true,
+  "productionJavaFiles": 554,
+  "tests": 60,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "removedModules": [
+    "generator",
+    "job",
+    "workflow"
+  ],
+  "redisDatabase": 1
+}

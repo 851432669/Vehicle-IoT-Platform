@@ -1,0 +1,76 @@
+{
+  "loginViewports": [
+    {
+      "width": 1440,
+      "height": 900,
+      "cardHeight": 611.578125
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "cardHeight": 611.578125
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "cardHeight": 541.78125
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "cardHeight": 611.578125
+    },
+    {
+      "width": 360,
+      "height": 640,
+      "cardHeight": 541.78125
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "cardHeight": 469.390625
+    }
+  ],
+  "captchaSeconds": 60,
+  "vehicles": 100,
+  "regions": 6,
+  "baseRecords": 3600000,
+  "reportTotals": {
+    "energy": 3600,
+    "energy-analysis": 3600,
+    "air-usage": 3600,
+    "ac-temperature": 3600000,
+    "charge": 4824,
+    "offline": 100,
+    "today": 100,
+    "running": 3600,
+    "alarm-stat": 6,
+    "driving": 3600
+  },
+  "allSignals": 16,
+  "screenMileageMatches": true,
+  "regionNavigation": true,
+  "repeatNodeClickNavigates": true,
+  "nativeAlarmsMatch": true,
+  "nativeAlarmTotal": 6,
+  "nativePendingAlarms": 6,
+  "selectionKeepsRotation": true,
+  "panels": [
+    {
+      "color": "rgba(3, 18, 33, 0.3)",
+      "blur": "blur(12px)"
+    },
+    {
+      "color": "rgba(3, 18, 33, 0.3)",
+      "blur": "blur(12px)"
+    },
+    {
+      "color": "rgba(3, 18, 33, 0.3)",
+      "blur": "blur(12px)"
+    }
+  ],
+  "concurrentRequests": 20,
+  "maxConcurrentMs": 230,
+  "routes": 58,
+  "errors": []
+}

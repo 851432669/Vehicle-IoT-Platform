@@ -1,0 +1,92 @@
+import { NextRequest, NextResponse } from "next/server";
+import { encryptBody, decryptBody } from "@/server/auth/encryption";
+import { authorizeRequest } from "@/server/auth/access";
+import { SimulationQueryError } from "@/server/simulation/service";
+import { localSimulation } from "@/server/simulation/controller";
+import { CAPTCHA_SECONDS, CAPTCHA_COOKIE, issueChallenge, validChallenge } from "@/server/auth/captcha-window";
+
+export const runtime = "nodejs";
+const cookieName = "gbos2-session";
+
+/** 同源业务代理保留后端状态码、Range和文件响应；目标只能来自服务器配置。 */
+async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const { path } = await context.params;
+  const upstream = process.env.GBOS2_API_URL;
+  if (path.join("/") === "config") return NextResponse.json({ code: 200, data: { enabled: Boolean(upstream), simulation: process.env.GBOS2_SIMULATION_ENABLED === "true" ? {fromDate:"2026-10-01",toDate:"2026-11-05",records:3600000}:null, loginMethods: {sms:process.env.GBOS2_SMS_LOGIN_ENABLED==="true",email:process.env.GBOS2_EMAIL_LOGIN_ENABLED==="true"} } });
+  if (!upstream) return NextResponse.json({ code: "BACKEND_NOT_CONFIGURED", message: "尚未配置 GBOS2_API_URL" }, { status: 503 });
+  if (!( ["auth", "system", "gbos2"].includes(path[0]) || ["resource/sms/code","resource/email/code"].includes(path.join("/")) ) || path.some(part => part === ".." || part.includes("/") || part.includes("\\"))) return new NextResponse(null, { status: 404 });
+  if (!["GET", "HEAD"].includes(request.method)) {
+    const origin = request.headers.get("origin");
+    const expectedOrigin=request.nextUrl.protocol+"//"+request.headers.get("host");
+    if (origin && origin !== expectedOrigin) return new NextResponse(null, { status: 403 });
+  }
+  if(path[0]==="resource"){const key=path[1]==="sms"?"GBOS2_SMS_LOGIN_ENABLED":"GBOS2_EMAIL_LOGIN_ENABLED";if(process.env[key]!=="true")return NextResponse.json({code:"LOGIN_METHOD_DISABLED",message:"该验证码服务尚未开通，请使用账号密码登录"},{status:503});}
+  let endpoint = "/" + path.map(encodeURIComponent).join("/");
+  if (request.method === "GET" && endpoint === "/system/user") endpoint += "/";
+  const headers = new Headers({ "Content-Language": "zh_CN", clientid: process.env.GBOS2_CLIENT_ID || "" });
+  for (const name of ["content-type", "range", "if-range"]) { const value = request.headers.get(name); if (value) headers.set(name, value); }
+  const session = request.cookies.get(cookieName)?.value;
+  if (session) headers.set("Authorization", "Bearer " + session);
+  let body: BodyInit | undefined;
+  // 请求体上限覆盖5MB文件及JSON表单，避免并发上传无界占用内存。
+  const maximumBody=16*1024*1024;
+  if(Number(request.headers.get("content-length")||0)>maximumBody)return NextResponse.json({code:"BODY_TOO_LARGE",message:"单次请求最多16MB"},{status:413});
+  try {
+    const identity = await authorizeRequest(request, endpoint);
+    if (identity instanceof NextResponse) return identity;
+    if (!["GET", "HEAD"].includes(request.method)) {
+      const chunks:Uint8Array[]=[];let size=0;
+      if(request.body){const reader=request.body.getReader();while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maximumBody){await reader.cancel();return NextResponse.json({code:"BODY_TOO_LARGE",message:"单次请求最多16MB"},{status:413});}chunks.push(value);}}
+      const bytes=Buffer.concat(chunks);
+      if (headers.get("content-type")?.includes("application/json")) {
+        let text = bytes.toString("utf8");
+        let payload;
+        try{payload=JSON.parse(text);}catch{return NextResponse.json({code:"JSON_INVALID",message:"请求JSON格式错误"},{status:400});}
+        const simulated = identity && await localSimulation(request, endpoint, payload, identity);
+        if (simulated) return simulated;
+        if (endpoint === "/auth/login") {
+          const credentials = payload;
+          if (!credentials) return NextResponse.json({message:"缺少登录信息"},{status:400});
+          if (!validChallenge(request.cookies.get(CAPTCHA_COOKIE)?.value, String(credentials.uuid || ""))) return NextResponse.json({code:400,message:"验证码已过期，请刷新验证码（有效期60秒）"},{status:400});
+          const grantType=String(credentials.grantType||"password");
+          if(!["password","sms","email"].includes(grantType))return NextResponse.json({message:"不支持的登录方式"},{status:400});
+          if(grantType!=="password"&&process.env[grantType==="sms"?"GBOS2_SMS_LOGIN_ENABLED":"GBOS2_EMAIL_LOGIN_ENABLED"]!=="true")return NextResponse.json({message:"该登录方式暂未开通"},{status:503});
+          text = JSON.stringify({ ...credentials, clientId: process.env.GBOS2_CLIENT_ID, grantType });
+        }
+        if (endpoint === "/auth/login" || endpoint.endsWith("/updatePwd") || endpoint.endsWith("/resetPwd")) {
+          const encrypted = encryptBody(text); body = encrypted.body; headers.set("encrypt-key", encrypted.key);
+        } else body = text;
+      } else body = bytes;
+    }
+    const response = await fetch(upstream.replace(/\/$/, "") + endpoint + request.nextUrl.search, { method: request.method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(30000) });
+    const resultHeaders = new Headers();
+    for (const name of ["content-type", "content-disposition", "content-range", "accept-ranges", "x-content-type-options"]) { const value = response.headers.get(name); if (value) resultHeaders.set(name, value); }
+    resultHeaders.set("Cache-Control", "no-store");
+    let result: NextResponse;
+    const encryptedKey = response.headers.get("encrypt-key");
+    if (encryptedKey || response.headers.get("content-type")?.includes("json") || endpoint === "/auth/login") {
+      const text = await response.text();
+      const value = JSON.parse(encryptedKey ? decryptBody(text, encryptedKey) : text);
+      if (endpoint === "/auth/login" && value.code === 200 && value.data?.access_token) {
+        const token = String(value.data.access_token);
+        delete value.data.access_token;
+        result = NextResponse.json(value, { status: response.status });
+        result.cookies.set(cookieName, token, { httpOnly: true, sameSite: "strict", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: Number(value.data.expire_in) > 0 ? Number(value.data.expire_in) : 7200 });
+      } else result = NextResponse.json(value, { status: response.status });
+      if (endpoint === "/auth/code" && value.code === 200) {
+        value.data.expiresIn = CAPTCHA_SECONDS;
+        result = NextResponse.json(value, { status: response.status });
+        result.cookies.set(CAPTCHA_COOKIE, issueChallenge(String(value.data.uuid || "")), { httpOnly: true, sameSite: "strict", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: CAPTCHA_SECONDS });
+      }
+      if (endpoint === "/auth/login") result.cookies.delete(CAPTCHA_COOKIE);
+      if (response.status === 401 || value.code === 401 || endpoint === "/auth/logout") result.cookies.delete(cookieName);
+    } else result = new NextResponse(response.body, { status: response.status, headers: resultHeaders });
+    result.headers.set("Cache-Control", "no-store");
+    return result;
+  } catch (error) {
+    if(error instanceof SimulationQueryError)return NextResponse.json({code:400,message:error.message},{status:400});
+    return NextResponse.json({ code: "BACKEND_UNAVAILABLE", message: error instanceof Error ? error.message : "业务服务暂时不可用" }, { status: 503 });
+  }
+}
+
+export { proxy as GET, proxy as POST, proxy as PUT, proxy as DELETE, proxy as PATCH, proxy as HEAD };

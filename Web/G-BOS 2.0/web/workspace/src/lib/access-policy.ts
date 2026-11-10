@@ -1,0 +1,74 @@
+/** 当前业务身份只有管理员和只读用户；旧数据范围角色不代表管理员。 */
+export type AccessLevel = "admin" | "viewer";
+export type AccountIdentity = {
+  user: {
+    userId: string | number;
+    tenantId: string;
+    deptId: string | number;
+    userName: string;
+    nickName?: string;
+    deptName?: string;
+    status: string;
+    roles?: { roleKey: string; status: string }[];
+  };
+  permissions?: string[];
+  roles?: string[];
+};
+/** 使用实时用户角色而非浏览器参数或登录时缓存，降权立即生效。 */
+export function accessLevel(identity: AccountIdentity): AccessLevel {
+  return identity.user.roles?.some(
+    (role) =>
+      role.status === "0" &&
+      ["superadmin", "gbos_admin"].includes(role.roleKey),
+  )
+    ? "admin"
+    : "viewer";
+}
+/** 只读身份仅保留车辆、历史、报表和大屏，组织及角色细分暂不开放。 */
+export function canOpenPage(level: AccessLevel, path: string): boolean {
+  if (["/permission/role", "/permission/dept"].includes(path)) return false;
+  if (level === "admin") return true;
+  return (
+    [
+      "/index",
+      "/overview",
+      "/screen/index",
+      "/base/Irregular",
+      "/manageCenter/vehicles",
+      "/info/profile",
+    ].includes(path) ||
+    path.startsWith("/history/") ||
+    path.startsWith("/statement/") ||
+    path.startsWith("/screen/dbcDataQuery/") ||
+    /^\/base\/(energyManage|chargeManage|fault)\//.test(path)
+  );
+}
+/** POST查询也是只读；其他写入和系统管理接口由服务端统一拒绝。 */
+export function viewerRequest(method: string, endpoint: string): boolean {
+  if (method === "GET")
+    return (
+      [
+        "/system/user/getInfo",
+        "/system/user/profile",
+        "/gbos2/monitor/habit",
+        "/gbos2/media/archive",
+      ].includes(endpoint) ||
+      /^\/gbos2\/(assets\/vehicles|media\/[^/]+|events|alarms)\/[^/]+$/.test(
+        endpoint,
+      )
+    );
+  return (
+    method === "POST" &&
+    ([
+      "/gbos2/monitor/query",
+      "/gbos2/assets/vehicles/query",
+      "/gbos2/events/query",
+      "/gbos2/telemetry/playback",
+      "/gbos2/reports/screen",
+    ].includes(endpoint) ||
+      /^\/gbos2\/reports\/[^/]+\/query$/.test(endpoint) ||
+      /^\/gbos2\/telemetry\/signals\/[^/]+\/query$/.test(endpoint) ||
+      /^\/gbos2\/media\/(VIDEO|PHOTO)\/query$/.test(endpoint) ||
+      endpoint === "/gbos2/commands/query")
+  );
+}

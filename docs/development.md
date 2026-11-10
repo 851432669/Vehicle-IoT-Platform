@@ -167,3 +167,20 @@ npm.cmd run dev
 全局 Java 环境、前端 build:prod、完整 36 模块 clean install 与 IDEA Java 21 导入通过；此前 19 项配置/n8n 离线测试与 17 项 n8n 专项/健康检查通过。本次基础平台实际启动、数据库/Redis、31 项经前端代理的登录/角色/双租户用户和缓存验证通过。浏览器端到端、IDEA Debug 交互、独立 TypeScript 检查、车辆/文件/业务扩展隔离未验证，不把基础用户范围扩大为完整 SaaS 验收。
 
 本地构建日志和原环境备份在 .local/，不入库；源码、锁文件、许可证和文档未暂存、提交或推送。
+
+## G-BOS 2.0 当前启动入口（2026-11-09）
+
+仅适用于本次统一网站的实际后端：E:/Projects/IDEA_Projects/P1/Vehicle-IoT-Platform/Web/G-BOS 2.0/backend/pom.xml。
+IDEA打开此单工程，SDK21，运行com.wisdommotor.gbos.GbosApplication，模块gbos-backend；本机私有配置名G-BOS 2.0 - Local。
+先在统一web目录运行scripts/prepare-idea-backend.ps1，再在IDEA运行。网站5175，Java8084，MySQL23308/gbos2_task043，Redis26381/DB1。
+构建使用上级build.ps1或mvn package，产物target/gbos-backend.jar；完整运行变量见backend/README.md。这里不改动此前总台和旧站的启动方法。
+
+## TASK-055 当前唯一开发入口
+
+旧gbos2-review与旧Web/backend、Web/frontend、Web/G-BOS工程已按用户清单归档清理。
+使用E:/Projects/IDEA_Projects/P1/Vehicle-IoT-Platform/Web/G-BOS 2.0/backend/pom.xml；项目根运行Start-Gbos.ps1。
+Docker依赖位于deploy/local，项目名gbos，容器gbos-mysql和gbos-redis。其余历史路径以旧任务记录为准。
+
+## TASK-056分包后的缓存配置
+
+IDEA主类和模块不变，刷新项目即可看到领域子包。本机私有IDEA/JAR配置及配置示例现使用GBOS2_REDIS_DATABASE=2，避免旧完整类名缓存；DB0/DB1保留，不执行flush。当前运行包已更新，需要重新登录。

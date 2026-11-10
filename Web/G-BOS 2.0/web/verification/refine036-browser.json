@@ -1,0 +1,21 @@
+{
+  "heroActionsRemoved": true,
+  "mergedMenus": true,
+  "catalogDeleted": true,
+  "transparentChineseLogin": true,
+  "referenceSubmitAnimation": true,
+  "phoneEmailCapabilities": true,
+  "actualCaptchaLogin": true,
+  "osmTilesLoaded": true,
+  "coincidentVehicles": 5,
+  "checkboxSingleLabel": true,
+  "globeLogo": true,
+  "rightFont": "14px",
+  "avatarUploadAndReload": true,
+  "profileReset": true,
+  "accountInfo": true,
+  "routes": 58,
+  "passwordMismatch": true,
+  "mobile": true,
+  "errors": []
+}
