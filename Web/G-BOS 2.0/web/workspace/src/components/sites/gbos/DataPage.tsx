@@ -52,14 +52,12 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
     const controller = new AbortController();
     const key = reportCacheKey(endpoint, { page, pageSize: limit, filters: applied });
     const cached = key ? reportPages.read(key) : undefined;
-    if (cached) {
-      setRemote(cached); loaded.current?.(cached.rows); setError(""); setLoadedKey(queryKey);
-      return;
-    }
     const generation = reportPages.generation;
-    queryPage(endpoint, { page, pageSize: limit, filters: applied }, controller.signal).then(result => {
+    // 缓存和网络结果共用异步更新，命中缓存不延长快照有效期。
+    const request = cached ? Promise.resolve(cached) : queryPage(endpoint, { page, pageSize: limit, filters: applied }, controller.signal);
+    request.then(result => {
       if (controller.signal.aborted) return;
-      if (key) reportPages.write(key, result, generation);
+      if (key && !cached) reportPages.write(key, result, generation);
       setRemote(result); loaded.current?.(result.rows); setError(""); setLoadedKey(queryKey);
     }).catch(failure => {
       if (controller.signal.aborted) return;
