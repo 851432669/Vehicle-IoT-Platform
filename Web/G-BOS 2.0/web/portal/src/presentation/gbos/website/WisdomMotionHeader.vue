@@ -34,7 +34,7 @@
       <router-link to="/#company-products" @click="close">车型展示</router-link>
       <router-link to="/#company-strengths" @click="close">专业服务</router-link>
       
-      <router-link class="wmx-login" to="/login" @click="close">G-BOS 登录 <span aria-hidden="true">↗</span></router-link>
+      <router-link class="wmx-login" to="/login" @pointerenter="preloadLogin" @focus="preloadLogin" @click="close">G-BOS 登录 <span aria-hidden="true">↗</span></router-link>
       <div v-if="open" id="wmx-product-menu" class="wmx-mega" @pointerenter="cancelClose">
         <div class="wmx-mega-intro">
           <small>EXPLORE WISDOM MOTOR</small>
@@ -80,6 +80,11 @@ const triggers: Partial<Record<VehicleCategory, HTMLButtonElement>> = {};
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listed = computed(() => (open.value ? searchVehicles('', open.value) : []));
 const selectedCategory = computed(() => vehicleCategories.find((category) => category.id === open.value));
+
+/** 指向登录入口才预取页面代码，减少点击后的等待，不读取任何账号数据。 */
+function preloadLogin() {
+  void import('@/presentation/gbos/WisdomLogin.vue').catch(() => undefined);
+}
 
 function setTrigger(id: VehicleCategory, element: unknown) {
   if (element instanceof HTMLButtonElement) triggers[id] = element;

@@ -10,6 +10,7 @@ import { GbosSelect } from "./GbosSelect";
 import { GbosDateRange } from "./GbosDateRange";
 import { BusinessCharts } from "./BusinessCharts";
 import { filterRows, initialFilters } from "./tableModel";
+import { reportCacheKey, reportPages } from "./report-cache";
 
 export type PageAction = { label: string; primary?: boolean; danger?: boolean; disabled?: boolean; onClick?: () => void };
 export type DataPageProps = {
@@ -49,9 +50,16 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   useEffect(() => {
     if (!backend || !endpoint) return;
     const controller = new AbortController();
-
+    const key = reportCacheKey(endpoint, { page, pageSize: limit, filters: applied });
+    const cached = key ? reportPages.read(key) : undefined;
+    if (cached) {
+      setRemote(cached); loaded.current?.(cached.rows); setError(""); setLoadedKey(queryKey);
+      return;
+    }
+    const generation = reportPages.generation;
     queryPage(endpoint, { page, pageSize: limit, filters: applied }, controller.signal).then(result => {
       if (controller.signal.aborted) return;
+      if (key) reportPages.write(key, result, generation);
       setRemote(result); loaded.current?.(result.rows); setError(""); setLoadedKey(queryKey);
     }).catch(failure => {
       if (controller.signal.aborted) return;
@@ -80,9 +88,10 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   function query() {
     if(filters.some(field => field.kind === "range" && values[field.label + ":from"] && values[field.label + ":to"] && values[field.label + ":from"] > values[field.label + ":to"])) { notify("结束日期不能早于开始日期"); return; }
     // 每次主动查询都有独立版本，同条件重查也准确显示请求等待状态。
+    reportPages.clear();
     setApplied({ ...values }); setPage(1); setRevision(value => value + 1); onSelectionChange?.([]);
   }
-  function reset() { setValues(initialFilters(filters)); setApplied(initialFilters(filters)); setPage(1); setRevision(value => value + 1); onSelectionChange?.([]); }
+  function reset() { reportPages.clear(); setValues(initialFilters(filters)); setApplied(initialFilters(filters)); setPage(1); setRevision(value => value + 1); onSelectionChange?.([]); }
   /** 导出使用服务端全部筛选页；失败时不下载一份伪空文件。 */
   async function exportRows() {
     try {
