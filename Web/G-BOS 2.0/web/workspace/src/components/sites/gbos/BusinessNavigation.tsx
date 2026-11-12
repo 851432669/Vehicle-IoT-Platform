@@ -6,6 +6,7 @@ import { MenuMorph } from "./MenuMorph";
 import { type NavGroup, type NavItem } from "./data";
 
 import { navigationFor, useAccess } from "./AccessContext";
+import { preloadPage } from "./preload-page";
 
 type Entry = { title: string; path?: string; children?: Entry[] };
 /** 从原功能目录生成菜单，保留所有入口和原有层级。 */
@@ -25,7 +26,7 @@ function MenuBranch({ items, route, navigate }: { items: Entry[]; route: string;
   const [left, setLeft] = useState(false);
   return <div className="business-menu" role="menu">{items.map(item => {
     const Icon = iconFor(item.title), expanded = active === item.title, selected = contains(item, route);
-    const open = (element: HTMLElement) => { setActive(item.title); setLeft(element.getBoundingClientRect().right + 230 > window.innerWidth); };
+    const open = (element: HTMLElement) => { if (item.path) preloadPage(item.path); setActive(item.title); setLeft(element.getBoundingClientRect().right + 230 > window.innerWidth); };
     return <div className="business-menu-entry" key={item.title} onMouseEnter={event => open(event.currentTarget)} onMouseLeave={() => setActive("")}>
       <button role="menuitem" className={expanded || selected ? "menu-highlight" : ""} aria-current={item.path === route ? "page" : undefined} aria-haspopup={item.children ? "menu" : undefined} aria-expanded={item.children ? expanded : undefined} onFocus={event => open(event.currentTarget)} onClick={event => item.path ? navigate(item.path) : open(event.currentTarget)}><Icon size={18}/><span>{item.title}</span>{item.children && <ChevronRight className="menu-chevron" size={14}/>}</button>
       {item.children && expanded && <div className={"business-flyout" + (left ? " opens-left" : "")}><MenuBranch items={item.children} route={route} navigate={navigate}/></div>}

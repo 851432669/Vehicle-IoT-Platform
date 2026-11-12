@@ -33,7 +33,8 @@ export function BackendAlarm({ notify }: { notify: (message: string) => void }) 
   ]} renderCell={(row, column) => column.label === "处理状态" ? labels[String(row.处理状态)] || row.处理状态 : column.label === "操作" && writable && ["UNPROCESSED","PROCESSING"].includes(String(row.处理状态)) ? <button className="text-link" onClick={() => { setEditing(row); setTarget(row.处理状态 === "PROCESSING" ? "HANDLED" : "PROCESSING"); setReason(""); setError(""); }}>处置</button> : undefined} />
     {editing && <GbosDialog title="报警处置" onClose={() => setEditing(null)} onSave={saving ? undefined : handle}>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <DialogField label="处理状态"><select value={target} onChange={event => setTarget(event.target.value)}>{(editing.处理状态 === "PROCESSING" ? ["HANDLED"] : ["PROCESSING","IGNORED","FALSE_POSITIVE"]).map(value => <option key={value} value={value}>{labels[value]}</option>)}</select></DialogField>
+      <DialogField label="处理状态">{editing.处理状态 === "PROCESSING" ? <input aria-label="处理状态" value="已处理" readOnly /> : <select value={target} onChange={event => setTarget(event.target.value)}>{["PROCESSING","IGNORED","FALSE_POSITIVE"].map(value => <option key={value} value={value}>{labels[value]}</option>)}</select>}</DialogField>
+      <p className="data-note">{editing.处理状态 === "PROCESSING" ? "当前报警正在处理中，本次操作将完成处置并标记为已处理。" : "未处理报警可开始处理、忽略或标记为误报；开始处理后可完成处置。"}</p>
       <DialogField label="处理原因"><textarea value={reason} onChange={event => setReason(event.target.value)} required maxLength={1000} /></DialogField>
     </GbosDialog>}
   </>;

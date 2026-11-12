@@ -56,6 +56,7 @@
         id="company-products"
         ref="gallery"
         class="wmx-gallery"
+        tabindex="0"
         @keydown.left.prevent="selectVehicle(Math.max(0, activeVehicle - 1))"
         @keydown.right.prevent="selectVehicle(Math.min(models.length - 1, activeVehicle + 1))"
         aria-labelledby="wmx-gallery-title"
@@ -125,6 +126,7 @@
                 v-for="(model, index) in models"
                 :key="model.id"
                 type="button"
+                :class="{ 'is-active': activeVehicle === index }"
                 :aria-pressed="activeVehicle === index"
                 @click="selectVehicle(index)"
               >
@@ -132,7 +134,7 @@
                 >{{ model.shortName }}
               </button>
             </div>
-            <span class="wmx-gallery-hint">{{ desktopGallery ? '继续滚动，切换车型' : '左右滑动，探索车型' }} <b aria-hidden="true">→</b></span>
+            <span class="wmx-gallery-hint">左右按键切换车型 · 下滑浏览专业服务 <b aria-hidden="true">↓</b></span>
           </div>
           <div
             class="wmx-gallery-progress"
@@ -162,13 +164,7 @@
           <h2 id="wmx-scene-title">车行的每一程，<br />都有人守护。</h2>
           <div>
             <p>专业，不止写在参数里。它藏在每一次细致检查、每一次及时回应，也藏在车辆重新出发时，那份看得见的安心。</p>
-            <a
-              class="wmx-text-link"
-              href="https://www.wailik.com.hk/en/authorized-products/wisdom-motor-24-plus-1-pure-electric-power-medium-sized-bus/"
-              target="_blank"
-              rel="noopener noreferrer"
-              >了解车辆保修服务 <span>↗</span></a
-            >
+            <span class="wmx-service-label">了解车辆保修服务</span>
           </div>
         </div>
         <div class="wmx-scene-facts wmx-shell wmx-reveal">

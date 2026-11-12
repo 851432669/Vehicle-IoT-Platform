@@ -9,6 +9,7 @@ import 'lenis/dist/lenis.css';
 
 gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
 
+/** 官网入场与车型横向浏览；竖向滚动始终用于浏览页面。 */
 export function useWisdomMotion(count: number) {
   const page = ref<HTMLElement>();
   const hero = ref<HTMLElement>();
@@ -22,7 +23,6 @@ export function useWisdomMotion(count: number) {
   const desktopGallery = ref(false);
   let context: gsap.Context | undefined;
   let media: gsap.MatchMedia | undefined;
-  let galleryTrigger: ScrollTrigger | undefined;
   let lenis: Lenis | undefined;
   let refreshFrame = 0;
 
@@ -30,6 +30,7 @@ export function useWisdomMotion(count: number) {
   const cards = () => Array.from(galleryTrack.value?.querySelectorAll<HTMLElement>('.wmx-vehicle') || []);
   const distance = () => Math.max(0, (galleryTrack.value?.scrollWidth || 0) - (galleryViewport.value?.clientWidth || 0));
 
+  /** 横向位置只更新车型索引，不再绑定页面滚动进度。 */
   function updateGallery(offset: number) {
     const viewport = galleryViewport.value;
     if (!viewport) return;
@@ -64,18 +65,14 @@ export function useWisdomMotion(count: number) {
     galleryProgress.value = clamp(offset / Math.max(1, distance()));
   }
 
+  /** 左右按钮/方向键切车，保持页面当前的竖向位置。 */
   function selectVehicle(index: number) {
     const viewport = galleryViewport.value;
     const card = cards()[index];
-    if (!viewport || !card) return;
+    if (!viewport || !card || index < 0 || index >= count) return;
     const target = Math.max(0, card.offsetLeft + card.offsetWidth / 2 - viewport.clientWidth / 2);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (desktopGallery.value && galleryTrigger) {
-      const progress = clamp(target / Math.max(1, distance()));
-      const top = galleryTrigger.start + (galleryTrigger.end - galleryTrigger.start) * progress;
-      if (lenis && !reduced) lenis.scrollTo(top, { duration: 1.05 });
-      else window.scrollTo({ top, behavior: 'instant' });
-    } else if (reduced) {
+    if (reduced) {
       viewport.scrollTo({ left: target, behavior: 'instant' });
     } else {
       const restoreSnap = () => {
@@ -106,19 +103,23 @@ export function useWisdomMotion(count: number) {
     const viewport = galleryViewport.value,
       card = cards()[index];
     const offset = Math.max(0, card.offsetLeft + card.offsetWidth / 2 - viewport.clientWidth / 2);
-    const top =
-      desktopGallery.value && galleryTrigger
-        ? galleryTrigger.start + (galleryTrigger.end - galleryTrigger.start) * (index ? clamp(offset / Math.max(1, distance())) : 0)
-        : gallery.value.getBoundingClientRect().top + window.scrollY;
+    const top = gallery.value.getBoundingClientRect().top + window.scrollY;
     if (lenis) lenis.scrollTo(top, { immediate: true, force: true });
     else window.scrollTo({ top, behavior: 'instant' });
-    if (!desktopGallery.value) viewport.scrollTo({ left: offset, behavior: 'instant' });
+    viewport.scrollTo({ left: offset, behavior: 'instant' });
+    updateGallery(offset);
     ScrollTrigger.update();
   }
 
+  /** 图片布局完成后合并刷新，避免重复计算滚动动画。 */
   function scheduleRefresh() {
     cancelAnimationFrame(refreshFrame);
     refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh());
+  }
+
+  /** 各尺寸共用横向位置监听，按钮动画期间同步车型与进度。 */
+  function onGalleryScroll() {
+    updateGallery(galleryViewport.value?.scrollLeft || 0);
   }
 
   onMounted(async () => {
@@ -212,25 +213,6 @@ export function useWisdomMotion(count: number) {
             scrollTrigger: { trigger: hero.value, start: 'top top', end: 'bottom top', scrub: true }
           });
 
-          if (count > 1 && gallery.value && galleryStage.value && galleryViewport.value && galleryTrack.value && distance() > 4) {
-            const tween = gsap.to(galleryTrack.value, {
-              x: () => -distance(),
-              ease: 'none',
-              scrollTrigger: {
-                trigger: gallery.value,
-                start: 'top top',
-                end: () => `+=${Math.max(distance() * 1.08, window.innerHeight * 1.25)}`,
-                pin: galleryStage.value,
-                scrub: 0.5,
-                anticipatePin: 1,
-                invalidateOnRefresh: true,
-                onUpdate: (self) => updateGallery(self.progress * distance()),
-                onRefresh: (self) => updateGallery(self.progress * distance())
-              }
-            });
-            galleryTrigger = tween.scrollTrigger;
-          }
-
           const image = page.value?.querySelector<HTMLElement>('.wmx-hero-media img');
           const pin = heroPin.value;
           if (image && pin) {
@@ -249,32 +231,28 @@ export function useWisdomMotion(count: number) {
             pin.addEventListener('pointerleave', reset);
             return () => {
               desktopGallery.value = false;
-              galleryTrigger = undefined;
               pin.removeEventListener('pointermove', follow);
               pin.removeEventListener('pointerleave', reset);
             };
           }
           return () => {
             desktopGallery.value = false;
-            galleryTrigger = undefined;
           };
         });
 
         media.add('(max-width: 900px), (prefers-reduced-motion: reduce)', () => {
           desktopGallery.value = false;
-          const viewport = galleryViewport.value;
-          if (!viewport) return;
-          const onScroll = () => updateGallery(viewport.scrollLeft);
-          viewport.addEventListener('scroll', onScroll, { passive: true });
-          onScroll();
-          return () => viewport.removeEventListener('scroll', onScroll);
         });
       }, page.value);
 
+      galleryViewport.value?.addEventListener('scroll', onGalleryScroll, { passive: true });
+      onGalleryScroll();
       window.addEventListener('wisdom-gallery-navigate', navigateGallery);
       navigateGallery();
       const images = Array.from(page.value.querySelectorAll('img'));
-      void Promise.allSettled(images.map((image) => image.decode())).then(scheduleRefresh);
+      // 不主动decode懒加载图片，防止进入首页就下载所有车型大图。
+      void Promise.allSettled(images.filter(image => image.complete || image.loading !== 'lazy').map(image => image.decode())).then(scheduleRefresh);
+      page.value.addEventListener('load', scheduleRefresh, true);
       void document.fonts?.ready.then(scheduleRefresh);
       window.addEventListener('load', scheduleRefresh, { once: true });
     } catch {
@@ -290,6 +268,8 @@ export function useWisdomMotion(count: number) {
     cancelAnimationFrame(refreshFrame);
     window.removeEventListener('wisdom-gallery-navigate', navigateGallery);
     window.removeEventListener('load', scheduleRefresh);
+    page.value?.removeEventListener('load', scheduleRefresh, true);
+    galleryViewport.value?.removeEventListener('scroll', onGalleryScroll);
     media?.revert();
     context?.revert();
     if (galleryViewport.value) {
@@ -297,7 +277,6 @@ export function useWisdomMotion(count: number) {
       galleryViewport.value.style.scrollSnapType = '';
     }
     lenis = undefined;
-    galleryTrigger = undefined;
   });
 
   return { page, hero, heroPin, gallery, galleryStage, galleryViewport, galleryTrack, activeVehicle, galleryProgress, desktopGallery, selectVehicle };
