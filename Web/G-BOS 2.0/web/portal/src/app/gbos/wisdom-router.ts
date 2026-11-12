@@ -11,7 +11,7 @@ export default createRouter({
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ],
   scrollBehavior(to, _from, saved) {
-    // 固定展廊由组件根据实际滚动区间定位，避免路由再叠加导航栏偏移。
+    // 展廊组件同时定位页面和车型，避免路由再叠加导航栏偏移。
     if (to.path === '/' && (to.hash === '#company-products' || to.hash.startsWith('#vehicle-'))) {
       window.dispatchEvent(new Event('wisdom-gallery-navigate'));
       return false;

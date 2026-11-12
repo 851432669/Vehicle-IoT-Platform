@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { DemoRow } from "./data";
+import { reportPages } from "./report-cache";
 
 export type BusinessPage = { rows: DemoRow[]; total: number; page: number; pageSize: number; summary?: Record<string, unknown> };
 export type BusinessQuery = { page: number; pageSize: number; filters: Record<string, string> };
@@ -11,11 +12,11 @@ let departmentChoices: Record<string, unknown>[] = [];
 let roleChoices: Record<string, unknown>[] = [];
 
 /** 后端模式由运行时配置决定，配置失败不自动把服务端错误伪装为模拟成功。 */
-export function setBackendMode(value: boolean) { enabled = value; subscribers.forEach(listener => listener()); }
+export function setBackendMode(value: boolean) { if (enabled !== value) reportPages.clear(); enabled = value; subscribers.forEach(listener => listener()); }
 /** React订阅运行时模式，确保异步读取配置后所有表格重新取数。 */
 export function useBackendMode() { return useSyncExternalStore(listener => { subscribers.add(listener); return () => { subscribers.delete(listener); }; }, () => enabled, () => false); }
 /** 使登录/退出前尚未结束的请求失效，防止跨账号晚到结果污染页面。 */
-export function changeSession() { sessionVersion++; departmentChoices=[]; roleChoices=[]; window.dispatchEvent(new Event("gbos2:session")); }
+export function changeSession() { sessionVersion++; reportPages.clear(); departmentChoices=[]; roleChoices=[]; window.dispatchEvent(new Event("gbos2:session")); }
 /** 请求边界保留状态码，区分登录失效、会话切换和业务失败。 */
 export class BusinessApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -31,8 +32,11 @@ async function apiEnvelope<T>(path: string, method = "GET", payload?: unknown, s
   const response = await fetch((path === "/accounts" || path.startsWith("/accounts/") || path.startsWith("/accounts?") ? "/api" : "/api/gbos") + path, { method, headers: payload instanceof FormData ? {} : { "Content-Type": "application/json" }, body: payload === undefined ? undefined : payload instanceof FormData ? payload : JSON.stringify(payload), credentials: "same-origin", cache: "no-store", signal });
   const value = await response.json();
   if (version !== sessionVersion) throw new BusinessApiError("会话已变化，请重新操作", 0);
-  if (response.status === 401 || value.code === 401) { sessionVersion++; window.dispatchEvent(new Event("gbos2:expired")); window.location.assign("/login"); }
+  if (response.status === 401 || value.code === 401) { sessionVersion++; reportPages.clear(); window.dispatchEvent(new Event("gbos2:expired")); window.location.assign("/login"); }
+  if (response.status === 403 || value.code === 403) reportPages.clear();
   if (!response.ok || value.code !== 200) throw new BusinessApiError(value.message || value.msg || `请求未完成（${response.status}）`, response.status === 200 ? Number(value.code) : response.status);
+  // POST查询不算写操作；真正操作成功后使报表快照失效。
+  if (method !== "GET" && method !== "HEAD" && !path.split("?")[0].endsWith("/query")) reportPages.clear();
   return value as T;
 }
 
