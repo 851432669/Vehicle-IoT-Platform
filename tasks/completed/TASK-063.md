@@ -1,6 +1,8 @@
 # TASK-063 官网导航、车型滚动与工作台加载
 
-日期：2026-11-12，Asia/Shanghai。状态：已完成（本地源码、生产构建与浏览器验证；未发布云端）。
+日期：2026-11-12，Asia/Shanghai。状态：已完成（0.1.3已部署云端并通过公网验收）。
+
+以下为发布前开发记录，最终上线结果见末尾云端回执。
 
 用户要求：减少官网上栏留白；下滑车型区域时继续进入专业服务，仅左右按键切车；优化反复等待；解释报警处置的单一选项。
 
@@ -49,3 +51,17 @@ Windows手动--webpack构建/开发模式遇到Next manifest错误，项目默�
 ### 发布前CI修正
 
 PR #30首轮43151564592后端与部署工具通过，前端在eslint的set-state-in-effect规则失败，未合并/部署。将缓存命中与网络查询统一经Promise异步处理，命中不重写TTL；本地相关eslint与5项缓存单测通过，随后重跑完整CI。
+
+## 云端发布回执（2026-11-12）
+
+PR #30→#31、Release 43153500225完整检查和镜像扫描通过；0.1.3（531b67d90129068a8cffc7ced3b880bceea8f083）已备份并部署，公网车型点击/自然滚动、四档布局、真实登录/100车/地图、报表缓存与主动刷新、7项匿名边界通过，无页面脚本错误。数据库不迁移，账号与COS定时备份保留，0.1.2回退指针与数据库备份摘要已核对。
+
+- 任务PR：https://github.com/851432669/Vehicle-IoT-Platform/pull/30；最新head 6a6049c5355ee61c53569cadc7618c36b8df545f的CI 43152886631通过，squash合dev为f8e711d73c4fdbc9a557d58e276bf3fbc54b9116，附注dev-r0016。
+- 发布PR：https://github.com/851432669/Vehicle-IoT-Platform/pull/31；CI 43153223829通过，merge commit为531b67d90129068a8cffc7ced3b880bceea8f083，附注v0.1.3。Release 43153500225全部通过。
+- 正式版：https://github.com/851432669/Vehicle-IoT-Platform/releases/tag/v0.1.3；网站：https://wisdommotorg-bos.cloud-ip.cc/。
+- 普通Git传输连接不稳定时使用GitHub API上传同一两文件修正，完整树5024fd856c79ef33da6cebfebad5bc15804d68a9与本地6c2f01f一致；任务引用快进且禁止强推。所有变更仍经PR/CI；未修改工作区角色或跳过检查。附注标签通过GitHub标签接口创建，没有移动旧标签。
+- 已校验artifact摘要、各发布文件和镜像digest。部署ID 531b67d90129068a8cffc7ced3b880bceea8f083-43153500225-1；发布前数据库备份20261112T051914Z-3495592校验OK；previous仍为fa6087f6ed2058339825377b9783320c897acd23-42774064598-1。MySQL、Redis、后端和网页健康，备份timer active/enabled。
+- 真实浏览器：1920/1440/1024/375无横向溢出且上栏贴顶；车型第7/4/9/1款点击、下一款及自然下滑通过；取消保修外跳；真实登录100辆车；同源地图正常；报表返回不重复查询（offline总2次含主动刷新，today 1次）；无pageerror。7项公开边界通过，监控/账号匿名401、actuator/docs 404。
+- 本机忽略目录回执：.local/runtime/deployment/task063-live-verification.json、task063-deployment-verification.json、task063-live-portal.png、public-boundary-verification.json及本次私有deploy日志。未把凭据或业务数据上传Git。
+
+限制：保留13项既有lint warning及两项已批准后端Spring限期适用性评估；未改后端树、数据库、账号、COS、CAN/VCU/n8n。未重复生成数据或变更SQL。公网验收使用本机浏览器，其他实体机器及跨境线路速度仍需用户复测，不能保证固定加载时间。部署/回滚均不自动倒序迁移数据库。
