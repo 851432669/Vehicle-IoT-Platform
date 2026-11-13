@@ -10,7 +10,7 @@ import { GbosSelect } from "./GbosSelect";
 import { GbosDateRange } from "./GbosDateRange";
 import { BusinessCharts } from "./BusinessCharts";
 import { filterRows, initialFilters } from "./tableModel";
-import { reportCacheKey, reportPages } from "./report-cache";
+import { reportCacheKey, reportCacheTtl, reportPages } from "./report-cache";
 
 export type PageAction = { label: string; primary?: boolean; danger?: boolean; disabled?: boolean; onClick?: () => void };
 export type DataPageProps = {
@@ -25,15 +25,21 @@ export type DataPageProps = {
 export function DataPage({ title, filters = [], columns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded }: DataPageProps) {
   const backend = useBackendMode();
   const endpoint = featureEndpoint(title);
-  const [remote, setRemote] = useState<BusinessPage>({ rows: [], total: 0, page: 1, pageSize });
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
-  const [loadedKey, setLoadedKey] = useState("");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(pageSize);
   const [more, setMore] = useState(false);
   const [values, setValues] = useState(() => initialFilters(filters));
   const [applied, setApplied] = useState<Record<string, string>>(()=>initialFilters(filters));
+  const [initialQueryKey] = useState(() => JSON.stringify([endpoint,1,pageSize,applied,0]));
+  const [initialSnapshot] = useState<BusinessPage|undefined>(() => {
+    if (!endpoint) return undefined;
+    const key=reportCacheKey(endpoint,{page:1,pageSize,filters:applied});
+    return key ? reportPages.read(key) ?? reportPages.readStale(key) : undefined;
+  });
+  const [remote, setRemote] = useState<BusinessPage>(() => initialSnapshot ?? { rows: [], total: 0, page: 1, pageSize });
+  const [loadedKey, setLoadedKey] = useState(() => initialSnapshot ? initialQueryKey : "");
   const [hidden, setHidden] = useState<string[]>([]);
   const [picker, setPicker] = useState(false);
   const [full, setFull] = useState(false);
@@ -43,6 +49,9 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   const loaded = useRef(onRowsLoaded);
   useEffect(() => { loaded.current = onRowsLoaded; }, [onRowsLoaded]);
   useEffect(() => {
+    if (initialSnapshot && loaded.current) loaded.current(initialSnapshot.rows);
+  }, [initialSnapshot]);
+  useEffect(() => {
     const refresh = () => setRevision(value => value + 1);
     window.addEventListener("gbos2:datachange", refresh);
     return () => window.removeEventListener("gbos2:datachange", refresh);
@@ -51,21 +60,24 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
     if (!backend || !endpoint) return;
     const controller = new AbortController();
     const key = reportCacheKey(endpoint, { page, pageSize: limit, filters: applied });
-    const cached = key ? reportPages.read(key) : undefined;
+    // 仅组件首次挂载读取缓存；页内翻页和筛选始终请求，避免静默沿用旧页状态。
+    const cached = queryKey === initialQueryKey && key ? reportPages.read(key) : undefined;
+    const stale = queryKey === initialQueryKey && key && !cached ? reportPages.readStale(key) : undefined;
+    if (cached) return;
     const generation = reportPages.generation;
-    // 缓存和网络结果共用异步更新，命中缓存不延长快照有效期。
-    const request = cached ? Promise.resolve(cached) : queryPage(endpoint, { page, pageSize: limit, filters: applied }, controller.signal);
-    request.then(result => {
+    queryPage(endpoint, { page, pageSize: limit, filters: applied }, controller.signal).then(result => {
       if (controller.signal.aborted) return;
-      if (key && !cached) reportPages.write(key, result, generation);
+      if (key) reportPages.write(key, result, generation, reportCacheTtl(endpoint));
       setRemote(result); loaded.current?.(result.rows); setError(""); setLoadedKey(queryKey);
     }).catch(failure => {
       if (controller.signal.aborted) return;
-      setRemote({ rows: [], total: 0, page, pageSize: limit }); loaded.current?.([]);
+      if (!stale) {
+        setRemote({ rows: [], total: 0, page, pageSize: limit }); loaded.current?.([]);
+      }
       setError(failure instanceof Error ? failure.message : "查询失败"); setLoadedKey(queryKey);
     });
     return () => controller.abort();
-  }, [backend, endpoint, page, limit, applied, revision, queryKey]);
+  }, [backend, endpoint, page, limit, applied, revision, queryKey, initialQueryKey]);
   const source = backend ? loadedKey !== queryKey ? [] : onRowsLoaded ? rows : remote.rows : rows;
   const filtered = backend ? source : filterRows(source, filters, applied, columns);
   const total = backend ? remote.total : filtered.length;

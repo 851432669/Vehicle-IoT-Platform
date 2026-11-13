@@ -200,8 +200,8 @@
 import WisdomMotionHeader from './WisdomMotionHeader.vue';
 import { useWisdomMotion } from './useWisdomMotion';
 import { publicVehicles } from '@/infrastructure/gbos/vehicle-catalog';
-import heroImage from '@/shared/gbos/vehicles/wisdom-24-electric-overview.jpg';
-import serviceImage from '@/shared/gbos/vehicles/wisdom-service-warranty.jpg';
+import heroImage from '@/shared/gbos/vehicles/wisdom-24-electric-overview.webp';
+import serviceImage from '@/shared/gbos/vehicles/wisdom-service-warranty.webp';
 import electric19 from '@/shared/gbos/vehicles/wisdom-19-electric.webp';
 import range19 from '@/shared/gbos/vehicles/wisdom-19-range.webp';
 import electric24 from '@/shared/gbos/vehicles/wisdom-24-electric.webp';
