@@ -19,6 +19,21 @@ test('release contains immutable images, verifiable content and no private files
   assert.match(await fs.readFile(path.join(output,'images.env'),'utf8'),/@sha256:/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
+/** 生产HTTPS必须启用多路复用和会话复用，且只对指纹静态资源设置长期缓存。 */
+test('production HTTPS enables transport reuse and immutable static assets',async()=>{
+ const config=await fs.readFile(new URL('../https.conf',import.meta.url),'utf8');
+ assert.match(config,/listen 443 ssl;[\s\S]*?\n    http2 on;/);
+ assert.match(config,/ssl_session_cache shared:SSL:10m;/);
+ assert.match(config,/ssl_session_timeout 1d;/);
+ for(const location of ['/_next/static/','/portal/assets/']){
+  const block=config.match(new RegExp(`location \\^~ ${location.replaceAll('/','\\/')} \\{([\\s\\S]*?)\\n    \\}`));
+  assert.ok(block,`missing static location ${location}`);
+  assert.match(block[1],/Cache-Control "public, max-age=31536000, immutable"/);
+ }
+ const api=config.match(/location \/api\/ \{([\s\S]*?)\n    \}/);
+ assert.ok(api);assert.doesNotMatch(api[1],/max-age=31536000/);
+});
+
 /** 浮动标签和非法版本不能形成可部署发布包。 */
 test('rejects mutable tags and invalid release IDs',async()=>{
  await assert.rejects(()=>packageRelease('unused',{...values,backendImage:'gbos-backend:latest'}));
