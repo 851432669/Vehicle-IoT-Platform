@@ -119,3 +119,9 @@ Compose文件从版本目录关联shared配置；凭据、证书、真实数据�
 ### TASK-058 地图缓存（已发布v0.1.1）
 
 网页改用同源 /map-tiles/，仅公开OSM底图，不包含车辆、账号等业务信息。新compose为gateway增加map_tiles持久缓存卷，256MiB磁盘上限、2MiB索引；业务/api/仍为no-store。web从site.env传入GBOS2_PUBLIC_URL用于稳定标识应用来源。发布时应整体应用本次web镜像和Nginx/compose配置，不能只替换前端文件；无需数据库迁移。缓存可丢弃重建，不应打进业务数据备份，也不得批量预填OSM瓦片。上游政策与当前验证边界见Web README、TASK-058记录。
+
+## 2026-11-16 产物空间修正
+
+普通PR、dev/master推送检查继续执行完整后端测试和打包，但不再上传每次约107MiB的中间backend-jar。仅正式Release调用CI时显式传upload_backend_jar=true，供后续镜像构建使用；该中间JAR保留1天。测试报告、扫描报告和发布包继续沿用原上传流程，未设置continue-on-error或跳过测试/扫描。
+
+TASK-066首次CI的60项后端测试全部通过，因仓库已有约4GiB旧产物，上传测试报告被配额拒绝。旧JAR清理由用户逐项确认后执行，保留当前0.1.4中间JAR、全部发布包/报告和镜像；实际清理及重跑结果见TASK-066。

@@ -6,6 +6,11 @@ on:
     branches: [dev, master]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      upload_backend_jar:
+        description: Upload the backend JAR for the release image build
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -33,10 +38,11 @@ jobs:
           retention-days: 14
           overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.upload_backend_jar == true }}
         with:
           name: backend-jar
           path: Web/G-BOS 2.0/backend/target/gbos-backend.jar
-          retention-days: 7
+          retention-days: 1
           overwrite: true
   frontend:
     runs-on: ubuntu-24.04
