@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Activity, Bell, BatteryCharging, Bus, Camera, ChartNoAxesCombined, ChevronRight, ClipboardList, Cpu, FileClock, Folder, Gauge, History, MapPinned, MessageSquare, Monitor, Settings2, ShieldCheck, Users, Video, Wrench, Zap } from "lucide-react";
@@ -22,13 +24,14 @@ function contains(item: Entry, route: string): boolean { return item.path === ro
 
 /** 子菜单保留父项高亮；焦点和鼠标使用相同的展开反馈。 */
 function MenuBranch({ items, route, navigate }: { items: Entry[]; route: string; navigate: (path: string) => void }) {
+  useLocale();
   const [active, setActive] = useState("");
   const [left, setLeft] = useState(false);
   return <div className="business-menu" role="menu">{items.map(item => {
     const Icon = iconFor(item.title), expanded = active === item.title, selected = contains(item, route);
     const open = (element: HTMLElement) => { if (item.path) preloadPage(item.path); setActive(item.title); setLeft(element.getBoundingClientRect().right + 230 > window.innerWidth); };
     return <div className="business-menu-entry" key={item.title} onMouseEnter={event => open(event.currentTarget)} onMouseLeave={() => setActive("")}>
-      <button role="menuitem" className={expanded || selected ? "menu-highlight" : ""} aria-current={item.path === route ? "page" : undefined} aria-haspopup={item.children ? "menu" : undefined} aria-expanded={item.children ? expanded : undefined} onFocus={event => open(event.currentTarget)} onClick={event => item.path ? navigate(item.path) : open(event.currentTarget)}><Icon size={18}/><span>{item.title}</span>{item.children && <ChevronRight className="menu-chevron" size={14}/>}</button>
+      <button role="menuitem" className={expanded || selected ? "menu-highlight" : ""} aria-current={item.path === route ? "page" : undefined} aria-haspopup={item.children ? "menu" : undefined} aria-expanded={item.children ? expanded : undefined} onFocus={event => open(event.currentTarget)} onClick={event => item.path ? navigate(item.path) : open(event.currentTarget)}><Icon size={18}/><span>{tr(item.title)}</span>{item.children && <ChevronRight className="menu-chevron" size={14}/>}</button>
       {item.children && expanded && <div className={"business-flyout" + (left ? " opens-left" : "")}><MenuBranch items={item.children} route={route} navigate={navigate}/></div>}
     </div>;
   })}</div>;
@@ -36,6 +39,7 @@ function MenuBranch({ items, route, navigate }: { items: Entry[]; route: string;
 
 /** 顶部导航保持原分组和CAN协议层级，并按当前路由标识所属模块。 */
 export function BusinessNavigation({ navigate, route }: { navigate: (path: string) => void; route: string }) {
+  useLocale();
   const menu = navigationFor(useAccess());
   const [open, setOpen] = useState<number | null>(null);
   const [position, setPosition] = useState({ left: 0, top: 60 });
@@ -52,8 +56,8 @@ export function BusinessNavigation({ navigate, route }: { navigate: (path: strin
     if (can?.children) { const list = can.children as NavItem[]; can.children = [list[0], { title: "协议管理", children: list.slice(1, 4) }, { title: "日志管理", children: list.slice(4, 6) }, list[6]]; }
     return result;
   }
-  return <div className="business-navigation" ref={nav}><nav className="business-nav" aria-label="业务导航">{menu.map((section, index) => {
+  return <div className="business-navigation" ref={nav}><nav className="business-nav" aria-label={tr("业务导航")}>{menu.map((section, index) => {
     const selected = entries(section.groups).some(item => contains(item, route));
-    return <button key={section.title} className={selected ? "nav-current" : ""} aria-haspopup="menu" aria-expanded={open === index} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setPosition({ left: Math.max(8, Math.min(rect.left, window.innerWidth - 228)), top: Math.max(8, Math.min(rect.bottom + 7, window.innerHeight - Math.min(entries(section.groups).length * 40 + 14, window.innerHeight - 16) - 8)) }); setOpen(open === index ? null : index); }}><span>{section.title}</span><MenuMorph open={open === index}/></button>;
+    return <button key={section.title} className={selected ? "nav-current" : ""} aria-haspopup="menu" aria-expanded={open === index} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setPosition({ left: Math.max(8, Math.min(rect.left, window.innerWidth - 228)), top: Math.max(8, Math.min(rect.bottom + 7, window.innerHeight - Math.min(entries(section.groups).length * 40 + 14, window.innerHeight - 16) - 8)) }); setOpen(open === index ? null : index); }}><span>{tr(section.title)}</span><MenuMorph open={open === index}/></button>;
   })}</nav>{open !== null && createPortal(<div ref={popup} className="business-popup" style={position}><MenuBranch key={open} items={contents(open)} route={route} navigate={path => { setOpen(null); navigate(path); }}/></div>, document.body)}</div>;
 }

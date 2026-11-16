@@ -6,18 +6,20 @@
       class="brand-intro"
       role="dialog"
       aria-modal="true"
-      aria-label="威驰腾品牌开场动画"
+      :aria-label="t('威驰腾品牌开场动画')"
       tabindex="-1"
       @keydown.esc.prevent="finish"
     >
       <div class="intro-veil"></div>
       <div ref="traveler" class="intro-traveler"><canvas ref="scene" width="1920" height="1080" aria-hidden="true"></canvas><BrandGlass /></div>
-      <button type="button" @click="finish">跳过动画 <span aria-hidden="true">↗</span></button>
+      <button type="button" @click="finish">{{ t("跳过动画 ") }}<span aria-hidden="true">↗</span></button>
     </section>
   </Transition>
 </template>
 
 <script setup lang="ts">
+import { t } from '@/shared/gbos/i18n';
+
 import BrandGlass from './BrandGlass.vue';
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 

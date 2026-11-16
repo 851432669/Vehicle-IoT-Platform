@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import { useAccess } from "./AccessContext";
 import { useRef, useState } from "react";
 import { DataPage } from "./DataPage";
@@ -8,6 +10,7 @@ import { vehicles, type DemoRow } from "./data";
 
 /** 照片、录像与CAN页面接入真实文件表，上传进度以已完成请求为准。 */
 export function BackendMedia({ kind, notify }: { kind: "PHOTO" | "VIDEO" | "CAN"; notify: (message: string) => void }) {
+  useLocale();
   const writable = useAccess() === "admin";
   const [selected, setSelected] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -48,12 +51,12 @@ export function BackendMedia({ kind, notify }: { kind: "PHOTO" | "VIDEO" | "CAN"
     { label: "手动刷新", onClick: () => window.dispatchEvent(new Event("gbos2:datachange")) },
     ...(writable ? [{ label: "批量上传", primary: true, onClick: () => { setError(""); setProgress(""); setUploading(true); } }] : []),
     { label: "批量下载", disabled: !selected.length, onClick: download },
-  ]} renderCell={(row, column) => column.label === "操作" ? <div className="record-row-actions">{kind !== "CAN" && <button className="text-link" onClick={() => setPreview(row)}>{kind === "VIDEO" ? "播放" : "预览"}</button>}<a className="text-link" href={"/api/gbos" + row.contentUrl + "?download=true"}>下载</a></div> : undefined} />
-    {uploading && <GbosDialog title="上传文件" onClose={() => { if (!pending) setUploading(false); }} onSave={pending ? undefined : upload}>
-      <DialogField label="车辆"><select value={vehicle} onChange={event => setVehicle(event.target.value)} required><option value="">请选择</option>{vehicles.map(value => <option key={value.id} value={value.id}>{value.name}</option>)}</select></DialogField>
+  ]} renderCell={(row, column) => column.label === "操作" ? <div className="record-row-actions">{kind !== "CAN" && <button className="text-link" onClick={() => setPreview(row)}>{tr(kind === "VIDEO" ? "播放" : "预览")}</button>}<a className="text-link" href={"/api/gbos" + row.contentUrl + "?download=true"}>{tr("下载")}</a></div> : undefined} />
+    {uploading && <GbosDialog title={"上传文件"} onClose={() => { if (!pending) setUploading(false); }} onSave={pending ? undefined : upload}>
+      <DialogField label="车辆"><select value={vehicle} onChange={event => setVehicle(event.target.value)} required><option value="">{tr("请选择")}</option>{vehicles.map(value => <option key={value.id} value={value.id}>{value.name}</option>)}</select></DialogField>
       <DialogField label="文件"><input ref={files} type="file" multiple required accept={kind === "PHOTO" ? "image/png,image/jpeg,image/webp" : kind === "VIDEO" ? "video/mp4,video/webm" : ".bin,.can,.dbc,.log"} /></DialogField>
-      {progress && <p role="status">{progress}</p>}{error && <p className="form-error" role="alert">{error}</p>}
+      {progress && <p role="status">{tr(progress)}</p>}{error && <p className="form-error" role="alert">{tr(error)}</p>}
     </GbosDialog>}
-    {preview && <GbosDialog title={kind === "VIDEO" ? "录像播放" : "照片预览"} onClose={() => setPreview(null)}>{kind === "VIDEO" ? <video controls autoPlay src={"/api/gbos" + preview.contentUrl} style={{ width: "100%" }} /> : <img alt={String(preview.文件名)} src={"/api/gbos" + preview.contentUrl} style={{ maxWidth: "100%" }} />}</GbosDialog>}
+    {preview && <GbosDialog title={kind === "VIDEO" ? "录像播放" : "照片预览"} onClose={() => setPreview(null)}>{kind === "VIDEO" ? <video controls autoPlay src={"/api/gbos" + preview.contentUrl} style={{ width: "100%" }} /> : <img alt={tr(String(preview.文件名))} src={"/api/gbos" + preview.contentUrl} style={{ maxWidth: "100%" }} />}</GbosDialog>}
   </>;
 }

@@ -1,0 +1,36 @@
+.gbos-language-switch{position:fixed;right:18px;top:12px;z-index:120;display:flex;align-items:center;gap:3px;padding:4px;border:1px solid rgba(123,155,148,.4);border-radius:12px;background:rgba(255,255,255,.94);color:#38645b;box-shadow:0 4px 18px #132f2420;backdrop-filter:blur(14px);font:500 12px/1.2 Arial,sans-serif}
+.gbos-language-switch button{appearance:none;min-width:37px;min-height:30px;border:0;border-radius:8px;background:transparent;color:inherit;padding:6px 8px;cursor:pointer}
+.gbos-language-switch button[aria-pressed=true]{color:#096651;background:#e5f4ed}
+.gbos-language-switch button:hover{background:#eff8f3}
+.gbos-language-switch button:focus-visible{outline:2px solid #12836a;outline-offset:2px}
+.gbos-language-switch span{opacity:.35}
+.gbos-language-switch--globe{background:rgba(8,25,38,.74);color:#d9f4fa;border-color:#75c9db55}
+.gbos-language-switch--globe button[aria-pressed=true]{background:#75dbc82a;color:#aeffeb}
+html[lang=en] .data-table-scroll th{white-space:normal}
+@media(max-width:600px){.gbos-language-switch{right:10px;top:10px}
+.gbos-language-switch button{min-width:40px;min-height:34px}}
+
+/* 常规页面直接参与右上角导航排版；加载或错误状态保留顶部入口。 */
+.gbos-language-switch--inline{position:static;flex:none;align-self:center;z-index:auto;box-shadow:none;margin:0}
+.wmx-nav{gap:16px}
+.wmx-navigation{margin-left:auto}
+.aura-login-nav>.gbos-language-switch{margin-left:auto}
+@media(max-width:1100px){.wmx-navigation{gap:12px}.wmx-nav{gap:10px}}
+@media(max-width:700px){.wmx-menu-toggle{margin-left:auto}.wmx-navigation{margin-left:0}}
+
+/* 英文菜单在平板宽度使用原有展开入口，为右侧语言按钮留出空间。 */
+@media(min-width:701px) and (max-width:1200px){
+html[lang=en] .wmx-menu-toggle{display:block;margin-left:auto}
+html[lang=en] .wmx-navigation{position:absolute;top:100%;left:0;right:0;display:none;flex-direction:column;align-items:stretch;gap:0;padding:12px;background:var(--wmx-dark-soft);margin:0}
+html[lang=en] .wmx-navigation.is-open{display:flex}
+html[lang=en] .website-mobile-toggle{display:flex;margin-left:auto}
+html[lang=en] .website-primary-nav{position:absolute;top:100%;left:0;right:0;display:none;flex-direction:column;align-items:stretch;padding:12px;background:#f8f9fc}
+html[lang=en] .website-primary-nav--open{display:flex}
+}
+
+/* 个人中心内的语言设置保持独立，主导航恢复原有宽度与手机布局。 */
+.gbos-language-setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 24px;border-block:1px solid #e5ece8;flex-wrap:wrap}
+.gbos-language-setting>span{font-size:13px;color:#536c63}
+.gbos-language-setting .gbos-language-switch{position:static;width:max-content;box-shadow:none}
+@media(max-width:600px){.gbos-language-setting{padding:12px 16px}}
+html[lang=en] .data-field>span:first-child{flex:0 0 auto}

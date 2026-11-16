@@ -1,25 +1,25 @@
 <template>
-  <div ref="host" class="wm-console" aria-label="G-BOS 交互预览，所有数据为模拟">
+  <div ref="host" class="wm-console" :aria-label="t('G-BOS 交互预览，所有数据为模拟')">
     <div class="wm-console-bar">
-      <strong>G-BOS <span>企业车联网</span></strong
-      ><span>演示工作空间 / DEMO</span>
+      <strong>G-BOS <span>{{ t("企业车联网") }}</span></strong
+      ><span>{{ t("演示工作空间 / DEMO") }}</span>
     </div>
-    <div class="wm-console-tabs" aria-label="预览功能">
-      <button v-for="(name, i) in tabs" :key="name" :aria-pressed="panel === i" @click="panel = i">{{ name }} <span>↗</span></button>
+    <div class="wm-console-tabs" :aria-label="t('预览功能')">
+      <button v-for="(name, i) in tabs" :key="name" :aria-pressed="panel === i" @click="panel = i">{{ t(name) }} <span>↗</span></button>
     </div>
     <div class="wm-console-body">
       <aside>
         <small>FLEET OVERVIEW</small>
-        <h3>车队视野</h3>
-        <p>本地合成数据 · 非实车</p>
+        <h3>{{ t("车队视野") }}</h3>
+        <p>{{ t("本地合成数据 · 非实车") }}</p>
         <div class="wm-demo-vehicle" v-for="(v, i) in demoVehicles" :key="String(v.id)">
-          <span>0{{ i + 1 }}</span>
+          <span>0{{ t(i + 1) }}</span>
           <div>
-            {{ v.plate }}<small>{{ v.status }}</small>
+            {{ t(v.plate) }}<small>{{ t(v.status) }}</small>
           </div>
           <i :class="{ offline: i === 2 }"></i>
         </div>
-        <router-link to="/login">进入完整工作空间 ↗</router-link>
+        <router-link to="/login">{{ t("进入完整工作空间 ↗") }}</router-link>
       </aside>
       <div class="wm-preview-panel">
         <div v-if="panel < 2" class="wm-preview-map">
@@ -32,46 +32,48 @@
             :cursor="4"
             :preview="true"
           />
-          <div v-else class="wm-map-placeholder">地图预览将在进入视口后加载</div>
-          <span class="wm-map-caption">{{ panel === 1 ? '轨迹回放 · 合成路线示例' : '地图监控 · 合成位置示例' }}</span>
+          <div v-else class="wm-map-placeholder">{{ t("地图预览将在进入视口后加载") }}</div>
+          <span class="wm-map-caption">{{ t(panel === 1 ? '轨迹回放 · 合成路线示例' : '地图监控 · 合成位置示例') }}</span>
         </div>
         <div v-else-if="panel === 2" class="wm-preview-table">
-          <small>OPERATION OVERVIEW / 模拟示例</small>
-          <h3>让运营，有迹可循。</h3>
+          <small>{{ t("OPERATION OVERVIEW / 模拟示例") }}</small>
+          <h3>{{ t("让运营，有迹可循。") }}</h3>
           <table>
             <thead>
               <tr>
-                <th>演示车辆</th>
-                <th>运营状态</th>
-                <th>动力方向</th>
+                <th>{{ t("演示车辆") }}</th>
+                <th>{{ t("运营状态") }}</th>
+                <th>{{ t("动力方向") }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(v, i) in demoVehicles" :key="String(v.id)">
-                <td>{{ v.plate }}</td>
-                <td>{{ v.status }}</td>
-                <td>{{ i === 1 ? '氢动力' : '纯电动' }}</td>
+                <td>{{ t(v.plate) }}</td>
+                <td>{{ t(v.status) }}</td>
+                <td>{{ t(i === 1 ? '氢动力' : '纯电动') }}</td>
               </tr>
             </tbody>
           </table>
-          <p>登录工作空间，查看运营管理与车辆维护。</p>
+          <p>{{ t("登录工作空间，查看运营管理与车辆维护。") }}</p>
         </div>
         <div v-else class="wm-preview-table">
-          <small>REPORT CENTER / 模拟示例</small>
-          <h3>每一程，都看得清。</h3>
+          <small>{{ t("REPORT CENTER / 模拟示例") }}</small>
+          <h3>{{ t("每一程，都看得清。") }}</h3>
           <div class="wm-report-list">
             <router-link v-for="name in ['位置报表', '里程报表', '告警报表', '车辆报表']" :key="name" to="/login"
-              ><span>{{ name }}</span
+              ><span>{{ t(name) }}</span
               ><span>↗</span></router-link
             >
           </div>
-          <p>四类统计报表入口 · 登录后使用模拟业务数据</p>
+          <p>{{ t("四类统计报表入口 · 登录后使用模拟业务数据") }}</p>
         </div>
       </div>
     </div>
   </div>
 </template>
 <script setup lang="ts">
+import { t } from '@/shared/gbos/i18n';
+
 import { defineAsyncComponent, ref, onMounted, onBeforeUnmount } from 'vue';
 import type { Row } from '@/shared/gbos/catalog';
 const FleetMap = defineAsyncComponent(() => import('../FleetMap.vue'));

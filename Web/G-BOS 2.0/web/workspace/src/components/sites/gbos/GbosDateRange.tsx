@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -39,6 +41,7 @@ export function GbosDateRange({
   to: string;
   onChange: (from: string, to: string) => void;
 }) {
+  const locale = useLocale();
   const [open, setOpen] = useState(false),
     [anchor, setAnchor] = useState(""),
     [months, setMonths] = useState(() => initialMonths(from, to));
@@ -115,15 +118,15 @@ export function GbosDateRange({
     >
       <button
         type="button"
-        aria-label={"选择" + label}
+        aria-label={tr("选择" + label)}
         aria-expanded={open}
         onClick={show}
       >
         <CalendarDays size={14} />
       </button>
       <input
-        aria-label={label + "开始"}
-        placeholder="开始日期"
+        aria-label={tr(label + "开始")}
+        placeholder={tr("开始日期")}
         value={from}
         onClick={() => {
           if (!open) show();
@@ -136,8 +139,8 @@ export function GbosDateRange({
       />
       <span>~</span>
       <input
-        aria-label={label + "结束"}
-        placeholder="结束日期"
+        aria-label={tr(label + "结束")}
+        placeholder={tr("结束日期")}
         value={to}
         onClick={() => {
           if (!open) show();
@@ -152,7 +155,7 @@ export function GbosDateRange({
         <button
           className="date-clear"
           type="button"
-          aria-label={"清空" + label}
+          aria-label={tr("清空" + label)}
           onClick={() => {
             onChange("", "");
             setOpen(false);
@@ -171,23 +174,21 @@ export function GbosDateRange({
               maxHeight: `calc(100dvh - ${position.top + 8}px)`,
             }}
             role="dialog"
-            aria-label={label + "日历"}
+            aria-label={tr(label + "日历")}
           >
             <aside>
               {[1, 7, 30, 365].map((days) => (
                 <button type="button" key={days} onClick={() => shortcut(days)}>
-                  {days === 1
+                  {tr(days === 1
                     ? "今日"
                     : days === 7
                       ? "近一周"
                       : days === 30
                         ? "近一月"
-                        : "近一年"}
+                        : "近一年")}
                 </button>
               ))}
-              <button type="button" onClick={() => setOpen(false)}>
-                关闭
-              </button>
+              <button type="button" onClick={() => setOpen(false)}>{tr("关闭")}</button>
             </aside>
             <div className="calendar-months">
               {months.map((date, index) => {
@@ -196,24 +197,23 @@ export function GbosDateRange({
                 return (
                   <section
                     key={index}
-                    aria-label={side + "面板"}
+                    aria-label={tr(side + "面板")}
                     data-month={format(date).slice(0, 7)}
                   >
                     <div className="calendar-head">
                       <button
                         type="button"
-                        aria-label={side + "上个月"}
+                        aria-label={tr(side + "上个月")}
                         onClick={() => move(index, -1)}
                       >
                         <ChevronLeft size={15} />
                       </button>
                       <span>
-                        <small>{side}</small>
-                        {date.getFullYear()} 年 {date.getMonth() + 1} 月
-                      </span>
+                        <small>{tr(side)}</small>
+                        {locale === "en" ? new Intl.DateTimeFormat("en", {month:"long",year:"numeric"}).format(date) : `${date.getFullYear()} 年 ${date.getMonth()+1} 月`}</span>
                       <button
                         type="button"
-                        aria-label={side + "下个月"}
+                        aria-label={tr(side + "下个月")}
                         onClick={() => move(index, 1)}
                       >
                         <ChevronRight size={15} />
@@ -222,7 +222,7 @@ export function GbosDateRange({
                     <div className="calendar-grid">
                       {["一", "二", "三", "四", "五", "六", "日"].map((day) => (
                         <span key={day} className="weekday">
-                          {day}
+                          {tr(day)}
                         </span>
                       ))}
                       {Array.from({ length: 42 }, (_, i) => {
@@ -241,7 +241,7 @@ export function GbosDateRange({
                           <button
                             type="button"
                             key={value}
-                            aria-label={value}
+                            aria-label={tr(value)}
                             aria-pressed={edge}
                             className={
                               (outside ? " outside" : "") +
@@ -250,7 +250,7 @@ export function GbosDateRange({
                             }
                             onClick={() => select(value)}
                           >
-                            {day.getDate()}
+                            {tr(day.getDate())}
                           </button>
                         );
                       })}
@@ -260,7 +260,7 @@ export function GbosDateRange({
               })}
             </div>
             <div className="calendar-hint">
-              {anchor ? anchor + "　请选择结束日期" : "选择开始日期和结束日期"}
+              {tr(anchor ? anchor + "　请选择结束日期" : "选择开始日期和结束日期")}
             </div>
           </div>,
           document.body,

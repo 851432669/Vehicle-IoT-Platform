@@ -7,6 +7,7 @@ import sharp from 'sharp';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const pointerCss = await readFile(path.join(root, '../workspace/public/brand/platform-pointer.css'), 'utf8');
+const languageCss = await readFile(path.join(root, '../workspace/public/brand/language-switch.css'), 'utf8');
 const waitingCss = await readFile(path.join(root, '../workspace/src/app/waiting-generating.css'), 'utf8');
 const source = path.join(root, 'src/presentation/reference/agent-cockpit');
 const output = path.join(root, 'public/agent-cockpit');
@@ -139,7 +140,7 @@ for (const kind of ['globe']) {
       : 'AgentCockpit 原版浏览器预览 · 全部模拟';
   const loader = `<div id="globe-loading" class="gbos-generating" role="status" aria-label="正在加载地球大屏"><div class="gbos-generating-wrapper" aria-hidden="true">${Array.from('Generating...').map(letter => `<span class="gbos-generating-letter">${letter}</span>`).join('')}<div class="gbos-generating-circle"></div></div></div>`;
   // HTML 先显示原版等待动画；公开素材仅允许从当前站点的固定目录加载。
-  const html = `<!doctype html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>${title}</title>${preloads}<style>${fonts}${css}${pointerCss}${waitingCss}#globe-loading[hidden]{display:none}</style></head><body><div id="root"></div>${loader}<script>${bootstrap}</script><script defer src="/globe/cache/${path.basename(script.path)}" onerror="document.getElementById('globe-loading').textContent='大屏资源加载失败，请刷新重试'"></script></body></html>`;
+  const html = `<!doctype html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>${title}</title>${preloads}<style>${fonts}${css}${pointerCss}${waitingCss}${languageCss}#globe-loading[hidden]{display:none}</style></head><body><div id="root"></div>${loader}<script>${bootstrap}</script><script defer src="/globe/cache/${path.basename(script.path)}" onerror="document.getElementById('globe-loading').textContent='大屏资源加载失败，请重试';window.parent.postMessage({channel:'gbos2:scene',state:'failed',message:'大屏资源加载失败，请重试'},'*')"></script></body></html>`;
   await writeFile(path.join(output, globe ? 'globe.html' : traffic ? 'index.html' : 'original.html'), html);
   // 静态大屏按内容指纹缓存，车队数据仍通过受授权的父窗口消息传入。
   const version = createHash('sha256').update(html).digest('hex').slice(0, 12);
