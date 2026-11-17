@@ -9,11 +9,11 @@ export const vehicles = publicVehicles;
 export function normalizeSearch(value: unknown): string {
   return typeof value === 'string' ? value.normalize('NFKC').trim().slice(0, 64) : '';
 }
-export function searchVehicles(query = '', category: VehicleCategory | 'all' = 'all'): PublicVehicle[] {
+export function searchVehicles(query = '', category: VehicleCategory | 'all' = 'all', display: (value: string) => string = value => value): PublicVehicle[] {
   const terms = normalizeSearch(query).toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return publicVehicles.filter((vehicle) => {
     if (category !== 'all' && vehicle.category !== category && !(category === 'bus' && vehicle.category === 'passenger')) return false;
-    const text = [vehicle.name, vehicle.english, vehicle.energy, vehicle.summary, ...vehicle.tags, ...vehicle.aliases].join(' ').toLocaleLowerCase();
+    const text = [vehicle.name, vehicle.english, vehicle.energy, vehicle.summary, ...vehicle.tags, ...vehicle.aliases].flatMap(value => [value, display(value)]).join(' ').toLocaleLowerCase();
     return terms.every((term) => text.includes(term));
   });
 }

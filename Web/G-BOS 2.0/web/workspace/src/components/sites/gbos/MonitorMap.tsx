@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { Plus, Minus, LocateFixed } from "lucide-react";
@@ -27,6 +29,7 @@ export function MonitorMap({
   initialView?: { longitude: number; latitude: number; zoom: number };
   onZoomOutBeyondMap?: () => void;
 }) {
+  useLocale();
   const host = useRef<HTMLDivElement>(null),
     map = useRef<Leaflet.Map | null>(null),
     lib = useRef<typeof Leaflet | null>(null),
@@ -163,11 +166,11 @@ export function MonitorMap({
         });
       const marker = L.marker([first.latitude!, first.longitude!], {
         icon,
-        title: group.length > 1 ? `${group.length}辆车，点击展开` : first.name,
+        title: group.length > 1 ? tr(`${group.length}辆车，点击展开`) : first.name,
       }).addTo(layer);
       const tip = document.createElement("span");
       tip.textContent =
-        group.length > 1 ? `${group.length}辆车，点击展开` : first.name;
+        group.length > 1 ? tr(`${group.length}辆车，点击展开`) : first.name;
       marker.bindTooltip(tip, {
         direction: "bottom",
         offset: [0, 18],
@@ -289,17 +292,17 @@ export function MonitorMap({
         ref={host}
         className="osm-map-canvas"
         role="region"
-        aria-label="OpenStreetMap车辆监控地图"
+        aria-label={tr("OpenStreetMap车辆监控地图")}
       />
       <div className="map-zoom">
-        <button aria-label="地图复位" onClick={reset}>
+        <button aria-label={tr("地图复位")} onClick={reset}>
           <LocateFixed size={15} />
         </button>
-        <button aria-label="地图放大" onClick={() => map.current?.zoomIn()}>
+        <button aria-label={tr("地图放大")} onClick={() => map.current?.zoomIn()}>
           <Plus size={19} />
         </button>
         <button
-          aria-label="地图缩小"
+          aria-label={tr("地图缩小")}
           onClick={() => {
             if (map.current && map.current.getZoom() <= 3 && exitMap.current)
               exitMap.current();
@@ -309,9 +312,9 @@ export function MonitorMap({
           <Minus size={19} />
         </button>
       </div>
-      <select className="map-provider" aria-label="地图类型" defaultValue="osm">
+      <select className="map-provider" aria-label={tr("地图类型")} defaultValue="osm">
         <option value="osm">OpenStreetMap</option>
-        <option disabled>百度地图（待配置）</option>
+        <option value={"百度地图（待配置）"} disabled>{tr("百度地图（待配置）")}</option>
       </select>
       <div className="map-options">
         <label>
@@ -319,25 +322,19 @@ export function MonitorMap({
             type="checkbox"
             checked={showFence}
             onChange={(e) => setShowFence(e.target.checked)}
-          />
-          电子围栏
-        </label>
-        <button onClick={() => notify("卫星图层待配置授权服务")}>卫星</button>
+          />{tr("电子围栏")}</label>
+        <button onClick={() => notify("卫星图层待配置授权服务")}>{tr("卫星")}</button>
       </div>
       {!located.length && (
-        <div className="osm-map-notice">暂无有效车辆定位，当前显示底图</div>
+        <div className="osm-map-notice">{tr("暂无有效车辆定位，当前显示底图")}</div>
       )}
       {tileError && (
-        <div className="osm-map-error" role="status">
-          底图暂时未能完整加载，车辆定位仍可查看。
-          <button
+        <div className="osm-map-error" role="status">{tr("底图暂时未能完整加载，车辆定位仍可查看。")}<button
             onClick={() => {
               setTileError(false);
               tiles.current?.redraw();
             }}
-          >
-            重试底图
-          </button>
+          >{tr("重试底图")}</button>
         </div>
       )}
     </div>

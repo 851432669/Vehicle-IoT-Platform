@@ -1,15 +1,8 @@
 import type { NextConfig } from "next";
-import fs from "node:fs";
-import path from "node:path";
-const manifest = path.join(process.cwd(), "public/globe/manifest.json");
-const globeAsset = fs.existsSync(manifest)
-  ? JSON.parse(fs.readFileSync(manifest, "utf8")).asset
-  : "/globe/globe.html";
 
 const nextConfig: NextConfig = {
   output: "standalone",
   compress: true,
-  env: { NEXT_PUBLIC_GBOS2_GLOBE_ASSET: globeAsset },
   /** 仅带内容指纹的公开静态资源长缓存；HTML重新校验，业务和会话不缓存。 */
   async headers() {
     return [
@@ -42,7 +35,7 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      ...["/", "/login", "/portal/wisdom.html"].map((source) => ({
+      ...["/", "/login", "/portal/wisdom.html", "/globe/globe.html"].map((source) => ({
         source,
         headers: [{ key: "Cache-Control", value: "no-cache" }],
       })),

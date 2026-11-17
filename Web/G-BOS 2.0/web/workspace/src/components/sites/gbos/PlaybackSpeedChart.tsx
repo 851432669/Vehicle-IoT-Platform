@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
 type SpeedPoint = { time: string; speed: number };
@@ -34,6 +36,7 @@ function nearest(times: number[], target: number) {
 }
 /** 速度分析提供时间/速度坐标、样本指示与键盘导航，显示值保留一位小数。 */
 export function PlaybackSpeedChart({ points }: { points: SpeedPoint[] }) {
+  useLocale();
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900),
     [active, setActive] = useState<number | null>(null);
@@ -55,7 +58,7 @@ export function PlaybackSpeedChart({ points }: { points: SpeedPoint[] }) {
     observer.observe(host.current);
     return () => observer.disconnect();
   }, [series.length]);
-  if (!series.length) return <p className="playback-empty">暂无数据</p>;
+  if (!series.length) return <p className="playback-empty">{tr("暂无数据")}</p>;
   const times = series.map((point) => point.at),
     start = times[0],
     end = Math.max(start + 1, times[times.length - 1]);
@@ -90,9 +93,8 @@ export function PlaybackSpeedChart({ points }: { points: SpeedPoint[] }) {
     series[0].time.slice(0, 10) !== series[series.length - 1].time.slice(0, 10);
   return (
     <>
-      <div className="speed-summary">
-        最高速度 <strong>{number.format(maximum)}</strong> km/h　平均速度{" "}
-        <strong>{number.format(average)}</strong> km/h
+      <div className="speed-summary">{tr("最高速度 ")}<strong>{tr(number.format(maximum))}</strong>{tr(" km/h　平均速度")}{tr(" ")}
+        <strong>{tr(number.format(average))}</strong> km/h
       </div>
       <div
         ref={host}
@@ -102,7 +104,7 @@ export function PlaybackSpeedChart({ points }: { points: SpeedPoint[] }) {
         <svg
           viewBox={`0 0 ${width} ${height}`}
           role="img"
-          aria-label="速度分析：横轴时间（北京时间），纵轴速度（km/h）"
+          aria-label={tr("速度分析：横轴时间（北京时间），纵轴速度（km/h）")}
           tabIndex={0}
           onPointerMove={inspect}
           onPointerLeave={() => setActive(null)}
@@ -135,9 +137,7 @@ export function PlaybackSpeedChart({ points }: { points: SpeedPoint[] }) {
             );
           }}
         >
-          <text className="speed-axis-title" x={left} y={11}>
-            速度（km/h）
-          </text>
+          <text className="speed-axis-title" x={left} y={11}>{tr("速度（km/h）")}</text>
           {[0, 1, 2, 3, 4].map((tick) => {
             const value = (ceiling * tick) / 4;
             return (
@@ -155,7 +155,7 @@ export function PlaybackSpeedChart({ points }: { points: SpeedPoint[] }) {
                   y={y(value) + 4}
                   textAnchor="end"
                 >
-                  {Number.isInteger(value) ? value : value.toFixed(1)}
+                  {tr(Number.isInteger(value) ? value : value.toFixed(1))}
                 </text>
               </g>
             );
@@ -194,8 +194,8 @@ export function PlaybackSpeedChart({ points }: { points: SpeedPoint[] }) {
                     tick === 0 ? "start" : tick === 4 ? "end" : "middle"
                   }
                 >
-                  {multiDay ? date.slice(5, 10) + " " : ""}
-                  {date.slice(11, 16)}
+                  {tr(multiDay ? date.slice(5, 10) + " " : "")}
+                  {tr(date.slice(11, 16))}
                 </text>
               </g>
             );
@@ -205,9 +205,7 @@ export function PlaybackSpeedChart({ points }: { points: SpeedPoint[] }) {
             x={width - right}
             y={height - 3}
             textAnchor="end"
-          >
-            时间（北京时间）
-          </text>
+          >{tr("时间（北京时间）")}</text>
           <polyline
             className="speed-line"
             points={series
@@ -238,9 +236,8 @@ export function PlaybackSpeedChart({ points }: { points: SpeedPoint[] }) {
               top: 8,
             }}
           >
-            <time>{chosen.time}</time>
-            <span>
-              速度 <strong>{number.format(chosen.speed)}</strong> km/h
+            <time>{tr(chosen.time)}</time>
+            <span>{tr("速度 ")}<strong>{tr(number.format(chosen.speed))}</strong> km/h
             </span>
           </div>
         )}

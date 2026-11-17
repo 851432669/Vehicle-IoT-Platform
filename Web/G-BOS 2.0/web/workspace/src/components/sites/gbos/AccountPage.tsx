@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import { useState } from "react";
 import { DataPage } from "./DataPage";
 import { GbosDialog, DialogField } from "./GbosDialog";
@@ -35,6 +37,7 @@ const columns = [
 ].map((label) => ({ key: label, label }));
 /** 账号列表自动取数；固定两类身份，不向用户暴露旧的数据范围角色配置。 */
 export function AccountPage({ notify }: { notify: (message: string) => void }) {
+  useLocale();
   const [draft, setDraft] = useState<Draft | null>(null),
     [resetting, setResetting] = useState<DemoRow | null>(null),
     [deleting, setDeleting] = useState<DemoRow | null>(null);
@@ -109,7 +112,7 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
   return (
     <>
       <DataPage
-        title="账号管理"
+        title={"账号管理"}
         rows={[]}
         columns={columns}
         notify={notify}
@@ -131,16 +134,14 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
         renderCell={(row, column) =>
           column.key === "操作" ? (
             row._protected === "1" ? (
-              <span>内置管理员</span>
+              <span>{tr("内置管理员")}</span>
             ) : (
               <div className="record-row-actions">
                 <button
                   className="text-link"
                   disabled={opening}
                   onClick={() => void edit(row)}
-                >
-                  编辑
-                </button>
+                >{tr("编辑")}</button>
                 <button
                   className="text-link"
                   onClick={() => {
@@ -149,18 +150,14 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
                     setPassword("");
                     setConfirm("");
                   }}
-                >
-                  重置密码
-                </button>
+                >{tr("重置密码")}</button>
                 <button
                   className="text-link"
                   onClick={() => {
                     setDeleting(row);
                     setError("");
                   }}
-                >
-                  删除
-                </button>
+                >{tr("删除")}</button>
               </div>
             )
           ) : undefined
@@ -174,12 +171,12 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
         >
           {error && (
             <p className="form-error" role="alert">
-              {error}
+              {tr(error)}
             </p>
           )}
           <DialogField label="登录账号">
             <input
-              aria-label="登录账号"
+              aria-label={tr("登录账号")}
               required
               minLength={2}
               maxLength={30}
@@ -189,7 +186,7 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
           </DialogField>
           <DialogField label="用户昵称">
             <input
-              aria-label="用户昵称"
+              aria-label={tr("用户昵称")}
               required
               maxLength={30}
               value={draft.nickName}
@@ -198,18 +195,18 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
           </DialogField>
           <DialogField label="身份">
             <select
-              aria-label="身份"
+              aria-label={tr("身份")}
               value={draft.level}
               onChange={(e) => setDraft({ ...draft, level: e.target.value })}
             >
-              <option value="viewer">非管理员（只读车辆）</option>
-              <option value="admin">管理员</option>
+              <option value="viewer">{tr("非管理员（只读车辆）")}</option>
+              <option value="admin">{tr("管理员")}</option>
             </select>
           </DialogField>
           {!draft.userId && (
             <DialogField label="初始密码">
               <input
-                aria-label="初始密码"
+                aria-label={tr("初始密码")}
                 type="password"
                 autoComplete="new-password"
                 required
@@ -224,7 +221,7 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
           )}
           <DialogField label="邮箱">
             <input
-              aria-label="邮箱"
+              aria-label={tr("邮箱")}
               type="email"
               value={draft.email}
               onChange={(e) => setDraft({ ...draft, email: e.target.value })}
@@ -232,7 +229,7 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
           </DialogField>
           <DialogField label="手机号">
             <input
-              aria-label="手机号"
+              aria-label={tr("手机号")}
               inputMode="tel"
               maxLength={11}
               value={draft.phonenumber}
@@ -243,12 +240,12 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
           </DialogField>
           <DialogField label="状态">
             <select
-              aria-label="状态"
+              aria-label={tr("状态")}
               value={draft.status}
               onChange={(e) => setDraft({ ...draft, status: e.target.value })}
             >
-              <option value="0">正常</option>
-              <option value="1">停用</option>
+              <option value="0">{tr("正常")}</option>
+              <option value="1">{tr("停用")}</option>
             </select>
           </DialogField>
         </GbosDialog>
@@ -261,13 +258,13 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
         >
           {error && (
             <p className="form-error" role="alert">
-              {error}
+              {tr(error)}
             </p>
           )}
-          <p>新密码将替换原密码，并退出该账号的现有登录。原密码无法查看。</p>
+          <p>{tr("新密码将替换原密码，并退出该账号的现有登录。原密码无法查看。")}</p>
           <DialogField label="新密码">
             <input
-              aria-label="新密码"
+              aria-label={tr("新密码")}
               autoComplete="new-password"
               type="password"
               required
@@ -279,7 +276,7 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
           </DialogField>
           <DialogField label="确认密码">
             <input
-              aria-label="确认密码"
+              aria-label={tr("确认密码")}
               autoComplete="new-password"
               type="password"
               required
@@ -293,14 +290,14 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
       )}
       {deleting && (
         <GbosDialog
-          title="删除账号"
+          title={"删除账号"}
           onClose={() => !saving && setDeleting(null)}
           onSave={saving ? undefined : save}
         >
-          <p>确认删除账号“{deleting.用户名称}”？</p>
+          <p>{tr("确认删除账号“")}{tr(deleting.用户名称)}”？</p>
           {error && (
             <p className="form-error" role="alert">
-              {error}
+              {tr(error)}
             </p>
           )}
         </GbosDialog>

@@ -119,3 +119,21 @@ Compose文件从版本目录关联shared配置；凭据、证书、真实数据�
 ### TASK-058 地图缓存（已发布v0.1.1）
 
 网页改用同源 /map-tiles/，仅公开OSM底图，不包含车辆、账号等业务信息。新compose为gateway增加map_tiles持久缓存卷，256MiB磁盘上限、2MiB索引；业务/api/仍为no-store。web从site.env传入GBOS2_PUBLIC_URL用于稳定标识应用来源。发布时应整体应用本次web镜像和Nginx/compose配置，不能只替换前端文件；无需数据库迁移。缓存可丢弃重建，不应打进业务数据备份，也不得批量预填OSM瓦片。上游政策与当前验证边界见Web README、TASK-058记录。
+
+## 2026-11-16 产物空间修正
+
+普通PR、dev/master推送检查继续执行完整后端测试和打包，但不再上传每次约107MiB的中间backend-jar。仅正式Release调用CI时显式传upload_backend_jar=true，供后续镜像构建使用；该中间JAR保留1天。测试报告、扫描报告和发布包继续沿用原上传流程，未设置continue-on-error或跳过测试/扫描。
+
+TASK-066首次CI的60项后端测试全部通过，因仓库已有约4GiB旧产物，上传测试报告被配额拒绝。旧JAR清理由用户逐项确认后执行，保留当前0.1.4中间JAR、全部发布包/报告和镜像；实际清理及重跑结果见TASK-066。
+
+## 2026-11-17 发布附件存储（现行）
+
+GitHub在37份旧JAR清理完成、仅剩约111MiB后，仍拒绝新Actions产物上传。为避免配额统计阻塞发布，现行流程使用同一私有仓库的GitHub Release附件，不开通付费服务，不新增长期密钥。
+
+- CI继续完整编译和执行60项后端测试，结果进入工作流日志及Job Summary，不再上传中间JAR/测试报告副本。原有历史报告不删除。
+- Release镜像job在同一批准提交重新执行Maven verify并构建镜像，保留VEX及Trivy高危/密钥扫描门禁。仅该job使用contents:write上传版本附件；不更改仓库或账号权限设置。
+- 协调者先创建指向master实际合并提交的附注版本标签及Draft Release；工作流核对标签SHA及Draft状态。扫描证据和最终发布包ZIP以run ID/attempt命名，不覆盖已有附件。Docker的可选构建记录上传关闭，镜像构建摘要仍保留。
+- 成功工作流日志记录最终ZIP的SHA256。download-release.sh先验证来源仓库、master、Release工作流、成功结论与提交，再从该提交读取VERSION并下载对应run/attempt附件；用可信工作流日志的摘要验证ZIP后才解压，再验证commit.txt及内部SHA256SUMS。不会仅信任附件自己提供的摘要。
+- Deploy和人工发布共用download-release.sh及原publish-remote.sh，生产审批、主机指纹、备份、健康检查、失败恢复与数据卷边界不变。
+
+例：`bash deploy/production/scripts/download-release.sh 851432669/Vehicle-IoT-Platform <成功Release run ID> <新本地目录>`。下载需要现有GitHub登录；部署仍使用原有SSH密钥。正式Release仅在检查/扫描全部通过后由协调者发布，之后执行原部署脚本。

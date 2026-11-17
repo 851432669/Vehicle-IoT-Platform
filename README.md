@@ -40,8 +40,8 @@ Vehicle-IoT-Platform/
 
 本机容器只有gbos-mysql和gbos-redis两项属于G-BOS；账号和100辆车等数据保留。
 模拟数据、头像和私有密钥不入Git。独立数据备份与旧源码恢复包位于.local/backups/cleanup-2026-11-09。
-当前云端：https://wisdommotorg-bos.cloud-ip.cc/ 。正式修复版本v0.1.2已部署，HTTP/2、地图与大屏验收通过，见tasks/completed/TASK-059.md。
-根VERSION为0.1.2；独立产品历史标签gbos2-v1.0.0保留。正式PR与发布记录见GitHub Release。
+当前云端：https://wisdommotorg-bos.cloud-ip.cc/ 。0.1.4已部署并通过公网验收（切页分级快照缓存、TLS会话复用、指纹资源一年缓存、开屏图WebP），HTTP/2、地图与大屏验收通过，见tasks/completed/TASK-064.md。
+根VERSION为0.1.4；独立产品历史标签gbos2-v1.0.0保留。正式PR与发布记录见GitHub Release。
 CAN/VCU、n8n和其他独立Docker项目未改动。
 
 

@@ -3,20 +3,20 @@
     <div class="website-nav__row">
       <router-link class="company-brand" to="/" @click="close"
         ><span>W</span>
-        <div>威驰腾<small>WISDOM MOTOR</small></div></router-link
+        <div>{{ t("威驰腾") }}<small>WISDOM MOTOR</small></div></router-link
       ><button
         class="website-icon-button website-mobile-toggle"
         :aria-expanded="mobile"
         aria-controls="website-primary-nav"
-        aria-label="打开导航菜单"
+        :aria-label="t('打开导航菜单')"
         @click="
           mobile = !mobile;
           open = null;
         "
       >
-        {{ mobile ? '×' : '☰' }}
+        {{ t(mobile ? '×' : '☰') }}
       </button>
-      <nav id="website-primary-nav" class="website-primary-nav" :class="{ 'website-primary-nav--open': mobile }" aria-label="官网导航">
+      <nav id="website-primary-nav" class="website-primary-nav" :class="{ 'website-primary-nav--open': mobile }" :aria-label="t('官网导航')">
         <button
           v-for="category in vehicleCategories"
           :key="category.id"
@@ -27,14 +27,14 @@
           @focus="cancelClose"
           @click="open = open === category.id ? null : category.id"
         >
-          {{ category.name }} <span aria-hidden="true">⌄</span></button
-        ><router-link to="/#company-strengths" @click="close">关于威驰腾</router-link
-        ><router-link to="/#company-workspace" @click="close">车联网服务</router-link>
+          {{ t(category.name) }} <span aria-hidden="true">⌄</span></button
+        ><router-link to="/#company-strengths" @click="close">{{ t("关于威驰腾") }}</router-link
+        ><router-link to="/#company-workspace" @click="close">{{ t("车联网服务") }}</router-link>
       </nav>
       <div class="website-nav__actions">
         <button
           class="website-icon-button website-search-trigger"
-          aria-label="搜索车型"
+          :aria-label="t('搜索车型')"
           @click="
             close();
             searching = true;
@@ -44,41 +44,45 @@
             <circle cx="10.5" cy="10.5" r="6.5" />
             <path d="m15.5 15.5 5 5" />
           </svg></button
-        ><router-link class="button primary" to="/login" @click="close">G-BOS 登录 ↗</router-link>
+        ><router-link class="button primary" to="/login" @click="close">{{ t("G-BOS 登录 ↗") }}</router-link>
+        <LanguageSwitch inline />
       </div>
     </div>
     <div v-if="open" id="vehicle-mega-menu" class="vehicle-mega" @pointerenter="cancelClose">
       <div class="vehicle-mega__intro">
         <small>EXPLORE WISDOM MOTOR</small>
-        <h2>{{ selectedCategory?.name }}</h2>
-        <p>{{ selectedCategory?.description }}</p>
+        <h2>{{ t(selectedCategory?.name) }}</h2>
+        <p>{{ t(selectedCategory?.description) }}</p>
         <router-link class="vehicle-text-link" to="/#company-products" @click="close"
-          >{{ listed.length ? '查看全部' + selectedCategory?.name : '查看栏目' }} →</router-link
+          >{{ t(listed.length ? '查看全部' + selectedCategory?.name : '查看栏目') }} →</router-link
         >
       </div>
       <div v-if="listed.length" class="vehicle-mega__products">
         <router-link v-for="vehicle in listed" :key="vehicle.id" :to="'/vehicles/' + vehicle.id" @click="close"
-          ><ProductImage :vehicle="vehicle" thumbnail /><strong>{{ vehicle.name }}</strong
-          ><small>{{ vehicle.summary }}</small></router-link
+          ><ProductImage :vehicle="vehicle" thumbnail /><strong>{{ t(vehicle.name) }}</strong
+          ><small>{{ t(vehicle.summary) }}</small></router-link
         >
       </div>
       <div v-else class="vehicle-mega__empty">
         <span aria-hidden="true">◇</span>
-        <h3>更多出行可能，敬请期待。</h3>
-        <p>先探索我们的客车与商用车系列。</p>
-        <router-link class="button secondary" to="/#company-products" @click="close">浏览已收录车型 →</router-link>
+        <h3>{{ t("更多出行可能，敬请期待。") }}</h3>
+        <p>{{ t("先探索我们的客车与商用车系列。") }}</p>
+        <router-link class="button secondary" to="/#company-products" @click="close">{{ t("浏览已收录车型 →") }}</router-link>
       </div>
-      <button class="website-icon-button vehicle-mega__close" aria-label="关闭产品菜单" @click="closeAndFocus">×</button>
+      <button class="website-icon-button vehicle-mega__close" :aria-label="t('关闭产品菜单')" @click="closeAndFocus">×</button>
     </div>
   </header>
   <ProductSearch v-if="searching" @close="searching = false" />
 </template>
 <script setup lang="ts">
+import { t } from '@/shared/gbos/i18n';
+
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
 import type { VehicleCategory } from '@/shared/gbos/vehicle-types';
 import { vehicleCategories, searchVehicles } from '@/application/gbos/product-catalog';
 import ProductImage from './ProductImage.vue';
+import LanguageSwitch from '../LanguageSwitch.vue';
 import ProductSearch from './ProductSearch.vue';
 const route = useRoute(),
   header = ref<HTMLElement>(),

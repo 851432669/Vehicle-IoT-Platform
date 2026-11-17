@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import '../../public/brand/language-switch.css';
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
 import './design-system.css';
