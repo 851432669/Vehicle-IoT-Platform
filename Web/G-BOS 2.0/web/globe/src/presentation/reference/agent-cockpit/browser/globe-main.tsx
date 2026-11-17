@@ -1,3 +1,5 @@
+import { t, useLocale } from "./i18n";
+import { isLocale, setLocale } from './i18n';
 import wisdomLogo from './globe-assets/wisdom-logo.svg';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -11,8 +13,10 @@ import { createGlobeDemoLinks, GLOBE_LINK_LABELS } from '@/infrastructure/api/op
 function send(payload: object) {
   if (window.parent !== window) window.parent.postMessage(payload, '*');
 }
-const number = (value: number | null, digits = 0) => (value === null ? '—' : value.toLocaleString('zh-CN', { maximumFractionDigits: digits }));
+// 后端对尚无遥测的车辆省略速度字段，缺测与null都显示未知，不冒充零速。
+const number = (value: number | null | undefined, digits = 0) => (value == null ? '—' : value.toLocaleString('zh-CN', { maximumFractionDigits: digits }));
 function GlobeApp() {
+  useLocale();
   const [snapshot, setSnapshot] = useState<FleetSnapshot|null>(null);
   const [at, setAt] = useState(Date.now());
   const [paused, setPaused] = useState(new URLSearchParams(location.search).get('paused') === 'true');
@@ -35,6 +39,7 @@ function GlobeApp() {
     const visibility = () => setHidden(document.hidden);
     const receive = (event: MessageEvent) => {
       if(event.source!==window.parent)return;
+      if(event.data?.channel==='gbos2:locale'&&isLocale(event.data.locale)){setLocale(event.data.locale);return;}
       if(event.data?.channel==='gbos2:fleet'){setSnapshot({vehicles:event.data.vehicles,metrics:event.data.metrics});return;}
       if(event.data?.channel!=='traffic-workspace:command')return;
       if(event.data.action==='map-active'&&typeof event.data.value==='boolean')setMapActive(event.data.value);
@@ -81,151 +86,152 @@ function GlobeApp() {
     <div className="globe-app" data-demo="true">
       <GlobeStage view={view} paused={paused || hidden || reduced || mapActive} theme="dark" alert={alert} fleet links={links} onSelectionChange={setRegionId} regionCounts={Object.fromEntries((snapshot?.vehicles||[]).map(v=>[v.regionId,(snapshot?.vehicles||[]).filter(x=>x.regionId===v.regionId).length]))} />
       <header className="fleet-header">
-        <div className="fleet-brand fleet-brand-logo"><img src={wisdomLogo} alt="威驰腾 Wisdom Motor"/></div>
+        <div className="fleet-brand fleet-brand-logo"><img src={wisdomLogo} alt={t("威驰腾 Wisdom Motor")}/></div>
         <div className="fleet-tools">
-          <span className="fleet-demo">{snapshot ? `${snapshot.metrics.snapshotDate||''} · 模拟快照` : '等待车队数据'}</span>
-          <select aria-label="链路演示场景" value={mixed ? 'mixed' : 'normal'} onChange={(event) => setMixed(event.target.value === 'mixed')}>
-            <option value="mixed">混合链路</option>
-            <option value="normal">全部正常</option>
+          <span className="fleet-demo">{t(snapshot ? `${snapshot.metrics.snapshotDate||''} · 模拟快照` : '等待车队数据')}</span>
+          <select aria-label={t("链路演示场景")} value={mixed ? 'mixed' : 'normal'} onChange={(event) => setMixed(event.target.value === 'mixed')}>
+            <option value="mixed">{t("混合链路")}</option>
+            <option value="normal">{t("全部正常")}</option>
           </select>
-          <button onClick={() => setPaused(!paused)}>{paused ? '继续演示' : '暂停演示'}</button>
-          <button onClick={fullscreen}>全屏</button>
+          <button onClick={() => setPaused(!paused)}>{t(paused ? '继续演示' : '暂停演示')}</button>
+          <button onClick={fullscreen}>{t("全屏")}</button>
           <button
             onClick={() => {
               if (window.parent !== window) send({ channel: 'traffic-workspace:navigate', target: 'flow' });
               else location.href = './index.html';
             }}
-          >
-            流量总览 ↗
-          </button>
+          >{t("流量总览 ↗")}</button>
         </div>
       </header>
-      <aside className="fleet-left" aria-label="车队运营信息">
-        <section className="fleet-kpis" aria-label="模拟车队运行指标">
+      <aside className="fleet-left" aria-label={t("车队运营信息")}>
+        <section className="fleet-kpis" aria-label={t("模拟车队运行指标")}>
           {metrics.map(([label, value, unit], index) => (
             <article key={label}>
-              <span>{label}</span>
+              <span>{t(label)}</span>
               <strong>
-                {number(value, index > 1 ? 1 : 0)}
-                <small>{unit}</small>
+                {t(number(value, index > 1 ? 1 : 0))}
+                <small>{t(unit)}</small>
               </strong>
             </article>
           ))}
         </section>
-        <aside className="fleet-status" aria-label="当前车队状态">
+        <aside className="fleet-status" aria-label={t("当前车队状态")}>
           <div className="fleet-section-title">
-            <span>当前车辆状态</span>
-            <small>{scope}</small>
+            <span>{t("当前车辆状态")}</span>
+            <small>{t(scope)}</small>
           </div>
           <div className="fleet-online">
             <strong>
-              {fleet.total ? number((fleet.online / fleet.total) * 100) : '—'}
+              {t(fleet.total ? number((fleet.online / fleet.total) * 100) : '—')}
               <small>%</small>
             </strong>
-            <span>在线率</span>
+            <span>{t("在线率")}</span>
           </div>
           <dl>
             <div>
               <dt>
-                <i className="status-dot" />
-                行驶车辆
-              </dt>
+                <i className="status-dot" />{t("行驶车辆")}</dt>
               <dd>
-                {fleet.running}
-                <small>辆</small>
+                {t(fleet.running)}
+                <small>{t("辆")}</small>
               </dd>
             </div>
             <div>
               <dt>
-                <i className="status-dot muted" />
-                离线车辆
-              </dt>
+                <i className="status-dot muted" />{t("离线车辆")}</dt>
               <dd>
-                {fleet.offline}
-                <small>辆</small>
+                {t(fleet.offline)}
+                <small>{t("辆")}</small>
               </dd>
             </div>
             <div>
-              <dt>停驶车辆</dt>
+              <dt>{t("停驶车辆")}</dt>
               <dd>
-                {fleet.parked}
-                <small>辆</small>
+                {t(fleet.parked)}
+                <small>{t("辆")}</small>
               </dd>
             </div>
             <div>
-              <dt>当日运行时长</dt>
+              <dt>{t("当日运行时长")}</dt>
               <dd>
-                {number(fleet.runtimeHours, 1)}
+                {t(number(fleet.runtimeHours, 1))}
                 <small>h</small>
               </dd>
             </div>
             <div>
-              <dt>待处理报警</dt>
+              <dt>{t("待处理报警")}</dt>
               <dd>
-                {number(fleet.alarms)}
-                <small>条</small>
+                {t(number(fleet.alarms))}
+                <small>{t("条")}</small>
               </dd>
             </div>
           </dl>
           <p className="fleet-update">
-            {paused ? '演示已暂停' : '与监控中心共用快照'}
-            <time>{fleet.at ? new Date(fleet.at).toLocaleTimeString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' }) : '—'}</time>
+            {t(paused ? '演示已暂停' : '与监控中心共用快照')}
+            <time>{t(fleet.at ? new Date(fleet.at).toLocaleTimeString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' }) : '—')}</time>
           </p>
         </aside>
       </aside>
-      <aside className="fleet-secondary" aria-label="车辆与链路摘要">
-        <section className="fleet-watch" aria-label="车辆监控摘要">
+      <aside className="fleet-secondary" aria-label={t("车辆与链路摘要")}>
+        <section className="fleet-watch" aria-label={t("车辆监控摘要")}>
           <div className="fleet-section-title">
-            <span>车辆运行摘要</span>
-            <small>模拟车辆</small>
+            <span>{t("车辆运行摘要")}</span>
+            <small>{t("模拟车辆")}</small>
           </div>
           {fleet.vehicles.slice(0, 3).map((vehicle) => (
             <div className="fleet-watch-row" key={vehicle.id}>
               <span>
                 {vehicle.name}
-                <small>{vehicle.regionName}</small>
+                <small>{t(vehicle.regionName)}</small>
               </span>
               <strong>
-                {number(vehicle.speed, 1)}
+                {t(number(vehicle.speed, 1))}
                 <small>km/h</small>
               </strong>
-              <em>{vehicle.status}</em>
+              <em>{t(vehicle.status)}</em>
             </div>
           ))}
         </section>
-        <section className="fleet-links" aria-label="各链路状态">
+        <section className="fleet-links" aria-label={t("各链路状态")}>
           <div className="fleet-section-title">
-            <span>链路监测</span>
-            <small>区域 → 漳州港总部 · 模拟</small>
+            <span>{t("链路监测")}</span>
+            <small>{t("区域 → 漳州港总部 · 模拟")}</small>
           </div>
           <div className="fleet-link-counts">
             {(['healthy', 'latency', 'fault'] as const).map((condition) => (
               <span key={condition} data-state={condition}>
                 <i />
-                {GLOBE_LINK_LABELS[condition]}
-                <b>{links.filter((link) => link.condition === condition).length}</b>
+                {t(GLOBE_LINK_LABELS[condition])}
+                <b>{t(links.filter((link) => link.condition === condition).length)}</b>
               </span>
             ))}
           </div>
           <p>
-            {selectedLink
+            {t(selectedLink
               ? `${scope} · ${GLOBE_LINK_LABELS[selectedLink.condition]} · ${selectedLink.latencyMs === null ? '请求超时' : `${selectedLink.latencyMs} ms`}`
-              : '每条链路独立显示状态'}
+              : '每条链路独立显示状态')}
           </p>
         </section>
       </aside>
       <footer className="fleet-footer">
         <span>
-          {fleet.regions} 个区域 · {fleet.total} 辆模拟车 · 单击节点聚焦 · 再次点击进入区域地图
-        </span>
-        <span>Solar System Scope · CC BY 4.0 / NASA · ISS 模型比例放大</span>
+          {t(fleet.regions)}{t(" 个区域 · ")}{t(fleet.total)}{t(" 辆模拟车 · 单击节点聚焦 · 再次点击进入区域地图")}</span>
+        <span>{t("Solar System Scope · CC BY 4.0 / NASA · ISS 模型比例放大")}</span>
       </footer>
       {notice && (
         <p className="fleet-notice" role="status">
-          {notice}
+          {t(notice)}
         </p>
       )}
     </div>
   );
 }
-createRoot(document.getElementById('root')!).render(<GlobeApp />);
+// 渲染异常必须结束宿主等待，不能让被卸载的场景永远停在Generating。
+createRoot(document.getElementById('root')!, {
+  onUncaughtError(error) {
+    console.error(error);
+    const loader = document.getElementById('globe-loading');
+    if (loader) { loader.hidden = false; loader.textContent = t('地球场景加载失败'); }
+    send({ channel: 'gbos2:scene', state: 'failed', message: '地球场景加载失败' });
+  }
+}).render(<GlobeApp />);

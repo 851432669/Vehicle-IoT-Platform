@@ -25,19 +25,13 @@ jobs:
           cache-dependency-path: Web/G-BOS 2.0/backend/pom.xml
       - name: Compile and run backend tests
         run: mvn -B clean verify -Dgroups=dev -Dmaven.test.skip=false -DskipTests=false
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Summarize backend tests
         if: always()
-        with:
-          name: backend-test-reports
-          path: Web/G-BOS 2.0/backend/target/surefire-reports/
-          retention-days: 14
-          overwrite: true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: backend-jar
-          path: Web/G-BOS 2.0/backend/target/gbos-backend.jar
-          retention-days: 7
-          overwrite: true
+        run: |
+          echo '### Backend test results' >> "$GITHUB_STEP_SUMMARY"
+          if [[ -d target/surefire-reports ]]; then
+            find target/surefire-reports -name '*.txt' -exec grep -h 'Tests run:' {} \; >> "$GITHUB_STEP_SUMMARY"
+          fi
   frontend:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

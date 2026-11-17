@@ -1,13 +1,13 @@
 <template>
   <div ref="page" class="wmx-page">
-    <router-link class="wmx-skip" to="/#company-products">跳到车型展廊</router-link>
+    <router-link class="wmx-skip" to="/#company-products">{{ t("跳到车型展廊") }}</router-link>
     <WisdomMotionHeader />
     <main>
       <section id="company-about" ref="hero" class="wmx-hero" aria-labelledby="wmx-hero-title">
         <div ref="heroPin" class="wmx-hero-pin">
           <div class="wmx-hero-scene">
             <div class="wmx-hero-media">
-              <img :src="heroImage" alt="威驰腾 24+1 纯电动中型巴士行驶在城市街道" width="2000" height="1200" fetchpriority="high" />
+              <img :src="heroImage" :alt="t('威驰腾 24+1 纯电动中型巴士行驶在城市街道')" width="2000" height="1200" fetchpriority="high" />
               <svg class="wmx-chassis-lines" viewBox="0 0 2000 1200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                 <defs>
                   <linearGradient id="wmx-chassis-glow">
@@ -38,16 +38,16 @@
           <div class="wmx-hero-copy">
             <span class="wmx-hero-kicker">WISDOM MOTOR / MOVE WITH THE EARTH</span>
             <h1 id="wmx-hero-title">
-              <span class="wmx-title-line"><span>一路向绿，</span></span>
-              <span class="wmx-title-line"><span>与城共生。</span></span>
+              <span class="wmx-title-line"><span>{{ t("一路向绿，") }}</span></span>
+              <span class="wmx-title-line"><span>{{ t("与城共生。") }}</span></span>
             </h1>
             <div class="wmx-hero-support">
-              <p>把洁净留给街道，把安静还给生活。<br />以清洁动力，连接人与城市。</p>
+              <p>{{ t("把洁净留给街道，把安静还给生活。") }}<br />{{ t("以清洁动力，连接人与城市。") }}</p>
             </div>
           </div>
           <div class="wmx-hero-foot">
             <span class="wmx-model-tag">24+1 <i></i> PURE ELECTRIC</span>
-            <router-link to="/#company-products" class="wmx-scroll-cue"><span></span> 滚动，看见改变 <small>SCROLL TO DISCOVER</small></router-link>
+            <router-link to="/#company-products" class="wmx-scroll-cue"><span></span>{{ t(" 滚动，看见改变 ") }}<small>SCROLL TO DISCOVER</small></router-link>
           </div>
         </div>
       </section>
@@ -65,11 +65,11 @@
           <div class="wmx-gallery-head wmx-shell">
             <div>
               <span class="wmx-section-kicker">01 / VEHICLES IN MOTION</span>
-              <h2 id="wmx-gallery-title">不同道路，<br class="wmx-mobile-only" />同一种向前。</h2>
+              <h2 id="wmx-gallery-title">{{ t("不同道路，") }}<br class="wmx-mobile-only" />{{ t("同一种向前。") }}</h2>
             </div>
             <div class="wmx-gallery-count">
-              <strong>{{ String(activeVehicle + 1).padStart(2, '0') }}</strong
-              ><span>/ {{ String(models.length).padStart(2, '0') }}</span>
+              <strong>{{ t(String(activeVehicle + 1).padStart(2, '0')) }}</strong
+              ><span>/ {{ t(String(models.length).padStart(2, '0')) }}</span>
             </div>
           </div>
           <div ref="galleryViewport" class="wmx-gallery-viewport">
@@ -81,12 +81,12 @@
                 class="wmx-vehicle"
                 :class="{ 'is-active': activeVehicle === index, 'wmx-vehicle--cutout': index >= 4, 'wmx-vehicle--van': model.id === 'electric-van' }"
               >
-                <span class="wmx-vehicle-ghost" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+                <span class="wmx-vehicle-ghost" aria-hidden="true">{{ t(String(index + 1).padStart(2, '0')) }}</span>
                 <div class="wmx-vehicle-stage">
                   <span class="wmx-vehicle-line" aria-hidden="true"></span>
                   <img
                     :src="model.image"
-                    :alt="model.name + '，官方车型参考图'"
+                    :alt="t(model.name + '，官方车型参考图')"
                     :width="model.width"
                     :height="model.height"
                     :loading="index === 0 ? 'eager' : 'lazy'"
@@ -94,19 +94,19 @@
                 </div>
                 <div class="wmx-vehicle-info">
                   <div>
-                    <span>{{ model.english }}</span>
-                    <h3>{{ model.name }}</h3>
+                    <span>{{ t(model.english) }}</span>
+                    <h3>{{ t(model.name) }}</h3>
                   </div>
                   <div class="wmx-vehicle-description">
-                    <span>{{ model.energy }}</span>
-                    <p>{{ model.summary }}</p>
+                    <span>{{ t(model.energy) }}</span>
+                    <p>{{ t(model.summary) }}</p>
                   </div>
                   <a
                     class="wmx-round-link"
                     :href="model.source"
                     target="_blank"
                     rel="noopener noreferrer"
-                    :aria-label="'查看' + model.name + '官方资料'"
+                    :aria-label="t('查看' + model.name + '官方资料')"
                     :tabindex="desktopGallery && activeVehicle !== index ? -1 : 0"
                     >↗</a
                   >
@@ -115,13 +115,13 @@
             </div>
           </div>
           <div class="wmx-gallery-controls wmx-shell">
-            <div class="wmx-gallery-arrows" aria-label="逐款浏览车型">
-              <button type="button" aria-label="上一款车型" :disabled="activeVehicle === 0" @click="selectVehicle(activeVehicle - 1)">←</button>
-              <button type="button" aria-label="下一款车型" :disabled="activeVehicle === models.length - 1" @click="selectVehicle(activeVehicle + 1)">
+            <div class="wmx-gallery-arrows" :aria-label="t('逐款浏览车型')">
+              <button type="button" :aria-label="t('上一款车型')" :disabled="activeVehicle === 0" @click="selectVehicle(activeVehicle - 1)">←</button>
+              <button type="button" :aria-label="t('下一款车型')" :disabled="activeVehicle === models.length - 1" @click="selectVehicle(activeVehicle + 1)">
                 →
               </button>
             </div>
-            <div class="wmx-model-tabs" aria-label="选择车型">
+            <div class="wmx-model-tabs" :aria-label="t('选择车型')">
               <button
                 v-for="(model, index) in models"
                 :key="model.id"
@@ -130,16 +130,16 @@
                 :aria-pressed="activeVehicle === index"
                 @click="selectVehicle(index)"
               >
-                <span>{{ String(index + 1).padStart(2, '0') }}</span
-                >{{ model.shortName }}
+                <span>{{ t(String(index + 1).padStart(2, '0')) }}</span
+                >{{ t(model.shortName) }}
               </button>
             </div>
-            <span class="wmx-gallery-hint">左右按键切换车型 · 下滑浏览专业服务 <b aria-hidden="true">↓</b></span>
+            <span class="wmx-gallery-hint">{{ t("左右按键切换车型 · 下滑浏览专业服务 ") }}<b aria-hidden="true">↓</b></span>
           </div>
           <div
             class="wmx-gallery-progress"
             role="progressbar"
-            aria-label="车型展廊进度"
+            :aria-label="t('车型展廊进度')"
             :aria-valuenow="Math.round(galleryProgress * 100)"
             aria-valuemin="0"
             aria-valuemax="100"
@@ -152,7 +152,7 @@
       <section id="company-strengths" class="wmx-scene wmx-service" aria-labelledby="wmx-scene-title">
         <div class="wmx-scene-clip">
           <div class="wmx-scene-media">
-            <img :src="serviceImage" alt="威驰腾售后技术人员正在细致检查车辆" width="2000" height="1200" loading="lazy" />
+            <img :src="serviceImage" :alt="t('威驰腾售后技术人员正在细致检查车辆')" width="2000" height="1200" loading="lazy" />
           </div>
           <div class="wmx-scene-caption">
             <span>WISDOM CARE / PROFESSIONAL SERVICE</span>
@@ -161,26 +161,26 @@
         </div>
         <div class="wmx-scene-copy wmx-shell wmx-reveal">
           <span class="wmx-section-kicker">02 / CARE BEYOND THE ROAD</span>
-          <h2 id="wmx-scene-title">车行的每一程，<br />都有人守护。</h2>
+          <h2 id="wmx-scene-title">{{ t("车行的每一程，") }}<br />{{ t("都有人守护。") }}</h2>
           <div>
-            <p>专业，不止写在参数里。它藏在每一次细致检查、每一次及时回应，也藏在车辆重新出发时，那份看得见的安心。</p>
-            <span class="wmx-service-label">了解车辆保修服务</span>
+            <p>{{ t("专业，不止写在参数里。它藏在每一次细致检查、每一次及时回应，也藏在车辆重新出发时，那份看得见的安心。") }}</p>
+            <span class="wmx-service-label">{{ t("了解车辆保修服务") }}</span>
           </div>
         </div>
         <div class="wmx-scene-facts wmx-shell wmx-reveal">
-          <span><small>细致检查</small>专业维护</span><span><small>及时回应</small>服务支持</span><span><small>长久陪伴</small>全程守护</span>
+          <span><small>{{ t("细致检查") }}</small>{{ t("专业维护") }}</span><span><small>{{ t("及时回应") }}</small>{{ t("服务支持") }}</span><span><small>{{ t("长久陪伴") }}</small>{{ t("全程守护") }}</span>
         </div>
       </section>
 
       <section id="company-workspace" class="wmx-gbos">
         <div class="wmx-gbos-orbit" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="wmx-shell">
-          <div class="wmx-section-label wmx-reveal"><span>03 / CONNECTED INTELLIGENCE</span><span>G-BOS 企业车联网</span></div>
+          <div class="wmx-section-label wmx-reveal"><span>03 / CONNECTED INTELLIGENCE</span><span>{{ t("G-BOS 企业车联网") }}</span></div>
           <div class="wmx-gbos-grid">
-            <h2 class="wmx-reveal">看见每辆车，<br /><span>也看见全局。</span></h2>
+            <h2 class="wmx-reveal">{{ t("看见每辆车，") }}<br /><span>{{ t("也看见全局。") }}</span></h2>
             <div class="wmx-gbos-copy wmx-reveal">
-              <p>让数据回到真实运营，让每一次调度更有分寸。<br />进入独立 G-BOS 工作空间，连接车辆、车队与日常决策。</p>
-              <router-link class="wmx-button" to="/login">登录 G-BOS <span>↗</span></router-link>
+              <p>{{ t("让数据回到真实运营，让每一次调度更有分寸。") }}<br />{{ t("进入独立 G-BOS 工作空间，连接车辆、车队与日常决策。") }}</p>
+              <router-link class="wmx-button" to="/login">{{ t("登录 G-BOS ") }}<span>↗</span></router-link>
             </div>
           </div>
           <a
@@ -188,7 +188,7 @@
             href="https://www.wailik.com.hk/en/authorized-products/wisdom-motor-24-plus-1-pure-electric-power-medium-sized-bus/"
             target="_blank"
             rel="noopener noreferrer"
-            >车型与图片来源 ↗</a
+            >{{ t("车型与图片来源 ↗") }}</a
           >
           <div class="wmx-gbos-word" aria-hidden="true">G-BOS</div>
         </div>
@@ -197,6 +197,8 @@
   </div>
 </template>
 <script setup lang="ts">
+import { t } from '@/shared/gbos/i18n';
+
 import WisdomMotionHeader from './WisdomMotionHeader.vue';
 import { useWisdomMotion } from './useWisdomMotion';
 import { publicVehicles } from '@/infrastructure/gbos/vehicle-catalog';

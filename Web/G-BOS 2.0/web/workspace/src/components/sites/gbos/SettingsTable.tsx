@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import { useState } from "react";
 import { DataPage, type DataPageProps } from "./DataPage";
 import { GbosDialog, DialogField } from "./GbosDialog";
@@ -8,6 +10,7 @@ import { api, featureEndpoint, useBackendMode } from "./business-api";
 
 /** 多车设置保留每条记录的读取版本，编辑草稿跨分页保存。 */
 export function SettingsTable({ storageKey, fields, ...props }: DataPageProps & { storageKey: string; fields: RecordField[] }) {
+  useLocale();
   const backend = useBackendMode();
   const endpoint = featureEndpoint(props.title);
   const [rows, setRows] = useState<DemoRow[]>(props.rows);
@@ -44,10 +47,10 @@ export function SettingsTable({ storageKey, fields, ...props }: DataPageProps & 
   return <><DataPage {...props} rows={rows} onRowsLoaded={backend ? loaded : undefined} selected={selected} onSelectionChange={setSelected} actions={[
     { label: "批量编辑", disabled: !selected.length || saving, onClick: () => setDraft(Object.fromEntries(fields.map(field => [field.label, ""]))) },
     { label: "保存", primary: true, disabled: !Object.keys(changes).length || saving, onClick: () => { void save(); } },
-  ]} renderCell={(row, column) => fields.some(field => field.label === column.label) ? <button className="editable-setting" onClick={() => { setSelected([String(row._id)]); setDraft(Object.fromEntries(fields.map(field => [field.label, row[field.label] ?? ""]))); }}>{row[column.key] || "未设置"}</button> : undefined} />
+  ]} renderCell={(row, column) => fields.some(field => field.label === column.label) ? <button className="editable-setting" onClick={() => { setSelected([String(row._id)]); setDraft(Object.fromEntries(fields.map(field => [field.label, row[field.label] ?? ""]))); }}>{tr(row[column.key] || "未设置")}</button> : undefined} />
     {draft && <GbosDialog title={props.title + "设置"} onClose={() => setDraft(null)} onSave={stage}>
-      <p>修改选中的 {selected.length} 辆车，留空字段保持原值。</p>
-      {fields.map(field => <DialogField key={field.label} label={field.label}>{field.options ? <select value={draft[field.label]} onChange={event => setDraft({ ...draft, [field.label]: event.target.value })}><option value="">不修改</option>{field.options.map(option => <option key={option}>{option}</option>)}</select> : <input type={field.type || "text"} min={field.type === "number" ? 0 : undefined} value={draft[field.label]} onChange={event => setDraft({ ...draft, [field.label]: event.target.value })} />}</DialogField>)}
+      <p>{tr("修改选中的 ")}{tr(selected.length)}{tr(" 辆车，留空字段保持原值。")}</p>
+      {fields.map(field => <DialogField key={field.label} label={field.label}>{field.options ? <select value={draft[field.label]} onChange={event => setDraft({ ...draft, [field.label]: event.target.value })}><option value="">{tr("不修改")}</option>{field.options.map(option => <option value={option} key={option}>{tr(option)}</option>)}</select> : <input type={field.type || "text"} min={field.type === "number" ? 0 : undefined} value={draft[field.label]} onChange={event => setDraft({ ...draft, [field.label]: event.target.value })} />}</DialogField>)}
     </GbosDialog>}
   </>;
 }

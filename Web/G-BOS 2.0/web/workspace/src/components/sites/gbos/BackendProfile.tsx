@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale, LanguageSetting } from "@/lib/i18n/react";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { useAccess } from "./AccessContext";
 import { api } from "./business-api";
@@ -22,6 +24,7 @@ export function BackendProfile({
 }: {
   notify: (message: string) => void;
 }) {
+  useLocale();
   const level = useAccess();
   const [profile, setProfile] = useState<Profile | null>(null),
     [tab, setTab] = useState("基本资料"),
@@ -144,14 +147,14 @@ export function BackendProfile({
       setSaving(false);
     }
   }
-  if (level === "viewer") return <main className="data-page account-profile"><section className="data-card account-card"><h1>个人信息</h1><p>账号：{profile?.user.userName || "正在读取"}</p><p>身份：非管理员（只读车辆）</p><p>仅可查看授权车辆信息、历史和报表，账号修改请联系管理员。</p>{error && <p role="alert">{error}</p>}<button disabled={saving} onClick={() => void logout()}>退出登录</button></section></main>;
+  if (level === "viewer") return <main className="data-page account-profile"><section className="data-card account-card"><h1>{tr("个人信息")}</h1><p>{tr("账号：")}{profile?.user.userName || "正在读取"}</p><p>{tr("身份：非管理员（只读车辆）")}</p><p>{tr("仅可查看授权车辆信息、历史和报表，账号修改请联系管理员。")}</p>{error && <p role="alert">{tr(error)}</p>}<LanguageSetting /><button disabled={saving} onClick={() => void logout()}>{tr("退出登录")}</button></section></main>;
   return (
     <main className="data-page account-profile">
       <section className="data-card account-card">
         <header className="account-summary">
           <img
             src={"/api/profile/avatar?v=" + version}
-            alt="当前头像"
+            alt={tr("当前头像")}
             onError={(e) => {
               e.currentTarget.onerror = null;
               e.currentTarget.src = "/sites/gbos/avatar.png";
@@ -160,19 +163,18 @@ export function BackendProfile({
           <div>
             <h1>{profile?.user.nickName || "个人中心"}</h1>
             <p>
-              {profile?.user.userName} · {profile?.user.deptName || "当前组织"}
+              {profile?.user.userName} · {tr(profile?.user.deptName || "当前组织")}
             </p>
-            <span>{level === "admin" ? "管理员" : "非管理员"}</span>
+            <span>{tr(level === "admin" ? "管理员" : "非管理员")}</span>
           </div>
           <button
             type="button"
             className="account-avatar-shortcut"
             onClick={() => setTab("头像设置")}
-          >
-            修改头像
-          </button>
+          >{tr("修改头像")}</button>
         </header>
-        <nav className="account-tabs" role="tablist" aria-label="个人中心设置">
+        <LanguageSetting />
+        <nav className="account-tabs" role="tablist" aria-label={tr("个人中心设置")}>
           {["基本资料", "头像设置", "修改密码", "账号信息"].map((name) => (
             <button
               key={name}
@@ -183,13 +185,13 @@ export function BackendProfile({
                 setError("");
               }}
             >
-              {name}
+              {tr(name)}
             </button>
           ))}
         </nav>
         {error && (
           <p className="form-error" role="alert">
-            {error}
+            {tr(error)}
           </p>
         )}
         {profile && (tab === "基本资料" || tab === "修改密码") && (
@@ -224,17 +226,15 @@ export function BackendProfile({
                 </DialogField>
                 <DialogField label="性别">
                   <select name="gender" defaultValue={profile.user.sex}>
-                    <option value="0">男</option>
-                    <option value="1">女</option>
-                    <option value="2">未知</option>
+                    <option value="0">{tr("男")}</option>
+                    <option value="1">{tr("女")}</option>
+                    <option value="2">{tr("未知")}</option>
                   </select>
                 </DialogField>
               </>
             ) : (
               <>
-                <p className="account-help">
-                  建议使用至少8位、包含字母和数字的新密码。
-                </p>
+                <p className="account-help">{tr("建议使用至少8位、包含字母和数字的新密码。")}</p>
                 <DialogField label="原密码">
                   <input
                     name="oldPassword"
@@ -267,11 +267,9 @@ export function BackendProfile({
             )}
             <div className="account-form-actions">
               <button className="primary" disabled={saving}>
-                {saving ? "保存中…" : "保存资料"}
+                {tr(saving ? "保存中…" : "保存资料")}
               </button>
-              <button type="reset" disabled={saving}>
-                还原输入
-              </button>
+              <button type="reset" disabled={saving}>{tr("还原输入")}</button>
             </div>
           </form>
         )}
@@ -281,20 +279,16 @@ export function BackendProfile({
               <img
                 src={preview || "/api/profile/avatar?v=" + version}
                 style={{ transform: `scale(${file ? zoom : 1})` }}
-                alt="头像预览"
+                alt={tr("头像预览")}
               />
             </div>
             <div>
-              <h2>设置你的头像</h2>
-              <p>
-                支持 JPG、PNG、WebP，原图不超过5MB。保存为256×256的方形头像。
-              </p>
-              <label className="account-file-button">
-                选择图片
-                <input
+              <h2>{tr("设置你的头像")}</h2>
+              <p>{tr("支持 JPG、PNG、WebP，原图不超过5MB。保存为256×256的方形头像。")}</p>
+              <label className="account-file-button">{tr("选择图片")}<input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  aria-label="选择头像图片"
+                  aria-label={tr("选择头像图片")}
                   disabled={saving}
                   onChange={(e) => {
                     const selected = e.target.files?.[0];
@@ -316,14 +310,12 @@ export function BackendProfile({
                 />
               </label>
               {file && (
-                <label className="account-zoom">
-                  缩放裁切
-                  <input
+                <label className="account-zoom">{tr("缩放裁切")}<input
                     type="range"
                     min="1"
                     max="3"
                     step=".05"
-                    aria-label="头像裁切缩放"
+                    aria-label={tr("头像裁切缩放")}
                     value={zoom}
                     onChange={(e) => setZoom(Number(e.target.value))}
                   />
@@ -335,7 +327,7 @@ export function BackendProfile({
                   disabled={!file || saving}
                   onClick={() => void upload()}
                 >
-                  {saving ? "保存中…" : "保存头像"}
+                  {tr(saving ? "保存中…" : "保存头像")}
                 </button>
                 <button
                   disabled={!file || saving}
@@ -343,16 +335,14 @@ export function BackendProfile({
                     chooseFile(null);
                     setZoom(1);
                   }}
-                >
-                  取消选择
-                </button>
+                >{tr("取消选择")}</button>
               </div>
             </div>
           </section>
         )}
         {tab === "账号信息" && profile && (
           <section className="account-info">
-            <h2>账号与工作空间</h2>
+            <h2>{tr("账号与工作空间")}</h2>
             <dl>
               {[
                 ["账号", profile.user.userName],
@@ -362,19 +352,17 @@ export function BackendProfile({
                 ["创建时间", profile.user.createTime || "—"],
               ].map(([name, value]) => (
                 <div key={name}>
-                  <dt>{name}</dt>
-                  <dd>{value}</dd>
+                  <dt>{tr(name)}</dt>
+                  <dd>{tr(value)}</dd>
                 </div>
               ))}
             </dl>
-            <p>账号和权限由企业管理员管理。</p>
+            <p>{tr("账号和权限由企业管理员管理。")}</p>
             <button
               className="account-logout"
               disabled={saving}
               onClick={() => void logout()}
-            >
-              退出当前登录
-            </button>
+            >{tr("退出当前登录")}</button>
           </section>
         )}
       </section>

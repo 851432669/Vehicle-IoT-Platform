@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import { useEffect, useSyncExternalStore } from "react";
 import { businessFromDate, businessDate } from "./simulation-context";
 import { Bell, X } from "lucide-react";
@@ -26,6 +28,7 @@ function closeToast() { snapshot = { ...snapshot, toast: null }; emit(); }
 
 /** 提供去重、已读、轮询适配和消息提示；没有后台MQ时不声称接通消息代理。 */
 export function AlarmCenter({ route, navigate, backend, ready }: { route: string; navigate: (path: string) => void; backend: boolean; ready: boolean }) {
+  useLocale();
   const state = useSyncExternalStore(subscribe, () => snapshot, () => empty);
   useEffect(() => {
     if (!ready) return;
@@ -55,5 +58,5 @@ export function AlarmCenter({ route, navigate, backend, ready }: { route: string
   useEffect(() => { if (ready && route === "/base/Irregular") { readAll(); if (!backend) localStorage.setItem("gbos-atlas-alarm-read", "yes"); } }, [route, backend, ready, state.unread]);
   useEffect(() => { if (!state.toast) return; const timer = setTimeout(closeToast, 6500); return () => clearTimeout(timer); }, [state.toast]);
   function view() { readAll(); if (!backend) localStorage.setItem("gbos-atlas-alarm-read", "yes"); navigate("/base/Irregular"); }
-  return <><button className="atlas-alarm" title={state.unread ? `${state.unread}条未读提醒` : "报警管理"} aria-label="报警管理" onClick={view}><Bell size={18}/><span>报警管理</span>{state.unread > 0 && <i className="alarm-unread"/>}</button>{state.toast && <aside className="atlas-alarm-toast" role="status"><Bell size={20}/><div><strong>{state.toast.title}</strong><p>{state.toast.message}</p><button onClick={view}>查看报警</button></div><button aria-label="关闭报警提醒" onClick={closeToast}><X size={16}/></button></aside>}</>;
+  return <><button className="atlas-alarm" title={tr(state.unread ? `${state.unread}条未读提醒` : "报警管理")} aria-label={tr("报警管理")} onClick={view}><Bell size={18}/><span>{tr("报警管理")}</span>{state.unread > 0 && <i className="alarm-unread"/>}</button>{state.toast && <aside className="atlas-alarm-toast" role="status"><Bell size={20}/><div><strong>{tr(state.toast.title)}</strong><p>{tr(state.toast.message)}</p><button onClick={view}>{tr("查看报警")}</button></div><button aria-label={tr("关闭报警提醒")} onClick={closeToast}><X size={16}/></button></aside>}</>;
 }

@@ -23,7 +23,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   if(path[0]==="resource"){const key=path[1]==="sms"?"GBOS2_SMS_LOGIN_ENABLED":"GBOS2_EMAIL_LOGIN_ENABLED";if(process.env[key]!=="true")return NextResponse.json({code:"LOGIN_METHOD_DISABLED",message:"该验证码服务尚未开通，请使用账号密码登录"},{status:503});}
   let endpoint = "/" + path.map(encodeURIComponent).join("/");
   if (request.method === "GET" && endpoint === "/system/user") endpoint += "/";
-  const headers = new Headers({ "Content-Language": "zh_CN", clientid: process.env.GBOS2_CLIENT_ID || "" });
+  const headers = new Headers({ "Content-Language": request.cookies.get("gbos2-language")?.value === "en" ? "en_US" : "zh_CN", clientid: process.env.GBOS2_CLIENT_ID || "" });
   for (const name of ["content-type", "range", "if-range"]) { const value = request.headers.get(name); if (value) headers.set(name, value); }
   const session = request.cookies.get(cookieName)?.value;
   if (session) headers.set("Authorization", "Bearer " + session);

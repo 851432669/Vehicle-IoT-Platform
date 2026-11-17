@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, tv, useLocale, fullText } from "@/lib/i18n/react";
+
 import { businessDate } from "./simulation-context";
 import { MotionButton } from "./MotionButton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -23,6 +25,7 @@ export type DataPageProps = {
   onRowsLoaded?: (rows: DemoRow[]) => void;
 };
 export function DataPage({ title, filters = [], columns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded }: DataPageProps) {
+  useLocale();
   const backend = useBackendMode();
   const endpoint = featureEndpoint(title);
   const [error, setError] = useState("");
@@ -112,39 +115,39 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   }
   const actionIcon = (label: string) => label.includes("新增") ? <Plus size={13}/> : label.includes("删除") ? <Minus size={13}/> : label.includes("导入") ? <Upload size={13}/> : label.includes("修改") || label.includes("编辑") ? <Pencil size={13}/> : null;
   return <main className="data-page">
-    {backend && error && <p className="form-error" role="alert">{error}</p>}
+    {backend && error && <p className="form-error" role="alert">{tr(error)}</p>}
     {!!filters.length && <form className="data-filters" onSubmit={event => { event.preventDefault(); query(); }}>
-      {visibleFilters.map(field => <label className={"data-field"+(field.kind==="check"?" data-field-check":"")} key={field.label}>{field.kind!=="check"&&<span>{field.label}</span>}
+      {visibleFilters.map(field => <label className={"data-field"+(field.kind==="check"?" data-field-check":"")} key={field.label}>{field.kind!=="check"&&<span>{tr(field.label)}</span>}
         {field.kind === "range" && <GbosDateRange label={field.label} from={values[field.label+":from"] || ""} to={values[field.label+":to"] || ""} onChange={(from,to)=>setValues(old=>({...old,[field.label+":from"]:from,[field.label+":to"]:to}))}/>}
         {field.kind === "select" && <GbosSelect label={field.label} value={values[field.label] || ""} options={field.options.filter(Boolean)} onChange={value=>setValue(field.label,value)}/>}
-        {field.kind === "input" && <input aria-label={field.label} placeholder={field.placeholder || "请输入"} value={values[field.label] || ""} onChange={e=>setValue(field.label,e.target.value)}/>}
-        {field.kind === "check" && <span className="data-check"><input type="checkbox" aria-label={field.label} checked={values[field.label] === "true"} onChange={e=>setValue(field.label,String(e.target.checked))}/>{field.text}</span>}
+        {field.kind === "input" && <input aria-label={tr(field.label)} placeholder={tr(field.placeholder || "请输入")} value={values[field.label] || ""} onChange={e=>setValue(field.label,e.target.value)}/>}
+        {field.kind === "check" && <span className="data-check"><input type="checkbox" aria-label={tr(field.label)} checked={values[field.label] === "true"} onChange={e=>setValue(field.label,String(e.target.checked))}/>{tr(field.text)}</span>}
       </label>)}
-      <div className="filter-buttons"><MotionButton kind="query" className="primary"/><MotionButton kind="reset" onClick={reset}/>{filters.length > collapsedCount && <button type="button" className="expand-filters" aria-expanded={more} onClick={()=>setMore(!more)}>{more ? "收起" : "展开"}<ChevronDown size={12}/></button>}</div>
+      <div className="filter-buttons"><MotionButton kind="query" className="primary"/><MotionButton kind="reset" onClick={reset}/>{filters.length > collapsedCount && <button type="button" className="expand-filters" aria-expanded={more} onClick={()=>setMore(!more)}>{tr(more ? "收起" : "展开")}<ChevronDown size={12}/></button>}</div>
     </form>}
     {backend ? (children || Object.keys(remote.summary || {}).length > 0) && <BusinessCharts summary={remote.summary || {}} /> : children}
-    <section ref={card} className={"data-card table-card" + (full ? " table-fullscreen" : "")} aria-label={title} aria-busy={Boolean(backend && endpoint && loadedKey !== queryKey)}>
+    <section ref={card} className={"data-card table-card" + (full ? " table-fullscreen" : "")} aria-label={tr(title)} aria-busy={Boolean(backend && endpoint && loadedKey !== queryKey)}>
       <div className="data-card-head table-toolbar">
         <div className="data-actions">
-          {(actions || []).filter(a=>a.label !== "导出").map(action=><button type="button" key={action.label} disabled={action.disabled} className={"action-" + (action.label.includes("新增") ? "add" : action.label.includes("删除") ? "delete" : action.label.includes("导入") ? "import" : action.primary ? "primary" : "default")} onClick={()=>action.onClick ? action.onClick() : notify("此操作需要连接业务接口，当前尚未配置")}>{actionIcon(action.label)}{action.label}</button>)}
+          {(actions || []).filter(a=>a.label !== "导出").map(action=><button type="button" key={action.label} disabled={action.disabled} className={"action-" + (action.label.includes("新增") ? "add" : action.label.includes("删除") ? "delete" : action.label.includes("导入") ? "import" : action.primary ? "primary" : "default")} onClick={()=>action.onClick ? action.onClick() : notify("此操作需要连接业务接口，当前尚未配置")}>{tr(actionIcon(action.label))}{tr(action.label)}</button>)}
           <MotionButton kind="export" className="action-export" onClick={exportRows}/>
         </div>
         <div className="spacer"/>
-        <div className="table-tools"><button type="button" title={full ? "退出全屏" : "表格全屏"} aria-label="表格全屏" onClick={()=>setFull(!full)}><Maximize size={16}/></button><button type="button" title="显隐数据项" aria-label="显隐数据项" aria-expanded={picker} onClick={()=>setPicker(!picker)}><Settings size={16}/></button>
-          {picker && <div className="data-column-picker"><button type="button" onClick={()=>setHidden([])}>显示全部</button><button type="button" onClick={()=>setPicker(false)}>关闭</button>{columns.map(column=><label key={column.key}><input type="checkbox" checked={!hidden.includes(column.key)} disabled={shown.length === 1 && !hidden.includes(column.key)} onChange={event=>setHidden(old=>event.target.checked ? old.filter(key=>key!==column.key) : [...old,column.key])}/>{column.label}</label>)}</div>}
+        <div className="table-tools"><button type="button" title={tr(full ? "退出全屏" : "表格全屏")} aria-label={tr("表格全屏")} onClick={()=>setFull(!full)}><Maximize size={16}/></button><button type="button" title={tr("显隐数据项")} aria-label={tr("显隐数据项")} aria-expanded={picker} onClick={()=>setPicker(!picker)}><Settings size={16}/></button>
+          {picker && <div className="data-column-picker"><button type="button" onClick={()=>setHidden([])}>{tr("显示全部")}</button><button type="button" onClick={()=>setPicker(false)}>{tr("关闭")}</button>{columns.map(column=><label key={column.key}><input type="checkbox" checked={!hidden.includes(column.key)} disabled={shown.length === 1 && !hidden.includes(column.key)} onChange={event=>setHidden(old=>event.target.checked ? old.filter(key=>key!==column.key) : [...old,column.key])}/>{tr(column.label)}</label>)}</div>}
         </div>
       </div>
-      {note && <p className="data-note">{note}</p>}
+      {note && <p className="data-note">{tr(note)}</p>}
       <div className="data-table-scroll"><table>
-        <thead className={hasSubgroups?"grouped-header":""}>{shown.some(c=>c.group) && <tr>{onSelectionChange && <th/>}{groups.map((group,i)=><th key={i} colSpan={group.count}>{group.label}</th>)}</tr>}
-          {hasSubgroups ? <><tr>{shown.map((column,index)=>{if(column.subgroup){if(index>0 && shown[index-1].subgroup===column.subgroup)return null;let count=1;while(shown[index+count]?.subgroup===column.subgroup)count++;return <th key={column.key} colSpan={count}>{column.subgroup}</th>;}return <th key={column.key} rowSpan={2} style={{minWidth:column.width || 120}}>{column.label}</th>;})}</tr><tr>{shown.filter(column=>column.subgroup).map(column=><th key={column.key} style={{minWidth:column.width || 120}}>{column.label}</th>)}</tr></> : <tr>{onSelectionChange && <th className="selection-cell"><input type="checkbox" aria-label="选择当前页" checked={selectedOnPage} onChange={e=>onSelectionChange(e.target.checked ? [...new Set([...selected,...current.map(identity)])] : selected.filter(id=>!current.some(r=>identity(r)===id)))}/></th>}{shown.map(column=><th key={column.key} className={column.label==="操作" ? "sticky-actions" : ""} style={{minWidth:column.width || (column.label==="序号" ? 80 : 120)}}>{column.label}</th>)}</tr>}
+        <thead className={hasSubgroups?"grouped-header":""}>{shown.some(c=>c.group) && <tr>{onSelectionChange && <th/>}{groups.map((group,i)=><th title={fullText(group.label)} key={i} colSpan={group.count}>{tr(group.label)}</th>)}</tr>}
+          {hasSubgroups ? <><tr>{shown.map((column,index)=>{if(column.subgroup){if(index>0 && shown[index-1].subgroup===column.subgroup)return null;let count=1;while(shown[index+count]?.subgroup===column.subgroup)count++;return <th title={fullText(column.subgroup)} key={column.key} colSpan={count}>{tr(column.subgroup)}</th>;}return <th title={fullText(column.label)} key={column.key} rowSpan={2} style={{minWidth:column.width || 120}}>{tr(column.label)}</th>;})}</tr><tr>{shown.filter(column=>column.subgroup).map(column=><th title={fullText(column.label)} key={column.key} style={{minWidth:column.width || 120}}>{tr(column.label)}</th>)}</tr></> : <tr>{onSelectionChange && <th className="selection-cell"><input type="checkbox" aria-label={tr("选择当前页")} checked={selectedOnPage} onChange={e=>onSelectionChange(e.target.checked ? [...new Set([...selected,...current.map(identity)])] : selected.filter(id=>!current.some(r=>identity(r)===id)))}/></th>}{shown.map(column=><th title={fullText(column.label)} key={column.key} className={column.label==="操作" ? "sticky-actions" : ""} style={{minWidth:column.width || (column.label==="序号" ? 80 : 120)}}>{tr(column.label)}</th>)}</tr>}
         </thead>
-        <tbody>{current.map((row,i)=><tr key={identity(row)} className={selected.includes(identity(row)) ? "selected-row" : ""}>{onSelectionChange && <td className="selection-cell"><input type="checkbox" aria-label={"选择第" + ((activePage-1)*limit+i+1) + "行"} checked={selected.includes(identity(row))} onChange={e=>onSelectionChange(e.target.checked ? [...selected,identity(row)] : selected.filter(id=>id!==identity(row)))}/></td>}{shown.map(column=><td key={column.key} className={column.label==="操作" ? "sticky-actions" : ""} title={String(row[column.key] ?? "")}>{renderCell?.(row,column) ?? (column.label==="序号" ? (activePage-1)*limit+i+1 : row[column.key] ?? row[column.label] ?? "—")}</td>)}</tr>)}</tbody>
-      </table>{backend && endpoint && loadedKey !== queryKey ? <Waiting label="正在查询"/> : !current.length && <div className="data-empty">{emptyText}</div>}</div>
-      <div className="data-pager"><span>共 {total} 条{remote.summary?.source==="SIMULATION"&&<small className="simulation-date-note"> · 模拟数据截至 {businessDate()}</small>}</span><select aria-label="每页条数" value={limit} onChange={e=>{setLimit(Number(e.target.value));setPage(1);}}>{[...new Set([pageSize,10,20,50,100])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}条/页</option>)}</select>
-        <button type="button" aria-label="上一页" disabled={activePage<=1} onClick={()=>setPage(activePage-1)}><ChevronLeft size={14}/></button>
-        {Array.from({length:Math.min(pageCount,7)},(_,i)=> Math.max(1,Math.min(activePage-3,pageCount-6))+i).map(n=><button type="button" key={n} className={activePage===n?"active":""} onClick={()=>setPage(n)}>{n}</button>)}
-        <button type="button" aria-label="下一页" disabled={activePage>=pageCount} onClick={()=>setPage(activePage+1)}><ChevronRight size={14}/></button><span>前往</span><input key={activePage} aria-label="跳转页码" type="number" min="1" max={pageCount} defaultValue={activePage} onBlur={e=>setPage(Math.max(1,Math.min(pageCount,Number(e.target.value)||1)))} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur();}}/><span>页</span>
+        <tbody>{current.map((row,i)=><tr key={identity(row)} className={selected.includes(identity(row)) ? "selected-row" : ""}>{onSelectionChange && <td className="selection-cell"><input type="checkbox" aria-label={tr("选择第" + ((activePage-1)*limit+i+1) + "行")} checked={selected.includes(identity(row))} onChange={e=>onSelectionChange(e.target.checked ? [...selected,identity(row)] : selected.filter(id=>id!==identity(row)))}/></td>}{shown.map(column=><td key={column.key} className={column.label==="操作" ? "sticky-actions" : ""} title={tr(String(row[column.key] ?? ""))}>{tv(renderCell?.(row,column) ?? (column.label==="序号" ? (activePage-1)*limit+i+1 : row[column.key] ?? row[column.label] ?? "—"))}</td>)}</tr>)}</tbody>
+      </table>{backend && endpoint && loadedKey !== queryKey ? <Waiting label="正在查询"/> : !current.length && <div className="data-empty">{tr(emptyText)}</div>}</div>
+      <div className="data-pager"><span>{tr("共 ")}{tr(total)}{tr(" 条")}{remote.summary?.source==="SIMULATION"&&<small className="simulation-date-note">{tr(" · 模拟数据截至 ")}{tr(businessDate())}</small>}</span><select aria-label={tr("每页条数")} value={limit} onChange={e=>{setLimit(Number(e.target.value));setPage(1);}}>{[...new Set([pageSize,10,20,50,100])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{tr(n)} {tr("条/页")}</option>)}</select>
+        <button type="button" aria-label={tr("上一页")} disabled={activePage<=1} onClick={()=>setPage(activePage-1)}><ChevronLeft size={14}/></button>
+        {Array.from({length:Math.min(pageCount,7)},(_,i)=> Math.max(1,Math.min(activePage-3,pageCount-6))+i).map(n=><button type="button" key={n} className={activePage===n?"active":""} onClick={()=>setPage(n)}>{tr(n)}</button>)}
+        <button type="button" aria-label={tr("下一页")} disabled={activePage>=pageCount} onClick={()=>setPage(activePage+1)}><ChevronRight size={14}/></button><span>{tr("前往")}</span><input key={activePage} aria-label={tr("跳转页码")} type="number" min="1" max={pageCount} defaultValue={activePage} onBlur={e=>setPage(Math.max(1,Math.min(pageCount,Number(e.target.value)||1)))} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur();}}/><span>{tr("页")}</span>
       </div>
     </section>
   </main>;

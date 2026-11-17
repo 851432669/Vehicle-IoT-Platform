@@ -1,12 +1,17 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScreenRegionMap } from "./ScreenRegionMap";
+import { getLocale, setLocale, isLocale } from "@/lib/i18n/core";
 import type { Vehicle } from "./data";
 import { api } from "./business-api";
 import { Waiting } from "./Waiting";
 type FleetData = { vehicles: Vehicle[]; metrics: Record<string, unknown> };
 /** 大屏与监控中心共用业务接口；只向指定子窗口发送当前授权快照。 */
 export function GlobeScreen() {
+  const locale = useLocale();
+  const [initialLocale] = useState(getLocale);
   const frame = useRef<HTMLIFrameElement>(null),
     host = useRef<HTMLElement>(null),
     snapshot = useRef<FleetData | null>(null);
@@ -17,6 +22,8 @@ export function GlobeScreen() {
     [attempt, setAttempt] = useState(0),
     [data, setData] = useState<FleetData | null>(null),
     [mapRegion, setMapRegion] = useState<string | null>(null);
+  /** 就绪通知可重查，避免热更新或缓存命中时遗漏一次性消息。 */
+  const requestSceneState = useCallback(() => frame.current?.contentWindow?.postMessage({ channel: "gbos2:scene-status" }, "*"), []);
   /** 下载慢时保留等待动画与重试入口，不用定时器伪装加载完成。 */
   useEffect(() => {
     if (sceneState !== "loading") return;
@@ -58,9 +65,13 @@ export function GlobeScreen() {
     );
   }, [mapRegion]);
   useEffect(() => {
+    frame.current?.contentWindow?.postMessage({ channel: "gbos2:locale", locale }, "*");
+  }, [locale, sceneState]);
+  useEffect(() => {
     const controller = new AbortController();
     /** 受限iframe不访问宿主会话，以消息接收同一车队。 */
     const deliver = () => {
+      frame.current?.contentWindow?.postMessage({ channel: "gbos2:locale", locale: getLocale() }, "*");
       if (snapshot.current)
         frame.current?.contentWindow?.postMessage(
           { channel: "gbos2:fleet", ...snapshot.current },
@@ -69,8 +80,10 @@ export function GlobeScreen() {
     };
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
+      if (event.data?.channel === "gbos2:locale-change" && isLocale(event.data.locale)) { setLocale(event.data.locale); return; }
       if (event.data?.channel === "gbos2:ready") {
         deliver();
+        requestSceneState();
         return;
       }
       if (event.data?.channel === "gbos2:scene") {
@@ -130,6 +143,7 @@ export function GlobeScreen() {
       }
     };
     window.addEventListener("message", receive);
+    requestSceneState();
     void load();
     const timer = setInterval(() => void load(), 30000);
     return () => {
@@ -137,7 +151,7 @@ export function GlobeScreen() {
       clearInterval(timer);
       window.removeEventListener("message", receive);
     };
-  }, []);
+  }, [requestSceneState]);
   return (
     <main
       ref={host}
@@ -147,8 +161,9 @@ export function GlobeScreen() {
       <iframe
         ref={frame}
         key={attempt}
-        title="地球星环车队大屏"
-        src={process.env.NEXT_PUBLIC_GBOS2_GLOBE_ASSET || "/globe/globe.html"}
+        title={tr("地球星环车队大屏")}
+        src={"/globe/globe.html?lang=" + initialLocale}
+        onLoad={requestSceneState}
         sandbox="allow-scripts"
         allow="fullscreen"
       />
@@ -156,14 +171,14 @@ export function GlobeScreen() {
         <div className="globe-screen-loader">
           {sceneState === "loading" && <Waiting label="正在载入地球场景" immediate />}
           <div className="globe-screen-load-message" role={sceneState === "failed" ? "alert" : "status"}>
-            <p>{sceneError || (slow ? "资源加载较慢，请稍候或重试" : "正在载入地球场景")}</p>
-            {(slow || sceneState === "failed") && <button onClick={retry}>重新加载</button>}
+            <p>{tr(sceneError || (slow ? "资源加载较慢，请稍候或重试" : "正在载入地球场景"))}</p>
+            {(slow || sceneState === "failed") && <button onClick={retry}>{tr("重新加载")}</button>}
           </div>
         </div>
       )}
       {error && (
         <p className="globe-data-error" role="alert">
-          {error}
+          {tr(error)}
         </p>
       )}
       {mapRegion && data && (

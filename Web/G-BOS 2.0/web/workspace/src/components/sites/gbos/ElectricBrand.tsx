@@ -1,4 +1,6 @@
 "use client";
+import { t as tr, useLocale } from "@/lib/i18n/react";
+
 import dynamic from "next/dynamic";
 import {
   useCallback,
@@ -41,6 +43,7 @@ function ElectricMark({
   color: string;
   animated: boolean;
 }) {
+  useLocale();
   const [ready, setReady] = useState(false),
     [unsupported, setUnsupported] = useState(false);
   const rendered = useRef(false);
@@ -91,6 +94,7 @@ function ElectricMark({
 }
 /** 左上角品牌复用官方电流轮廓；配色不改变业务主题、导航与登录流程。 */
 export function ElectricBrand() {
+  useLocale();
   const preference = useSyncExternalStore(
     subscribePreference,
     preferenceSnapshot,
@@ -103,7 +107,7 @@ export function ElectricBrand() {
     <a
       className="brand electric-brand"
       href="#/index"
-      aria-label="威驰腾车辆监控云平台，返回监控中心"
+      aria-label={tr("威驰腾车辆监控云平台，返回监控中心")}
       data-logo-variant={variant}
       onPointerEnter={(event) => setHovered(event.pointerType !== "touch")}
       onPointerLeave={() => setHovered(false)}
@@ -114,9 +118,7 @@ export function ElectricBrand() {
         color={color}
         animated={hovered && preference.endsWith(":motion")}
       />
-      <span className="electric-brand-title" title="威驰腾车辆监控云平台">
-        威驰腾车辆监控云平台
-      </span>
+      <span className="electric-brand-title" title={tr("威驰腾车辆监控云平台")}>{tr("威驰腾车辆监控云平台")}</span>
     </a>
   );
 }

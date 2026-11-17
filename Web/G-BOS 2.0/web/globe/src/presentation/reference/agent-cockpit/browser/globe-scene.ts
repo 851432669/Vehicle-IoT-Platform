@@ -1,3 +1,4 @@
+import { t } from '../../../../../../workspace/src/lib/i18n/core';
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -838,9 +839,11 @@ export function createGlobeScene(
     element.className = `globe-node-label${headquarters ? ' headquarters' : ''}`;
     element.dataset.node = id;
     const title = document.createElement('b');
-    title.textContent = name;
+    element.dataset.labelSource = name;
+    element.dataset.subtitleSource = subtitle;
+    title.textContent = t(name);
     const detail = document.createElement('small');
-    detail.textContent = subtitle;
+    detail.textContent = t(subtitle);
     element.append(title, detail);
     labelLayer.appendChild(element);
     return element;
@@ -1095,6 +1098,10 @@ export function createGlobeScene(
       arc.pointMaterial.needsUpdate = true;
     }
     for (const marker of labels) {
+      const heading = marker.label.querySelector('b');
+      const subtitle = marker.label.querySelector('small');
+      if (heading) heading.textContent = t(marker.label.dataset.labelSource || '');
+      if (subtitle && marker.headquarters) subtitle.textContent = t(marker.label.dataset.subtitleSource || '');
       if (marker.headquarters) {
         marker.ringMaterial.blending = blending;
         marker.ringMaterial.needsUpdate = true;
@@ -1156,7 +1163,7 @@ export function createGlobeScene(
         marker.label.dataset.linkState = link?.condition ?? tone;
         const detail = marker.label.querySelector('small');
         if (link && detail)
-          detail.textContent = `${GLOBE_LINK_LABELS[link.condition]} · ${link.latencyMs === null ? '请求超时' : `${link.latencyMs} ms`}`;
+          detail.textContent = `${t(GLOBE_LINK_LABELS[link.condition])} · ${link.latencyMs === null ? t('请求超时') : `${link.latencyMs} ms`}`;
         marker.ringMaterial.opacity = state.available ? 0.42 : 0.2;
         marker.dotMaterial.opacity = state.available ? 0.95 : 0.35;
         marker.label.style.setProperty('--label', link ? color : state.available ? (dark ? '#b7f7e9' : '#0b4d57') : state.muted);
@@ -1521,6 +1528,8 @@ export function createGlobeScene(
     disposedTextures.push(texture);
     surfaceReady = true;
     needsRender = true;
+    // 遮罩下的iframe可能被浏览器暂停动画帧，首帧直接绘制，避免双方互等。
+    renderScene();
   }).catch(() => {
     if (!disposed) options.onError('地表影像加载失败，请重试。');
   });
@@ -1666,6 +1675,24 @@ export function createGlobeScene(
   applyVisualState();
   arcParticlePositions();
 
+  /** 首帧与后续动画共用真实绘制结果，绘制失败时终止等待。 */
+  function renderScene() {
+    if (disposed) return;
+    try {
+      updateLabels();
+      composer.render();
+      needsRender = false;
+      if (!ready && surfaceReady) {
+        ready = true;
+        canvas.dataset.ready = 'true';
+        options.onReady();
+        setTimeout(loadDetails, 0);
+      }
+    } catch {
+      options.onError('地球场景加载失败');
+    }
+  }
+
   function frame(now: number) {
     if (disposed) return;
     activeFrame = requestAnimationFrame(frame);
@@ -1699,18 +1726,7 @@ export function createGlobeScene(
       zoomingIn = false;
       options.onMap(selected);
     }
-    if (needsRender || !paused) {
-      updateLabels();
-      composer.render();
-      needsRender = false;
-      if (!ready && surfaceReady) {
-        ready = true;
-        canvas.dataset.ready = 'true';
-        options.onReady();
-        // 让首帧先呈现，再开始星空、云层与卫星的下载和解码。
-        setTimeout(loadDetails, 0);
-      }
-    }
+    if (needsRender || !paused) renderScene();
   }
   activeFrame = requestAnimationFrame(frame);
 

@@ -5,8 +5,8 @@ export type FleetVehicle = {
   regionId?: string;
   regionName?: string;
   status: string;
-  speed: number | null;
-  soc: number | null;
+  speed?: number | null;
+  soc?: number | null;
   longitude?: number;
   latitude?: number;
   recordedAt?: string;
