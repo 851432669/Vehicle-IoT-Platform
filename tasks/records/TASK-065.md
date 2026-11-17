@@ -120,3 +120,6 @@
 - 本地5175运行最终构建与正确数据目录；未提交、推送、修改版本或发布云端。
 
 证据：.local/i18n065/actual-fleet-before.json、qa-globe-actual/receipt.json及四张截图、qa-globe-host/receipt.json、actual-build.log。私有验证脚本verify-actual-fleet.cjs；100辆原有数据和生成的回放快照仅保存在忽略目录，未上传。以真实接口契约中的可缺省字段和实际数据作为后续大屏验收条件，不再只用全字段单车样例。
+
+
+2026-11-17：用户授权TASK-066云端更新后，本任务已随0.2.0发布并完成公网UI/服务验收。正式回执见tasks/completed/TASK-066.md；先前“云端未发布”为对应历史阶段状态。
