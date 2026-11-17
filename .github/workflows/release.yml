@@ -14,21 +14,35 @@ jobs:
   checks:
     needs: approved-branch
     uses: ./.github/workflows/ci.yml
-    with:
-      upload_backend_jar: true
   images:
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
-          name: backend-jar
-          path: Web/G-BOS 2.0/backend/target
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: Web/G-BOS 2.0/backend/pom.xml
+      - name: Build and test backend in the image job
+        working-directory: Web/G-BOS 2.0/backend
+        run: mvn -B clean verify -Dgroups=dev -Dmaven.test.skip=false -DskipTests=false
+      - name: Verify tagged draft release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(tr -d '\r\n' < VERSION)"
+          test "$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)" = "$GITHUB_SHA"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' | grep -qx true
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -88,16 +102,21 @@ jobs:
           exit-code: '1'
           format: json
           output: ${{ runner.temp }}/web-scan.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: gbos-image-scans
-          path: |
-            ${{ runner.temp }}/backend-scan.json
-            ${{ runner.temp }}/web-scan.json
-            ${{ runner.temp }}/backend.vex.json
-          retention-days: 30
-          overwrite: true
+      - name: Attach scan evidence to draft release
+        if: ${{ always() && steps.release.outputs.tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          reports=()
+          for file in backend-scan.json web-scan.json backend.vex.json; do
+            if [[ -f "$RUNNER_TEMP/$file" ]]; then reports+=("$RUNNER_TEMP/$file"); fi
+          done
+          if (( ${#reports[@]} )); then
+            archive="$RUNNER_TEMP/gbos-image-scans-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.zip"
+            zip -j "$archive" "${reports[@]}"
+            gh release upload "$RELEASE_TAG" "$archive" --repo "$GITHUB_REPOSITORY"
+          fi
       - name: Package the verified release
         env:
           GBOS2_RELEASE_SHA: ${{ github.sha }}
@@ -106,10 +125,12 @@ jobs:
           GBOS2_WEB_IMAGE: ${{ steps.names.outputs.web }}@${{ steps.web.outputs.digest }}
           GBOS2_RELEASE_VEX_FILE: ${{ runner.temp }}/backend.vex.json
         run: node deploy/production/package-release.mjs release
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gbos-release
-          path: release/
-          include-hidden-files: true
-          retention-days: 30
-          overwrite: true
+      - name: Attach verified bundle and record its digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          archive="$RUNNER_TEMP/gbos-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.zip"
+          (cd release && zip -qr "$archive" .)
+          gh release upload "$RELEASE_TAG" "$archive" --repo "$GITHUB_REPOSITORY"
+          printf 'GBOS_RELEASE_BUNDLE_SHA256=%s\n' "$(sha256sum "$archive" | cut -d' ' -f1)"
