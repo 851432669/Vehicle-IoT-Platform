@@ -168,7 +168,7 @@ function GlobeApp() {
           </dl>
           <p className="fleet-update">
             {t(paused ? '演示已暂停' : '与监控中心共用快照')}
-            <time>{t(fleet.at ? new Date(fleet.at).toLocaleTimeString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' }) : '—')}</time>
+            <time>{t(fleet.at ? new Date(fleet.at).toLocaleString('sv-SE', { hour12: false, timeZone: 'Asia/Shanghai' }) : '—')}</time>
           </p>
         </aside>
       </aside>

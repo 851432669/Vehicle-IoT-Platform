@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { ElectricBrand } from "./ElectricBrand";
 import { MotionButton } from "./MotionButton";
 /* Hash routing deliberately preserves the source SPA URLs. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, FileChartColumn, Camera, MessageSquare, Users, Building2, ClipboardList, Gauge, Maximize, Grid2X2, Search, RotateCw, Settings, ChevronDown, ChevronRight, Folder, Bus, Star, Map, Video, PanelLeftClose, PanelLeftOpen, Menu, X, ShieldCheck } from "lucide-react";
 import { MonitorMap } from "./MonitorMap";
 import { BusinessNavigation } from "./BusinessNavigation";
@@ -16,6 +16,7 @@ import { AlarmCenter } from "./AlarmCenter";
 import { MenuMorph } from "./MenuMorph";
 import { Waiting } from "./Waiting";
 import { setBusinessSnapshotDate } from "./simulation-context";
+import { beijingTime } from "./beijing-time";
 import { V2Chrome } from "./V2Chrome";
 import { preloadPage } from "./preload-page";
 import { reportPages } from "./report-cache";
@@ -66,6 +67,29 @@ const AccountPage = dynamic(() => import("./AccountPage").then(module => module.
 const DbcQueryPage = dynamic(() => import("./DbcPages").then(module => module.DbcQueryPage), { loading: () => <Waiting/> });
 
 const assets = "/sites/gbos/";
+const monitorPageSize = 200;
+const monitorRefreshMs = 2500;
+
+function readVehicle(row: BusinessPage["rows"][number], organization = "当前组织"): Vehicle {
+  return { id:String(row.id||row._id),name:String(row.name||row.车牌号),terminal:String(row.terminal||row.终端号||""),
+    status:String(row.status||"未知"),group:String(row.group||row.组织名称||organization),
+    soc:row.soc==null?null:Number(row.soc),speed:row.speed==null?null:Number(row.speed),
+    favorite:Boolean(row.favorite),customGroup:String(row.customGroup||""),selfNo:String(row.selfNo||""),vin:String(row.vin||""),
+    productionNo:String(row.productionNo||""),longitude:row.longitude==null?undefined:Number(row.longitude),
+    latitude:row.latitude==null?undefined:Number(row.latitude),recordedAt:String(row.recordedAt||""),
+    lastReceivedAt:String(row.lastReceivedAt||""),receptionSource:String(row.receptionSource||""),
+    regionId:String(row.regionId||""),regionName:String(row.regionName||""),source:String(row.source||"") };
+}
+
+async function readVehicleDirectory(endpoint: string, signal: AbortSignal, organization?: string) {
+  const first = await api<BusinessPage>(endpoint,"POST",{page:1,pageSize:monitorPageSize,filters:{}},signal);
+  if (first.total > 5000) throw new Error("车辆目录超过5000辆，请使用资产列表分页和关键词筛选");
+  const rows = [...first.rows];
+  for(let page=2;(page-1)*monitorPageSize<first.total;page++) {
+    rows.push(...(await api<BusinessPage>(endpoint,"POST",{page,pageSize:monitorPageSize,filters:{}},signal)).rows);
+  }
+  return rows.map(row => readVehicle(row, organization));
+}
 
 export function GbosApp() {
   const locale = useLocale();
@@ -75,6 +99,7 @@ export function GbosApp() {
   const menu = navigationFor(level);
   const [sessionReady, setSessionReady] = useState(false);
   const [bootstrapError, setBootstrapError] = useState("");
+  const [, catalogChanged] = useState(0);
   const [route, setRoute] = useState("/index");
   const [opened, setOpened] = useState<{ path: string; title: string }[]>([{ path: "/index", title: "监控中心" }]);
 
@@ -87,39 +112,50 @@ export function GbosApp() {
   const notify = useCallback((message: string) => setNotice(message), []);
 
   useEffect(() => {
+    let loading: AbortController | undefined;
     /** 登录后刷新受授权的车辆目录；不混入前端固定演示车辆。 */
     async function load(hide = true) {
+      loading?.abort();
+      const controller = new AbortController();
+      loading = controller;
       if(hide)setSessionReady(false);
       setBootstrapError("");
       try {
-        const user = await api<AccountIdentity>("/system/user/getInfo");
+        const user = await api<AccountIdentity>("/system/user/getInfo", "GET", undefined,
+          AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]));
         setLevel(accessLevel(user));
+        setSessionReady(true);
         const can=(permission:string)=>(user.permissions||[]).some(value=>value==="*:*:*"||value==="*"||value===permission);
         const endpoint=can("gbos2:monitor:read")?"/gbos2/monitor/query":can("gbos2:asset:read")?"/gbos2/assets/vehicles/query":null;
-        const rows:BusinessPage["rows"]=[];
-        if(endpoint){
-          const first=await api<BusinessPage>(endpoint,"POST",{page:1,pageSize:200,filters:{}});
-          if(first.total>5000)throw new Error("车辆目录超过5000辆，请使用资产列表分页和关键词筛选");
-          rows.push(...first.rows);
-          for(let page=2;(page-1)*200<first.total;page++)rows.push(...(await api<BusinessPage>(endpoint,"POST",{page,pageSize:200,filters:{}})).rows);
-        }
-        vehicles.splice(0,vehicles.length,...rows.map(row=>({id:String(row.id||row._id),name:String(row.name||row.车牌号),terminal:String(row.terminal||row.终端号||""),status:String(row.status||"未知"),group:String(row.group||row.组织名称||user.user.deptName||"当前组织"),soc:row.soc==null?null:Number(row.soc),speed:row.speed==null?null:Number(row.speed),favorite:Boolean(row.favorite),customGroup:String(row.customGroup||""),selfNo:String(row.selfNo||""),vin:String(row.vin||""),productionNo:String(row.productionNo||""),longitude:row.longitude==null?undefined:Number(row.longitude),latitude:row.latitude==null?undefined:Number(row.latitude),recordedAt:String(row.recordedAt||""),regionId:String(row.regionId||""),regionName:String(row.regionName||""),source:String(row.source||"")})));
-        orgs.splice(0,orgs.length,...new Set(rows.map(row=>String(row.group||row.组织名称||user.user.deptName||"当前组织"))));
+        const rows = endpoint ? await readVehicleDirectory(endpoint, AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]), user.user.deptName) : [];
+        if (controller.signal.aborted) return;
+        vehicles.splice(0,vehicles.length,...rows);
+        orgs.splice(0,orgs.length,...new Set(rows.map(row=>row.group)));
         if(!orgs.length)orgs.push(user.user.deptName||String(user.user.deptId||"当前组织"));
-        setSessionReady(true);
+        catalogChanged(revision => revision+1);
       } catch (failure) {
+        if (controller.signal.aborted) return;
         if(failure instanceof BusinessApiError && (failure.status===0 || failure.status===401))return;
-        const message=failure instanceof Error ? failure.message : "业务服务不可用";setNotice(message);setBootstrapError(message);
+        setBootstrapError(failure instanceof Error && failure.name !== "TimeoutError" ? failure.message : "业务服务响应较慢，请重试");
       }
     }
-    api<{ enabled: boolean; simulation?:{toDate:string;fromDate:string} }>("/config").then(config => { setBusinessSnapshotDate(config.simulation?.toDate||"",config.simulation?.fromDate||""); setBackendMode(config.enabled); setConfigReady(true); if (config.enabled) { vehicles.splice(0); orgs.splice(0); void load(); } }).catch(failure => setNotice(String(failure)));
+    const configRequest = new AbortController();
+    api<{ enabled: boolean; simulation?:{toDate:string;fromDate:string} }>("/config","GET",undefined,
+      AbortSignal.any([configRequest.signal,AbortSignal.timeout(8000)])).then(config => {
+      if (configRequest.signal.aborted) return;
+      setBusinessSnapshotDate(config.simulation?.toDate||"");
+      if (config.enabled) { vehicles.splice(0); orgs.splice(0); }
+      setBackendMode(config.enabled);
+      setConfigReady(true);
+      if (config.enabled) void load();
+    }).catch(()=>{if(!configRequest.signal.aborted)setBootstrapError("无法读取工作台配置，请重试");});
     const changed = () => { reportPages.clear(); void load(); };
     const dataChanged=()=>{reportPages.clear();void load(false);};
     window.addEventListener("gbos2:datachange",dataChanged);
-    const expired=()=>{reportPages.clear();setSessionReady(false);vehicles.splice(0);orgs.splice(0);};
+    const expired=()=>{loading?.abort();reportPages.clear();setSessionReady(false);vehicles.splice(0);orgs.splice(0);};
     window.addEventListener("gbos2:expired",expired);
     window.addEventListener("gbos2:session", changed);
-    return () => {window.removeEventListener("gbos2:session", changed);window.removeEventListener("gbos2:expired",expired);window.removeEventListener("gbos2:datachange",dataChanged);};
+    return () => {loading?.abort(); configRequest.abort();window.removeEventListener("gbos2:session", changed);window.removeEventListener("gbos2:expired",expired);window.removeEventListener("gbos2:datachange",dataChanged);};
   }, []);
 
   useEffect(() => {
@@ -155,7 +191,7 @@ export function GbosApp() {
   }
 
   if (backend && !sessionReady && route!=="/login") return <main className="data-page" role="status">{bootstrapError || <Waiting fullscreen/>}{bootstrapError&&<button onClick={()=>window.dispatchEvent(new Event("gbos2:session"))}>{tr("重新加载")}</button>}</main>;
-  if (!configReady) return <Waiting fullscreen/>;
+  if (!configReady) return bootstrapError ? <main className="data-page" role="status">{tr(bootstrapError)} <button onClick={()=>location.reload()}>{tr("重新加载")}</button></main> : <Waiting fullscreen/>;
   if (route === "/screen/index") return <AccessContext.Provider value={level}><GlobeScreen />{notice && <div className="toast" role="status"><ShieldCheck size={18} />{tr(notice)}</div>}</AccessContext.Provider>;
   if (route === "/login") return <UnifiedLoginRedirect/>;
 
@@ -229,45 +265,120 @@ function Monitoring({ notify }: { notify: (text: string) => void }) {
   useLocale();
   const backend=useBackendMode();
   const writable = useAccess() === "admin";
-  const [search, setSearch] = useState(""); const [selected, setSelected] = useState<string[]>(()=>{const region=new URLSearchParams(location.hash.split("?")[1]).get("region");return vehicles.filter(v=>!region||v.regionId===region).map(v=>v.id);});
+  const [fleet, setFleet] = useState(() => [...vehicles]);
+  const [pollWarning, setPollWarning] = useState(false);
+  const region = useRef(new URLSearchParams(location.hash.split("?")[1]).get("region"));
+  const initialSelection = useRef(vehicles.length > 0);
+  const [search, setSearch] = useState(""); const [selected, setSelected] = useState<string[]>(()=>fleet.filter(v=>!region.current||v.regionId===region.current).map(v=>v.id));
   const [treeTab, setTreeTab] = useState("全部"); const [status, setStatus] = useState(""); const [expanded, setExpanded] = useState<string[]>(["威驰腾"]);
-  const [favorites, setFavorites] = useState<string[]>(()=>vehicles.filter(v=>v.favorite).map(v=>v.id)); const [video, setVideo] = useState(false); const [size, setSize] = useState(""); const [sidebar, setSidebar] = useState(true);
-  const [detail, setDetail] = useState<Vehicle | null>(null); const [setting, setSetting] = useState(false); const [showTerminal, setShowTerminal] = useState(true);
+  const [favorites, setFavorites] = useState<string[]>(()=>fleet.filter(v=>v.favorite).map(v=>v.id)); const [video, setVideo] = useState(false); const [size, setSize] = useState(""); const [sidebar, setSidebar] = useState(true);
+  const [detailId, setDetailId] = useState<string | null>(null); const [setting, setSetting] = useState(false); const [showTerminal, setShowTerminal] = useState(true);
+  const detail = fleet.find(vehicle => vehicle.id===detailId);
+  const setDetail = (vehicle: Vehicle | null) => setDetailId(vehicle?.id ?? null);
+  const [mapFocus, setMapFocus] = useState<{ id: string }>();
+  const refreshRequest = useRef<() => void>(() => {});
   /** 收藏和分组由服务端按当前用户持久化，保存失败时保留原状态。 */
   async function preference(v:Vehicle, favorite:boolean, group=v.customGroup||"") {
     try {
       if(backend)await api(`/gbos2/monitor/vehicles/${v.id}/preference`,"PUT",{favorite,group});
-      v.favorite=favorite;v.customGroup=group;
+      setFleet(old=>old.map(vehicle=>vehicle.id===v.id?{...vehicle,favorite,customGroup:group}:vehicle));
       setFavorites(old=>favorite?[...new Set([...old,v.id])]:old.filter(id=>id!==v.id));
       notify("车辆偏好已保存");
     } catch(failure){notify(failure instanceof Error?failure.message:"保存失败");}
   }
-  /** 手动和定时刷新复用车辆目录请求，卸载监控页面时停止轮询。 */
-  const refresh=()=>window.dispatchEvent(new Event("gbos2:datachange"));
+  const refresh = () => refreshRequest.current();
+  useEffect(() => {
+    if (!backend) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let inFlight = false;
+    const poll = async () => {
+      if (inFlight || controller.signal.aborted) return;
+      clearTimeout(timer);
+      inFlight = true;
+      try {
+        const rows = await readVehicleDirectory("/gbos2/monitor/query",
+          AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]));
+        if (controller.signal.aborted) return;
+        setFleet(rows);
+        setFavorites(rows.filter(vehicle=>vehicle.favorite).map(vehicle=>vehicle.id));
+        if (!initialSelection.current) {
+          setSelected(rows.filter(vehicle=>!region.current||vehicle.regionId===region.current).map(vehicle=>vehicle.id));
+          initialSelection.current = true;
+        }
+        setPollWarning(false);
+      } catch {
+        if (!controller.signal.aborted) setPollWarning(true);
+      } finally {
+        inFlight = false;
+        if (!controller.signal.aborted) timer = setTimeout(()=>{void poll();},document.hidden?15000:monitorRefreshMs);
+      }
+    };
+    const reload = () => { void poll(); };
+    refreshRequest.current = reload;
+    reload();
+    document.addEventListener("visibilitychange", reload);
+    return () => {
+      controller.abort(); clearTimeout(timer);
+      document.removeEventListener("visibilitychange",reload);
+      refreshRequest.current = () => {};
+    };
+  },[backend]);
   const [displayBy,setDisplayBy]=useState("车牌号");
-  useEffect(()=>{if(!backend)return;let timer:ReturnType<typeof setInterval>|undefined;let active=true;const configure=()=>api<{positionRefresh:number;vehicleDisplay:string}>("/gbos2/monitor/habit").then(habit=>{if(!active)return;if(timer)clearInterval(timer);setDisplayBy(habit.vehicleDisplay);timer=setInterval(()=>window.dispatchEvent(new Event("gbos2:datachange")),habit.positionRefresh*1000);}).catch(failure=>notify(String(failure)));void configure();window.addEventListener("gbos2:habitschange",configure);return()=>{active=false;if(timer)clearInterval(timer);window.removeEventListener("gbos2:habitschange",configure);};},[backend,notify]);
+  useEffect(()=>{if(!backend)return;let active=true;const configure=()=>api<{vehicleDisplay:string}>("/gbos2/monitor/habit").then(habit=>{if(active)setDisplayBy(habit.vehicleDisplay);}).catch(()=>{});void configure();window.addEventListener("gbos2:habitschange",configure);return()=>{active=false;window.removeEventListener("gbos2:habitschange",configure);};},[backend]);
   const displayName=(v:Vehicle)=>displayBy==="自编号"?(v.selfNo||v.name):v.name;
-  const groupNames=[...new Set(vehicles.map(v=>v.customGroup||v.group))];
-  const filtered = vehicles.filter(v => (v.name.includes(search) || v.terminal.includes(search)) && (!status || (status === "在线" ? ["在线", "行驶", "ACC开"].includes(v.status) : v.status === status)) && (treeTab !== "收藏" || favorites.includes(v.id)));
-  const picked = vehicles.filter(v => selected.includes(v.id));
+  const filtered = fleet.filter(v => (v.name.includes(search) || v.terminal.includes(search)) && (!status || (status === "在线" ? ["在线", "行驶", "ACC开"].includes(v.status) : v.status === status)) && (treeTab !== "收藏" || favorites.includes(v.id)));
+  const groupOf = (v: Vehicle) => v.customGroup || v.group || "未分组";
+  const groupNames = [...new Set(filtered.map(groupOf))];
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const picked = fleet.filter(v => selected.includes(v.id));
   const toggle = (id: string) => setSelected(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
   const fold = (name: string) => setExpanded(old => old.includes(name) ? old.filter(x => x !== name) : [...old, name]);
-  function vehicleRow(v: Vehicle) { return <div className="vehicle-row" key={v.id}><input type="checkbox" aria-label={tr("选择" + v.name)} checked={selected.includes(v.id)} onChange={() => toggle(v.id)} /><button className="vehicle-label" onClick={() => { if (!selected.includes(v.id)) toggle(v.id); setDetail(v); }}><Bus size={21} className={v.status === "离线" ? "offline" : ""} /><span>{tr(displayName(v))}<small> [ {showTerminal && tr(`终端号:${v.terminal}　`)}SOC:{tr(v.soc??"—")}{tr("%　在用 ]")}</small></span></button><button disabled={!writable} className={favorites.includes(v.id) ? "favorite selected" : "favorite"} aria-label={tr("收藏" + v.name)} onClick={() => void preference(v,!favorites.includes(v.id))}><Star size={13} /></button></div>; }
-  function group(g: string) { return <div className="subgroup" key={g}><div className="group-row"><button aria-label={tr("展开" + g)} onClick={() => fold(g)}>{expanded.includes(g) ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button><input aria-label={tr("选择" + g)} type="checkbox" checked={vehicles.filter(v => (v.customGroup||v.group) === g).every(v => selected.includes(v.id))} onChange={e => setSelected(old => e.target.checked ? [...new Set([...old, ...vehicles.filter(v => (v.customGroup||v.group) === g).map(v => v.id)])] : old.filter(id => !vehicles.some(v => v.id === id && (v.customGroup||v.group) === g)))} /><Folder size={17} className="folder" /><button onClick={() => fold(g)}>{tr(g)}</button></div>{tr(expanded.includes(g) && filtered.filter(v => (v.customGroup||v.group) === g).map(vehicleRow))}</div>; }
+  function focusVehicle(vehicle: Vehicle) {
+    setSelected(old => old.includes(vehicle.id) ? old : [...old,vehicle.id]);
+    if (!Number.isFinite(vehicle.longitude) || !Number.isFinite(vehicle.latitude)) {
+      notify("该车辆暂无有效定位"); return;
+    }
+    setVideo(false);
+    setMapFocus({id:vehicle.id});
+  }
+  function vehicleRow(v: Vehicle) { return <div className="vehicle-row" key={v.id}><input type="checkbox" aria-label={tr("选择" + v.name)} checked={selected.includes(v.id)} onChange={() => toggle(v.id)} /><button className="vehicle-label" aria-pressed={mapFocus?.id===v.id} onClick={() => focusVehicle(v)}><Bus size={21} className={v.status === "离线" ? "offline" : ""} /><span>{tr(displayName(v))}<small> [ {showTerminal && tr(`终端号:${v.terminal}　`)}SOC:{tr(v.soc??"—")}{tr("%　在用 ]")}</small></span></button><button disabled={!writable} className={favorites.includes(v.id) ? "favorite selected" : "favorite"} aria-label={tr("收藏" + v.name)} onClick={() => void preference(v,!favorites.includes(v.id))}><Star size={13} /></button></div>; }
+  /** 沿用已有分组归属；筛选后只勾选当前文件夹中可见的车辆。 */
+  function group(g: string) {
+    const members = filtered.filter(v => groupOf(v) === g);
+    const ids = new Set(members.map(v => v.id));
+    const selectedCount = members.filter(v => selected.includes(v.id)).length;
+    const key = g;
+    const open = !collapsedGroups.includes(key);
+    const foldGroup = () => setCollapsedGroups(old => old.includes(key) ? old.filter(value => value !== key) : [...old, key]);
+    return <div className="subgroup" key={g}>
+      <div className="group-row">
+        <button aria-label={tr((open ? "收起" : "展开") + g)} aria-expanded={open} onClick={foldGroup}>
+          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+        <input aria-label={tr("选择" + g)} type="checkbox" checked={selectedCount === members.length}
+          ref={node => { if (node) node.indeterminate = selectedCount > 0 && selectedCount < members.length; }}
+          onChange={e => setSelected(old => e.target.checked ? [...new Set([...old, ...ids])] : old.filter(id => !ids.has(id)))} />
+        <Folder size={17} className="folder" />
+        <button onClick={foldGroup}>{tr(g)} <span>({tv(members.length)})</span></button>
+      </div>
+      {open && members.map(vehicleRow)}
+    </div>;
+  }
   return <main className={"monitoring " + (sidebar ? "" : "sidebar-hidden")}>
     {sidebar && <aside className="vehicle-panel"><div className="blue-tabs">{["全部", "收藏", "分组"].map((label, i) => <button className={treeTab === label ? "active" : ""} key={label} onClick={() => setTreeTab(label)}>{i === 0 ? <Grid2X2 size={17} /> : i === 1 ? <Star size={17} /> : <Folder size={16} />}{tr(label)}</button>)}</div>
-      <div className="status-filters">{["在线", "行驶", "ACC开"].map((s, i) => <button className={"status-" + i + (status === s ? " chosen" : "")} key={s} onClick={() => setStatus(status === s ? "" : s)}>{tr(s)}({tr(vehicles.filter(v=>s==="在线"? !["离线","未知"].includes(v.status):v.status===s).length)})</button>)}</div>
+      <div className="status-filters">{["在线", "行驶", "ACC开"].map((s, i) => <button className={"status-" + i + (status === s ? " chosen" : "")} key={s} onClick={() => setStatus(status === s ? "" : s)}>{tr(s)}({tr(fleet.filter(v=>s==="在线"? !["离线","未知"].includes(v.status):v.status===s).length)})</button>)}</div>
       <div className="vehicle-search"><Search size={14} /><input aria-label={tr("搜索车辆")} placeholder={tr("请选择车辆")} value={search} onChange={e => setSearch(e.target.value)} /><button className="primary" aria-label={tr("刷新车辆")} onClick={() => backend?refresh():notify("演示车辆列表已刷新")}><RotateCw size={17} /></button><button className="primary" aria-label={tr("车辆树设置")} onClick={() => setSetting(!setting)}><Settings size={17} /></button></div>
       {setting && <label className="tree-settings"><input type="checkbox" checked={showTerminal} onChange={e => setShowTerminal(e.target.checked)} />{tr("显示终端号")}</label>}
-      <div className="vehicle-tree"><div className="group-row"><button aria-label={tr("展开威驰腾")} onClick={() => fold("威驰腾")}>{expanded.includes("威驰腾") ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button><input type="checkbox" aria-label={tr("选择全部车辆")} checked={selected.length === vehicles.length} onChange={e => setSelected(e.target.checked ? vehicles.map(v => v.id) : [])} /><Folder size={17} className="folder" /><button onClick={() => fold("威驰腾")}>{tr("威驰腾 ")}<span>({tr(vehicles.filter(v=>!["离线","未知"].includes(v.status)).length)}/{tr(vehicles.length)})</span></button></div>
-      {expanded.includes("威驰腾") && (treeTab === "分组" ? groupNames.map(group) : <>{tr(treeTab !== "收藏" && groupNames.map(group))}{tr(filtered.map(vehicleRow))}{!filtered.length && <div className="no-vehicles">{tr(treeTab === "收藏" ? "暂无收藏，点击车辆右侧星标添加" : "没有匹配的车辆")}</div>}</>)}</div>
-      <div className="tree-footer">{tr(backend?(vehicles.some(v=>v.source==="SIMULATION")?"模拟快照 · 2026-11-05":"当前组织 · 每30秒刷新"):"本地演示数据")} · {tr(vehicles.length)}{tr(" 辆车")}</div></aside>}
+      <div className="vehicle-tree"><div className="group-row"><button aria-label={tr("展开威驰腾")} onClick={() => fold("威驰腾")}>{expanded.includes("威驰腾") ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button><input type="checkbox" aria-label={tr("选择全部车辆")} checked={fleet.length>0 && picked.length === fleet.length} onChange={e => setSelected(e.target.checked ? fleet.map(v => v.id) : [])} /><Folder size={17} className="folder" /><button onClick={() => fold("威驰腾")}>{tr("威驰腾 ")}<span>({tr(fleet.filter(v=>!["离线","未知"].includes(v.status)).length)}/{tr(fleet.length)})</span></button></div>
+      {expanded.includes("威驰腾") && <>{groupNames.map(group)}{!filtered.length && <div className="no-vehicles">{tr(treeTab === "收藏" ? "暂无收藏，点击车辆右侧星标添加" : "没有匹配的车辆")}</div>}</>}</div>
+      <div className="tree-footer" role="status">{tr(backend ? (pollWarning ? "刷新较慢，保留上次数据" : "车辆状态自动刷新") : "本地演示数据")} · {tr(fleet.length)}{tr(" 辆车")}</div></aside>}
     <button className="sidebar-handle" aria-label={tr(sidebar ? "收起车辆树" : "展开车辆树")} onClick={() => setSidebar(!sidebar)}>{sidebar ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}</button>
     <section className={"map-panel " + size}><div className="blue-tabs map-tabs"><button className={!video ? "active" : ""} onClick={() => setVideo(false)}><Map size={17} />{tr("地图模式")}</button><button className={video ? "active" : ""} onClick={() => setVideo(true)}><Video size={17} />{tr("视频模式")}</button><div className="map-expand"><button onClick={() => setSize(size === "map-expanded" ? "" : "map-expanded")}><Maximize size={14} />{tr(size === "map-expanded" ? "地图还原" : "地图展开")}</button><span>|</span><button onClick={() => setSize(size === "table-expanded" ? "" : "table-expanded")}><Grid2X2 size={14} />{tr(size === "table-expanded" ? "表格还原" : "表格展开")}</button></div></div>
-      <div className="map-view">{video ? <div className="video-grid">{[0, 1, 2, 3].map(i => <div key={i}><Video size={32} /><span>{picked[i] ? `${picked[i].name} · 未连接视频设备` : "请选择车辆查看视频"}</span></div>)}</div> : <MonitorMap vehicles={picked} onSelect={setDetail} notify={notify} />}</div>
-      <div className="vehicle-table"><table><thead><tr>{["序号", "车辆", "车辆状态", "定位时间", "行驶速度(km/h)", "地理位置"].map(s => <th title={fullText(s)} key={s}>{tr(s)}</th>)}</tr></thead><tbody>{picked.map((v, i) => <tr key={v.id} onClick={() => setDetail(v)} tabIndex={0} onKeyDown={e => { if (e.key === "Enter") setDetail(v); }}><td>{tv(i + 1)}</td><td className="link-text">{tv(displayName(v))}</td><td><span className={v.status === "离线" ? "offline" : "online"}>{tv(v.status)}</span></td><td>{tv(backend?(v.recordedAt?new Date(v.recordedAt).toLocaleString():"—"):"演示快照")}</td><td>{tv(v.speed==null?"—":v.speed.toFixed(1))}</td><td>{tv(backend?(v.longitude==null?"未知":`${v.longitude.toFixed(6)}, ${v.latitude?.toFixed(6)}`):`演示点位 ${i+1}`)}</td></tr>)}</tbody></table>{!picked.length && <div className="empty-table">{tr("暂无数据")}</div>}</div>
+      <div className="map-view">{video ? <div className="video-grid">{[0, 1, 2, 3].map(i => <div key={i}><Video size={32} /><span>{picked[i] ? `${picked[i].name} · 未连接视频设备` : "请选择车辆查看视频"}</span></div>)}</div> : <MonitorMap vehicles={picked} focus={mapFocus} onSelect={setDetail} notify={notify} />}</div>
+      <div className="vehicle-table"><table><thead><tr>{["序号", "车辆", "车辆状态", "定位时间", "行驶速度(km/h)", "地理位置"].map(s => <th title={fullText(s)} key={s}>{tr(s)}</th>)}</tr></thead><tbody>{picked.map((v, i) => <tr key={v.id} onClick={() => setDetail(v)} tabIndex={0} onKeyDown={e => { if (e.key === "Enter") setDetail(v); }}><td>{tv(i + 1)}</td><td className="link-text">{tv(displayName(v))}</td><td><span className={v.status === "离线" ? "offline" : "online"}>{tv(v.status)}</span></td><td>{tv(backend?(v.recordedAt?beijingTime(v.recordedAt):"—"):"演示快照")}</td><td>{tv(v.speed==null?"—":v.speed.toFixed(1))}</td><td>{tv(backend?(v.longitude==null?"未知":`${v.longitude.toFixed(6)}, ${v.latitude?.toFixed(6)}`):`演示点位 ${i+1}`)}</td></tr>)}</tbody></table>{!picked.length && <div className="empty-table">{tr("暂无数据")}</div>}</div>
     </section>
-    {detail && <div className="modal-backdrop" onClick={() => setDetail(null)}><section className="modal vehicle-detail" role="dialog" aria-modal="true" aria-label={tr("车辆详情")} onClick={e => e.stopPropagation()}><h2><Bus size={20} />{detail.name}<button aria-label={tr("关闭详情")} onClick={() => setDetail(null)}><X size={18} /></button></h2><div className="detail-status">{tr(detail.status)}<span>{tr(backend?"已入库车辆":"本地演示车辆")}</span></div><dl><dt>{tr("终端号")}</dt><dd>{detail.terminal}</dd><dt>{tr("所属组织")}</dt><dd>{tr(detail.group)}</dd><dt>SOC</dt><dd>{tr(detail.soc??"—")}%</dd><dt>{tr("行驶速度")}</dt><dd>{tr(detail.speed??"—")} km/h</dd><dt>{tr("数据来源")}</dt><dd>{tr(backend?(detail.source||"尚无遥测"):"本地演示，非实时数据")}</dd></dl>{writable && <><button className="primary" onClick={() => void preference(detail,true)}>{tr("收藏车辆")}</button><label>{tr("个人分组")}<input defaultValue={detail.customGroup||""} maxLength={64} onBlur={event=>{if(event.target.value!==(detail.customGroup||""))void preference(detail,favorites.includes(detail.id),event.target.value);}}/></label></>}</section></div>}
+    {detail && <div className="modal-backdrop" onClick={() => setDetail(null)}><section className="modal vehicle-detail" role="dialog" aria-modal="true" aria-label={tr("车辆详情")} onClick={e => e.stopPropagation()}><h2><Bus size={20} />{detail.name}<button aria-label={tr("关闭详情")} onClick={() => setDetail(null)}><X size={18} /></button></h2><div className="detail-status">{tr(detail.status)}<span>{tr(backend?"已入库车辆":"本地演示车辆")}</span></div><dl><dt>{tr("终端号")}</dt><dd>{detail.terminal}</dd><dt>{tr("所属组织")}</dt><dd>{tr(detail.group)}</dd>{detail.lastReceivedAt&&<><dt>{tr("最近接收")}</dt><dd>{beijingTime(detail.lastReceivedAt)}</dd></>}<dt>SOC</dt><dd>{tr(detail.soc??"—")}%</dd><dt>{tr("行驶速度")}</dt><dd>{tr(detail.speed??"—")} km/h</dd><dt>{tr("数据来源")}</dt><dd>{tr(backend?(detail.source||"尚无遥测"):"本地演示，非实时数据")}</dd></dl>{writable && <><button className="primary" onClick={() => void preference(detail,true)}>{tr("收藏车辆")}</button><label>{tr("个人分组")}<input defaultValue={detail.customGroup||""} maxLength={64} onBlur={event=>{if(event.target.value!==(detail.customGroup||""))void preference(detail,favorites.includes(detail.id),event.target.value);}}/></label></>}</section></div>}
   </main>;
 }
 

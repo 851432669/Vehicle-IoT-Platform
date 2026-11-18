@@ -1,10 +1,14 @@
 "use client";
 import { t as tr, useLocale } from "@/lib/i18n/react";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Bus, Globe2, Maximize2, X } from "lucide-react";
 import { MonitorMap } from "./MonitorMap";
 import type { Vehicle } from "./data";
+import { api } from "./business-api";
+import { beijingTime } from "./beijing-time";
+
+type TrackPoint = { longitude: number; latitude: number; recordedAt: string };
 
 const headquarters = { longitude: 118.05, latitude: 24.45, zoom: 12 };
 
@@ -23,8 +27,9 @@ export function ScreenRegionMap({
   onFullscreen: () => void;
 }) {
   useLocale();
-  const [selected, setSelected] = useState<Vehicle | null>(null),
-    [notice, setNotice] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null),
+    [notice, setNotice] = useState(""),
+    [recent, setRecent] = useState<{ id: string; points: TrackPoint[] }>();
   const scoped =
     region === "headquarters"
       ? vehicles
@@ -34,11 +39,31 @@ export function ScreenRegionMap({
       ? "漳州港总部"
       : scoped[0]?.regionName || "区域车队";
   const running = scoped.filter((vehicle) => vehicle.status === "行驶").length;
+  const selected = scoped.find(vehicle => vehicle.id === selectedId);
+  const recordedAt = selected?.recordedAt;
+  useEffect(() => {
+    if (!selectedId || !recordedAt) return;
+    const time = Date.parse(recordedAt);
+    if (!Number.isFinite(time)) return;
+    const controller = new AbortController();
+    void api<{ points: TrackPoint[] }>("/gbos2/telemetry/playback", "POST", {
+      page: 1, pageSize: 200,
+      filters: { vehicleId: selectedId, from: new Date(time - 59_000).toISOString(), to: new Date(time + 1_000).toISOString() },
+    }, controller.signal).then(result => {
+      if (!controller.signal.aborted) setRecent({ id: selectedId, points: result.points });
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [selectedId, recordedAt]);
+  const track = recent && recent.id === selectedId ? recent.points : undefined;
+  const lastSample = scoped.reduce((time, vehicle) => Math.max(time, Date.parse(vehicle.recordedAt ?? "") || 0), 0);
+  const sampleLabel = lastSample ? beijingTime(lastSample) : date;
   return (
     <section className="screen-region-map" aria-label={tr(title + "大屏独立地图")}>
       <MonitorMap
         vehicles={scoped}
-        onSelect={setSelected}
+        onSelect={vehicle => setSelectedId(vehicle.id)}
+        track={track}
+        fitTrack={false}
         notify={setNotice}
         onZoomOutBeyondMap={onReturn}
         initialView={region === "headquarters" ? headquarters : undefined}
@@ -58,7 +83,7 @@ export function ScreenRegionMap({
         </div>
       </header>
       <aside className="screen-map-summary">
-        <span>{tr(date)}{tr(" · 模拟快照")}</span>
+        <span>{tr("定位时间")} {tr(sampleLabel)}</span>
         <h1>{tr(title)}</h1>
         <div>
           <p>
@@ -80,7 +105,7 @@ export function ScreenRegionMap({
       {selected && (
         <aside className="screen-map-vehicle" aria-label={tr("大屏车辆信息")}>
           <button
-            onClick={() => setSelected(null)}
+            onClick={() => setSelectedId(null)}
             aria-label={tr("关闭大屏车辆信息")}
           >
             <X size={17} />
@@ -103,9 +128,7 @@ export function ScreenRegionMap({
               <dt>{tr("定位时间")}</dt>
               <dd>
                 {tr(selected.recordedAt
-                  ? new Date(selected.recordedAt).toLocaleString("sv-SE", {
-                      timeZone: "Asia/Shanghai",
-                    })
+                  ? beijingTime(selected.recordedAt)
                   : "—")}
               </dd>
             </div>
@@ -115,6 +138,10 @@ export function ScreenRegionMap({
                 {tr(selected.longitude?.toFixed(6))},{tr(" ")}
                 {tr(selected.latitude?.toFixed(6))}
               </dd>
+            </div>
+            <div>
+              <dt>{tr("当前轨迹")}</dt>
+              <dd data-track-points={track?.length ?? 0}>{track?.length ?? 0} {tr("个定位点")}</dd>
             </div>
           </dl>
         </aside>

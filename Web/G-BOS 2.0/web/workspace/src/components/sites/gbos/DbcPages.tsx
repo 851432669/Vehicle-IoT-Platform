@@ -1,4 +1,5 @@
 "use client";
+import { beijingDate } from "./beijing-time";
 import { t as tr, useLocale } from "@/lib/i18n/react";
 
 import { useEffect, useMemo, useState } from "react";
@@ -84,7 +85,7 @@ export function BigScreen({ notify }: { notify: (m: string) => void }) {
       <nav className="bs-tabs">{(["运营大屏", "安全大屏"] as const).map(value => <button key={value} className={mode === value ? "active" : ""} onClick={() => setMode(value)}>{tr(value)}</button>)}</nav>
       <div className="bs-tools">
         <label><input type="checkbox" checked={carousel} onChange={event => setCarousel(event.target.checked)} />{tr("自动轮播")}</label>
-        <span>{tr(now.toLocaleDateString("sv-SE"))}</span>
+        <span>{tr(beijingDate(now))}</span>
         <span>{tr(now.toTimeString().slice(0, 5))}</span>
         <a href="#/index" className="bs-exit"><X size={16} />{tr("退出大屏")}</a>
       </div>

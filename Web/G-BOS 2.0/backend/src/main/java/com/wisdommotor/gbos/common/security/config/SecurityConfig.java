@@ -2,6 +2,7 @@ package com.wisdommotor.gbos.common.security.config;
 
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.filter.SaServletFilter;
+import cn.dev33.satoken.filter.SaTokenContextFilterForJakartaServlet;
 import cn.dev33.satoken.httpauth.basic.SaHttpBasicUtil;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.router.SaRouter;
@@ -10,6 +11,7 @@ import cn.dev33.satoken.util.SaResult;
 import cn.dev33.satoken.util.SaTokenConsts;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.wisdommotor.gbos.common.core.constant.HttpStatus;
@@ -22,7 +24,9 @@ import com.wisdommotor.gbos.common.security.handler.AllUrlHandler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.Ordered;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -41,6 +45,17 @@ public class SecurityConfig implements WebMvcConfigurer {
     private final SecurityProperties securityProperties;
     @Value("${sse.path}")
     private String ssePath;
+
+    @Bean
+    public FilterRegistrationBean<SaTokenContextFilterForJakartaServlet> telemetryAsyncSaContext() {
+        var filter = new FilterRegistrationBean<>(new SaTokenContextFilterForJakartaServlet());
+        filter.setName("gbos2TelemetryAsyncSaContext");
+        filter.setDispatcherTypes(DispatcherType.ASYNC);
+        filter.setAsyncSupported(true);
+        filter.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        filter.addUrlPatterns("/gbos2/telemetry/ingest", "/gbos2/telemetry/can-frames");
+        return filter;
+    }
 
     /**
      * 注册sa-token的拦截器

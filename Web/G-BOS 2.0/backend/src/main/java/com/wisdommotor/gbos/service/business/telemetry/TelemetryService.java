@@ -26,6 +26,7 @@ public class TelemetryService {
     private final BusinessDocuments documents;
     private final SignalService signals;
     private final RuleEvaluationService rules;
+    private final com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper reception;
 
     /** 组合资产范围、SQL和序列化，不依赖前端演示种子。 */
     public TelemetryService(
@@ -33,12 +34,13 @@ public class TelemetryService {
             FleetService fleet,
             BusinessDocuments documents,
             SignalService signals,
-            RuleEvaluationService rules) {
+            RuleEvaluationService rules, com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper reception) {
         this.mapper = mapper;
         this.fleet = fleet;
         this.documents = documents;
         this.signals = signals;
         this.rules = rules;
+        this.reception = reception;
     }
 
     /** 小批量接入按车辆排序加锁，原子去重，允许乱序而不改写历史事实。 */
@@ -71,6 +73,8 @@ public class TelemetryService {
                     sample.source(),
                     sample.signals() == null ? Map.of() : sample.signals());
             fresh.add(sample);
+            if(sample.valid() && !sample.source().equals("IMPORT"))
+                reception.touch(who,sample.vehicleId(),sample.recordedAt(),Instant.now(),sample.source());
             accepted++;
         }
         rules.evaluate(who, fresh);

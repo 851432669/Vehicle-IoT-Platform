@@ -19,6 +19,8 @@ export function MonitorMap({
   onSelect,
   notify,
   track,
+  fitTrack = true,
+  focus,
   initialView,
   onZoomOutBeyondMap,
 }: {
@@ -26,6 +28,8 @@ export function MonitorMap({
   onSelect: (v: Vehicle) => void;
   notify: (s: string) => void;
   track?: { longitude?: number; latitude?: number }[];
+  fitTrack?: boolean;
+  focus?: { id: string };
   initialView?: { longitude: number; latitude: number; zoom: number };
   onZoomOutBeyondMap?: () => void;
 }) {
@@ -37,6 +41,7 @@ export function MonitorMap({
     fences = useRef<Leaflet.LayerGroup | null>(null),
     path = useRef<Leaflet.Polyline | null>(null),
     tiles = useRef<Leaflet.TileLayer | null>(null),
+    appliedFocus = useRef<typeof focus>(undefined),
     fitted = useRef(false),
     select = useRef(onSelect);
   const [ready, setReady] = useState(false),
@@ -106,10 +111,7 @@ export function MonitorMap({
           ],
           attribution: OPEN_MAP.attribution,
         });
-        let failedTiles = 0;
-        layer.on("loading", () => { failedTiles = 0; setTileError(false); });
-        layer.on("tileerror", () => { failedTiles++; setTileError(true); });
-        layer.on("load", () => setTileError(failedTiles > 0));
+        layer.on("tileerror", () => setTileError(true));
         layer.addTo(instance);
         tiles.current = layer;
         L.control
@@ -146,7 +148,7 @@ export function MonitorMap({
         mapZoom,
       );
       const key =
-        mapZoom < 12
+        vehicle.id === focus?.id ? vehicle.id : mapZoom < 12
           ? Math.floor(point.x / 64) + "," + Math.floor(point.y / 64)
           : vehicle.latitude + "," + vehicle.longitude;
       groups.set(key, [...(groups.get(key) || []), vehicle]);
@@ -154,7 +156,7 @@ export function MonitorMap({
     for (const group of groups.values()) {
       const first = group[0],
         icon = L.divIcon({
-          className: "osm-vehicle-icon",
+          className: "osm-vehicle-icon" + (first.id === focus?.id ? " osm-vehicle-focused" : ""),
           html:
             "<span>" +
             (group.length > 1
@@ -166,6 +168,7 @@ export function MonitorMap({
         });
       const marker = L.marker([first.latitude!, first.longitude!], {
         icon,
+        zIndexOffset: first.id === focus?.id ? 1000 : 0,
         title: group.length > 1 ? tr(`${group.length}辆车，点击展开`) : first.name,
       }).addTo(layer);
       const tip = document.createElement("span");
@@ -208,7 +211,16 @@ export function MonitorMap({
       );
       fitted.current = true;
     }
-  }, [ready, located, mapZoom, initialView]);
+  }, [ready, located, mapZoom, initialView, focus]);
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !focus || !instance || appliedFocus.current === focus) return;
+    const target = vehicles.find(vehicle => vehicle.id === focus.id);
+    if (target?.latitude == null || target.longitude == null ||
+        !Number.isFinite(target.latitude) || !Number.isFinite(target.longitude)) return;
+    appliedFocus.current = focus;
+    instance.setView([target.latitude, target.longitude], Math.max(instance.getZoom(), 14), { animate: false });
+  }, [ready, focus, vehicles]);
   useEffect(() => {
     const instance = map.current,
       L = lib.current;
@@ -224,12 +236,12 @@ export function MonitorMap({
       points.map((p) => [p.latitude!, p.longitude!]),
       { color: "#176a56", weight: 3, opacity: 0.8 },
     ).addTo(instance);
-    instance.fitBounds(path.current.getBounds(), {
+    if (fitTrack) instance.fitBounds(path.current.getBounds(), {
       padding: [40, 40],
       maxZoom: 15,
       animate: false,
     });
-  }, [ready, track]);
+  }, [ready, track, fitTrack]);
   useEffect(() => {
     const L = lib.current,
       layer = fences.current;
@@ -329,7 +341,9 @@ export function MonitorMap({
         <div className="osm-map-notice">{tr("暂无有效车辆定位，当前显示底图")}</div>
       )}
       {tileError && (
-        <div className="osm-map-error" role="status">{tr("底图暂时未能完整加载，车辆定位仍可查看。")}<button
+        <div className="osm-map-error" role="status">
+          {tr("部分地图瓦片未能加载，请检查网络。")}
+          <button
             onClick={() => {
               setTileError(false);
               tiles.current?.redraw();

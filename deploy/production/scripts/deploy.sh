@@ -21,6 +21,13 @@ WHERE table_schema=DATABASE()
 SQL
 )
 [[ $INDEX_READY == 1 ]] || { echo 'Review and apply V017 before deployment' >&2; exit 1; }
+CAN_SCHEMA_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
+  'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -N "$MYSQL_DATABASE"' <<'SQL'
+SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
+AND table_name IN ('gb2_can_frame','gb2_vehicle_reception');
+SQL
+)
+[[ $CAN_SCHEMA_READY == 2 ]] || { echo 'Review and apply V018 before deployment' >&2; exit 1; }
 PREVIOUS=$(readlink -f "$ROOT/current" 2>/dev/null || true)
 [[ -d $PREVIOUS ]] || PREVIOUS=''
 if [[ -n $PREVIOUS ]]; then verify_release "$PREVIOUS"; fi
