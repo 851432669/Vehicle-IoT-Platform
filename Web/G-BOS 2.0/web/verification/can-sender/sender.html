@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CAN 模拟发送工具</title>
+  <link rel="stylesheet" href="/sender.css">
+  <script type="module" src="/sender.js"></script>
+</head>
+<body>
+  <main>
+    <header><div><p class="label">G-BOS / CAN LAB</p><h1>CAN 模拟发送工具</h1></div><span class="tag">仅本机 · 127.0.0.1</span></header>
+    <section class="connection">
+      <p id="status" role="status">正在连接本地 G-BOS…</p>
+      <div class="actions"><a href="http://127.0.0.1:5175/login" target="_blank" rel="noopener">登录本地 G-BOS ↗</a><button type="button" id="refresh">刷新连接</button></div>
+    </section>
+    <form id="config" class="panel">
+      <h2>发送设置</h2>
+      <fieldset id="settings" disabled>
+        <div class="fields">
+          <label>模拟协议<select id="protocol" required></select></label>
+          <label>每车采样轮数<input id="rounds" type="number" min="1" step="1" value="5" required></label>
+          <label>模拟工况<select id="scenario"><option value="drive">平稳行驶</option><option value="idle">怠速（ACC 开）</option><option value="parked">停车（ACC 关）</option></select></label>
+          <label>车辆分布<select id="location"><option value="globe">地球星环六区域</option><option value="current">车辆当前位置</option></select></label>
+        </div>
+        <label class="continuous"><input id="continuous" type="checkbox">持续发送，手动停止</label>
+        <p class="muted">每秒采集一轮，处理较慢也不会改变采集时间。长任务分段核对回执，确认完成后继续；可随时停止新增采样。</p>
+        <div class="vehicle-toolbar"><strong>模拟车辆 <span id="selected"></span></strong><div class="actions"><button id="all" type="button">全选</button><button id="none" type="button">清空</button></div></div>
+        <div id="vehicles" class="vehicles"></div>
+        <div class="actions send"><button type="submit" id="start" class="primary">开始发送并验证</button></div>
+      </fieldset>
+      <button id="stop" class="stop" type="button" hidden>停止新采样并结算回执</button>
+    </form>
+    <section class="panel" aria-labelledby="results">
+      <h2 id="results">收发回执</h2>
+      <div class="summary" id="summary" aria-live="polite"></div>
+      <div class="scroll"><table><thead><tr><th>车辆</th><th>已发送</th><th>已回读</th><th>已验证信号</th><th>最近速度 / 定位</th><th>结果 / 在线</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <p id="empty" class="muted">发送后可查看每辆车的结果、原始帧样例和解码值。</p>
+    </section>
+  </main>
+</body>
+</html>

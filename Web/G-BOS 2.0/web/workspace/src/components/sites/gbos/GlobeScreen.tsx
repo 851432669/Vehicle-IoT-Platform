@@ -7,6 +7,7 @@ import { getLocale, setLocale, isLocale } from "@/lib/i18n/core";
 import type { Vehicle } from "./data";
 import { api } from "./business-api";
 import { Waiting } from "./Waiting";
+import { fleetRegion } from "./fleet-regions";
 type FleetData = { vehicles: Vehicle[]; metrics: Record<string, unknown> };
 /** 大屏与监控中心共用业务接口；只向指定子窗口发送当前授权快照。 */
 export function GlobeScreen() {
@@ -114,38 +115,49 @@ export function GlobeScreen() {
           .catch(() => setError("当前浏览器暂不支持全屏"));
     };
     /** 数据刷新不改变镜头与用户自转状态。 */
+    let timer: ReturnType<typeof setTimeout>;
+    let nextMetrics = 0;
     const load = async () => {
       try {
-        const [fleet, metrics] = await Promise.all([
-          api<{ rows: Vehicle[] }>(
+        const fleet = await api<{ rows: Vehicle[] }>(
             "/gbos2/monitor/query",
             "POST",
             { page: 1, pageSize: 200, filters: {} },
             controller.signal,
-          ),
-          api<Record<string, unknown>>(
-            "/gbos2/reports/screen",
-            "POST",
-            { page: 1, pageSize: 200, filters: {} },
-            controller.signal,
-          ),
-        ]);
+          );
         if (controller.signal.aborted) return;
-        snapshot.current = { vehicles: fleet.rows, metrics };
+        const vehicles = fleet.rows.map(vehicle => {
+          const region = fleetRegion(vehicle.longitude, vehicle.latitude);
+          return region ? { ...vehicle, regionId: region.id, regionName: region.name } : vehicle;
+        });
+        const latest = vehicles.reduce((time, vehicle) => Math.max(time, Date.parse(vehicle.recordedAt ?? "") || 0), 0);
+        snapshot.current = { vehicles, metrics: { ...snapshot.current?.metrics, ...(latest ? { at: new Date(latest).toISOString() } : {}) } };
         setData(snapshot.current);
         deliver();
         setError("");
+        if (Date.now() >= nextMetrics && !document.hidden) {
+          nextMetrics = Date.now() + 30_000;
+          void api<Record<string, unknown>>("/gbos2/reports/screen", "POST", { page: 1, pageSize: 200, filters: {} }, controller.signal)
+            .then(metrics => {
+              if (controller.signal.aborted || !snapshot.current) return;
+              const current = snapshot.current;
+              snapshot.current = { ...current, metrics: { ...metrics, at: current.metrics.at ?? metrics.at } };
+              setData(snapshot.current);
+              deliver();
+            }).catch(() => {});
+        }
       } catch (failure) {
         if (!controller.signal.aborted)
           setError(
             failure instanceof Error ? failure.message : "车队数据读取失败",
           );
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(() => { void load(); }, document.hidden ? 10_000 : 2_000);
       }
     };
     window.addEventListener("message", receive);
     requestSceneState();
     void load();
-    const timer = setInterval(() => void load(), 30000);
     return () => {
       controller.abort();
       clearInterval(timer);

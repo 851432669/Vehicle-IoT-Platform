@@ -1,5 +1,6 @@
+import { beijingTime } from "./beijing-time";
 export const DEMO_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Shanghai"}).format(new Date());
-export type Vehicle = { regionId?:string;regionName?:string; vin?:string;productionNo?:string;selfNo?:string;favorite?:boolean;customGroup?:string;longitude?:number;latitude?:number;recordedAt?:string;source?:string; id: string; name: string; terminal: string; status: string; soc: number | null; group: string; speed: number | null };
+export type Vehicle = { regionId?:string;regionName?:string; vin?:string;productionNo?:string;selfNo?:string;favorite?:boolean;customGroup?:string;longitude?:number;latitude?:number;recordedAt?:string;lastReceivedAt?:string;receptionSource?:string;source?:string; id: string; name: string; terminal: string; status: string; soc: number | null; group: string; speed: number | null };
 
 export const vehicles: Vehicle[] = [
   { id: "demo-01", name: "演示车辆-001", terminal: "DEMO0001", status: "行驶", soc: 86, group: "售后", speed: 42 },
@@ -209,5 +210,5 @@ export function csvDownload(name: string, columns: Column[], rows: DemoRow[]) {
 }
 
 export function todayText(time: number) {
-  return new Date(time).toLocaleString("sv-SE", { hour12: false });
+  return beijingTime(time);
 }

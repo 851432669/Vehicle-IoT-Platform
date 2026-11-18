@@ -2,7 +2,7 @@
 import { t as tr, useLocale } from "@/lib/i18n/react";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { businessFromDate, businessDate } from "./simulation-context";
+import { businessDate } from "./simulation-context";
 import { Bell, X } from "lucide-react";
 import { api, type BusinessPage } from "./business-api";
 
@@ -45,7 +45,7 @@ export function AlarmCenter({ route, navigate, backend, ready }: { route: string
       const poll = async () => {
         if (document.hidden) return;
         try {
-          const page = await api<BusinessPage>("/gbos2/events/query", "POST", { page: 1, pageSize: 30, filters: businessFromDate()?{from:businessFromDate(),to:businessDate()}:{} }, controller.signal);
+          const page = await api<BusinessPage>("/gbos2/events/query", "POST", { page: 1, pageSize: 30, filters: {from:businessDate(),to:businessDate()} }, controller.signal);
           if (controller.signal.aborted) return;
           const fresh = page.rows.filter(row => !seen.has(String(row._id ?? row.id)));
           fresh.slice().reverse().forEach((row, index) => publishAlarm({ id: String(row._id ?? row.id), title: String(row.报警类型 || "新报警"), message: String(row.报警描述 || row.车辆 || "请查看报警详情") }, !first && index === fresh.length - 1)); first = false;

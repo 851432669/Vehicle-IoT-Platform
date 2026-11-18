@@ -47,6 +47,14 @@ public class ProtocolRegistryController {
         return R.ok(service.query(RequestIdentity.current(), kind, input));
     }
 
+    /** 联动选项来自完整授权协议，不受分页或客户端旧演示选项影响。 */
+    @PostMapping("/options")
+    @SaCheckPermission("gbos2:protocol:read")
+    public R<Map<String,Object>> options(@PathVariable String kind,@RequestBody Map<String,String> selected) {
+        if(!kind.equals("resolution")) throw new com.wisdommotor.gbos.domain.business.support.BusinessFault("RESOURCE_NOT_ACCESSIBLE","该类型没有解析层级");
+        return R.ok(service.options(RequestIdentity.current(),selected));
+    }
+
     /** 读取授权记录详情用于查看和编辑回显。 */
     @GetMapping("/{id}")
     @SaCheckPermission("gbos2:protocol:read")

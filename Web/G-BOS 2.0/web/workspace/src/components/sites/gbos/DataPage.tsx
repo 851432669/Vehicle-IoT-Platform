@@ -1,14 +1,15 @@
 "use client";
 import { t as tr, tv, useLocale, fullText } from "@/lib/i18n/react";
 
-import { businessDate } from "./simulation-context";
+import { businessArchiveDate } from "./simulation-context";
+import { displayTimestamp } from "./beijing-time";
 import { MotionButton } from "./MotionButton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { featureEndpoint, queryPage, exportAll, useBackendMode, type BusinessPage } from "./business-api";
+import { api, featureEndpoint, queryPage, exportAll, useBackendMode, type BusinessPage } from "./business-api";
 import { ChevronDown, ChevronLeft, ChevronRight, Settings, Maximize, Plus, Minus, Upload, Pencil } from "lucide-react";
 import { csvDownload, type Column, type DemoRow, type FilterField } from "./data";
 import { Waiting } from "./Waiting";
-import { GbosSelect } from "./GbosSelect";
+import { GbosSelect, type SelectChoice } from "./GbosSelect";
 import { GbosDateRange } from "./GbosDateRange";
 import { BusinessCharts } from "./BusinessCharts";
 import { filterRows, initialFilters } from "./tableModel";
@@ -23,8 +24,9 @@ export type DataPageProps = {
   renderCell?: (row: DemoRow, column: Column) => ReactNode;
   collapsedCount?: number;
   onRowsLoaded?: (rows: DemoRow[]) => void;
+  cascadeFields?: string[];
 };
-export function DataPage({ title, filters = [], columns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded }: DataPageProps) {
+export function DataPage({ title, filters = [], columns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded, cascadeFields }: DataPageProps) {
   useLocale();
   const backend = useBackendMode();
   const endpoint = featureEndpoint(title);
@@ -34,6 +36,17 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   const [limit, setLimit] = useState(pageSize);
   const [more, setMore] = useState(false);
   const [values, setValues] = useState(() => initialFilters(filters));
+  const [choices,setChoices]=useState<Record<string,SelectChoice[]>>({});
+  const [choiceKey,setChoiceKey]=useState<string>();
+  const cascadeKey=JSON.stringify(cascadeFields?.map(field=>[field,values[field]||""]));
+  useEffect(()=>{
+    if(!backend || !endpoint || !cascadeKey)return;
+    const controller=new AbortController();
+    const selected=Object.fromEntries((JSON.parse(cascadeKey) as string[][]).map(([field,value])=>[field==="协议版本"?"protocolId":field,value]));
+    api<Record<string,SelectChoice[]>>(endpoint+"/options","POST",selected,controller.signal).then(result=>{if(!controller.signal.aborted){setChoices(result);setChoiceKey(cascadeKey);}})
+      .catch(failure=>{if(!controller.signal.aborted)notify(failure instanceof Error?failure.message:"查询失败");});
+    return()=>controller.abort();
+  },[backend,endpoint,cascadeKey,revision,notify]);
   const [applied, setApplied] = useState<Record<string, string>>(()=>initialFilters(filters));
   const [initialQueryKey] = useState(() => JSON.stringify([endpoint,1,pageSize,applied,0]));
   const [initialSnapshot] = useState<BusinessPage|undefined>(() => {
@@ -88,7 +101,11 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   const activePage = Math.min(page, pageCount);
   const current = backend ? filtered : filtered.slice((activePage - 1) * limit, activePage * limit);
   const visibleFilters = more ? filters : filters.slice(0, collapsedCount);
-  const setValue = (name: string, value: string) => setValues(old => ({ ...old, [name]: value }));
+  const setValue = (name: string, value: string) => setValues(old => {
+    const next={...old,[name]:value};const position=cascadeFields?.indexOf(name)??-1;
+    if(position>=0)for(const field of cascadeFields!.slice(position+1))next[field]="";
+    return next;
+  });
   const identity = (row: DemoRow) => String(row._id ?? source.indexOf(row));
   const selectedOnPage = current.length > 0 && current.every(row => selected.includes(identity(row)));
   const hasSubgroups=shown.some(column=>column.subgroup);
@@ -102,14 +119,16 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
     if(filters.some(field => field.kind === "range" && values[field.label + ":from"] && values[field.label + ":to"] && values[field.label + ":from"] > values[field.label + ":to"])) { notify("结束日期不能早于开始日期"); return; }
     // 每次主动查询都有独立版本，同条件重查也准确显示请求等待状态。
     reportPages.clear();
-    setApplied({ ...values }); setPage(1); setRevision(value => value + 1); onSelectionChange?.([]);
+    const submitted={...values};
+    if(cascadeFields?.includes("协议版本")) {submitted.protocolId=submitted.协议版本||"";delete submitted.协议版本;}
+    setApplied(submitted); setPage(1); setRevision(value => value + 1); onSelectionChange?.([]);
   }
   function reset() { reportPages.clear(); setValues(initialFilters(filters)); setApplied(initialFilters(filters)); setPage(1); setRevision(value => value + 1); onSelectionChange?.([]); }
   /** 导出使用服务端全部筛选页；失败时不下载一份伪空文件。 */
   async function exportRows() {
     try {
       const result = backend && endpoint ? await exportAll(endpoint, applied) : filtered;
-      const projected = result.map(row => ({ ...row, ...Object.fromEntries(shown.map(column => [column.key, row[column.key] ?? row[column.label] ?? ""])) }));
+      const projected = result.map(row => ({ ...row, ...Object.fromEntries(shown.map(column => [column.key, displayTimestamp(row[column.key] ?? row[column.label] ?? "")])) }));
       csvDownload(exportName || title + ".csv", shown.filter(c => c.label !== "操作"), projected); notify("已导出当前筛选结果");
     } catch (failure) { notify(failure instanceof Error ? failure.message : "导出失败"); }
   }
@@ -119,7 +138,7 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
     {!!filters.length && <form className="data-filters" onSubmit={event => { event.preventDefault(); query(); }}>
       {visibleFilters.map(field => <label className={"data-field"+(field.kind==="check"?" data-field-check":"")} key={field.label}>{field.kind!=="check"&&<span>{tr(field.label)}</span>}
         {field.kind === "range" && <GbosDateRange label={field.label} from={values[field.label+":from"] || ""} to={values[field.label+":to"] || ""} onChange={(from,to)=>setValues(old=>({...old,[field.label+":from"]:from,[field.label+":to"]:to}))}/>}
-        {field.kind === "select" && <GbosSelect label={field.label} value={values[field.label] || ""} options={field.options.filter(Boolean)} onChange={value=>setValue(field.label,value)}/>}
+        {field.kind === "select" && <GbosSelect label={field.label} value={values[field.label] || ""} options={choices[field.label]||field.options.filter(Boolean)} disabled={backend&&(cascadeFields?.indexOf(field.label)??-1)>0&&choiceKey!==cascadeKey} onChange={value=>setValue(field.label,value)}/>}
         {field.kind === "input" && <input aria-label={tr(field.label)} placeholder={tr(field.placeholder || "请输入")} value={values[field.label] || ""} onChange={e=>setValue(field.label,e.target.value)}/>}
         {field.kind === "check" && <span className="data-check"><input type="checkbox" aria-label={tr(field.label)} checked={values[field.label] === "true"} onChange={e=>setValue(field.label,String(e.target.checked))}/>{tr(field.text)}</span>}
       </label>)}
@@ -142,9 +161,9 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
         <thead className={hasSubgroups?"grouped-header":""}>{shown.some(c=>c.group) && <tr>{onSelectionChange && <th/>}{groups.map((group,i)=><th title={fullText(group.label)} key={i} colSpan={group.count}>{tr(group.label)}</th>)}</tr>}
           {hasSubgroups ? <><tr>{shown.map((column,index)=>{if(column.subgroup){if(index>0 && shown[index-1].subgroup===column.subgroup)return null;let count=1;while(shown[index+count]?.subgroup===column.subgroup)count++;return <th title={fullText(column.subgroup)} key={column.key} colSpan={count}>{tr(column.subgroup)}</th>;}return <th title={fullText(column.label)} key={column.key} rowSpan={2} style={{minWidth:column.width || 120}}>{tr(column.label)}</th>;})}</tr><tr>{shown.filter(column=>column.subgroup).map(column=><th title={fullText(column.label)} key={column.key} style={{minWidth:column.width || 120}}>{tr(column.label)}</th>)}</tr></> : <tr>{onSelectionChange && <th className="selection-cell"><input type="checkbox" aria-label={tr("选择当前页")} checked={selectedOnPage} onChange={e=>onSelectionChange(e.target.checked ? [...new Set([...selected,...current.map(identity)])] : selected.filter(id=>!current.some(r=>identity(r)===id)))}/></th>}{shown.map(column=><th title={fullText(column.label)} key={column.key} className={column.label==="操作" ? "sticky-actions" : ""} style={{minWidth:column.width || (column.label==="序号" ? 80 : 120)}}>{tr(column.label)}</th>)}</tr>}
         </thead>
-        <tbody>{current.map((row,i)=><tr key={identity(row)} className={selected.includes(identity(row)) ? "selected-row" : ""}>{onSelectionChange && <td className="selection-cell"><input type="checkbox" aria-label={tr("选择第" + ((activePage-1)*limit+i+1) + "行")} checked={selected.includes(identity(row))} onChange={e=>onSelectionChange(e.target.checked ? [...selected,identity(row)] : selected.filter(id=>id!==identity(row)))}/></td>}{shown.map(column=><td key={column.key} className={column.label==="操作" ? "sticky-actions" : ""} title={tr(String(row[column.key] ?? ""))}>{tv(renderCell?.(row,column) ?? (column.label==="序号" ? (activePage-1)*limit+i+1 : row[column.key] ?? row[column.label] ?? "—"))}</td>)}</tr>)}</tbody>
+        <tbody>{current.map((row,i)=><tr key={identity(row)} className={selected.includes(identity(row)) ? "selected-row" : ""}>{onSelectionChange && <td className="selection-cell"><input type="checkbox" aria-label={tr("选择第" + ((activePage-1)*limit+i+1) + "行")} checked={selected.includes(identity(row))} onChange={e=>onSelectionChange(e.target.checked ? [...selected,identity(row)] : selected.filter(id=>id!==identity(row)))}/></td>}{shown.map(column=><td key={column.key} className={column.label==="操作" ? "sticky-actions" : ""} title={tr(String(displayTimestamp(row[column.key] ?? row[column.label] ?? "")))}>{tv(displayTimestamp(renderCell?.(row,column) ?? (column.label==="序号" ? (activePage-1)*limit+i+1 : row[column.key] ?? row[column.label] ?? "—")))}</td>)}</tr>)}</tbody>
       </table>{backend && endpoint && loadedKey !== queryKey ? <Waiting label="正在查询"/> : !current.length && <div className="data-empty">{tr(emptyText)}</div>}</div>
-      <div className="data-pager"><span>{tr("共 ")}{tr(total)}{tr(" 条")}{remote.summary?.source==="SIMULATION"&&<small className="simulation-date-note">{tr(" · 模拟数据截至 ")}{tr(businessDate())}</small>}</span><select aria-label={tr("每页条数")} value={limit} onChange={e=>{setLimit(Number(e.target.value));setPage(1);}}>{[...new Set([pageSize,10,20,50,100])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{tr(n)} {tr("条/页")}</option>)}</select>
+      <div className="data-pager"><span>{tr("共 ")}{tr(total)}{tr(" 条")}{remote.summary?.source==="SIMULATION"&&businessArchiveDate()&&<small className="simulation-date-note">{tr(" · 模拟数据截至 ")}{tr(businessArchiveDate())}</small>}</span><select aria-label={tr("每页条数")} value={limit} onChange={e=>{setLimit(Number(e.target.value));setPage(1);}}>{[...new Set([pageSize,10,20,50,100])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{tr(n)} {tr("条/页")}</option>)}</select>
         <button type="button" aria-label={tr("上一页")} disabled={activePage<=1} onClick={()=>setPage(activePage-1)}><ChevronLeft size={14}/></button>
         {Array.from({length:Math.min(pageCount,7)},(_,i)=> Math.max(1,Math.min(activePage-3,pageCount-6))+i).map(n=><button type="button" key={n} className={activePage===n?"active":""} onClick={()=>setPage(n)}>{tr(n)}</button>)}
         <button type="button" aria-label={tr("下一页")} disabled={activePage>=pageCount} onClick={()=>setPage(activePage+1)}><ChevronRight size={14}/></button><span>{tr("前往")}</span><input key={activePage} aria-label={tr("跳转页码")} type="number" min="1" max={pageCount} defaultValue={activePage} onBlur={e=>setPage(Math.max(1,Math.min(pageCount,Number(e.target.value)||1)))} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur();}}/><span>{tr("页")}</span>

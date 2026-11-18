@@ -15,7 +15,9 @@ import jakarta.validation.constraints.Size;
 import com.wisdommotor.gbos.common.core.domain.R;
 import com.wisdommotor.gbos.domain.business.support.vo.BusinessPageVo;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.async.DeferredResult;
 
 import java.util.*;
 
@@ -26,27 +28,38 @@ import java.util.*;
 public class TelemetryController {
     private final TelemetryService service;
     private final SignalService signals;
+    private final TelemetrySubmission submission;
 
     /** 注入遥测服务。 */
-    public TelemetryController(TelemetryService service, SignalService signals) {
+    public TelemetryController(TelemetryService service, SignalService signals, TelemetrySubmission submission) {
         this.service = service;
         this.signals = signals;
+        this.submission = submission;
     }
 
     /** 仅授权集成账号可写入明确来源的标准化点。 */
     @PostMapping("/ingest")
     @SaCheckPermission("gbos2:integration:telemetry")
-    public R<Integer> ingest(
+    public DeferredResult<ResponseEntity<R<Integer>>> ingest(
             @RequestBody @Size(min = 1, max = 1000) List<@Valid TelemetrySampleBo> input) {
-        return R.ok(service.ingest(RequestIdentity.current(), input));
+        var identity = RequestIdentity.current();
+        return submission.submit(identity, () -> service.ingest(identity, input));
     }
 
     /** 接入已由网关拆帧的CAN报文，二进制文件上传不会自动假装解析成功。 */
     @PostMapping("/can-frames")
     @SaCheckPermission("gbos2:integration:telemetry")
-    public R<Integer> frames(
+    public DeferredResult<ResponseEntity<R<Integer>>> frames(
             @RequestBody @Size(min = 1, max = 1000) List<@Valid CanFrameBo> frames) {
-        return R.ok(signals.ingest(RequestIdentity.current(), frames));
+        var identity = RequestIdentity.current();
+        return submission.submit(identity, () -> signals.ingest(identity, frames));
+    }
+
+    /** 车辆数据查看者可读取当前授权范围内的接收与解码记录。 */
+    @PostMapping("/can-frames/query")
+    @SaCheckPermission("gbos2:telemetry:read")
+    public R<BusinessPageVo> receptions(@RequestBody BusinessQueryBo query) {
+        return R.ok(signals.receptions(RequestIdentity.current(),query));
     }
 
     /** 回放返回轨迹、停车区间和速度统计。 */

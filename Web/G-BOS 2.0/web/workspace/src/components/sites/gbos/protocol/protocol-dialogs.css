@@ -1,0 +1,14 @@
+.modal-backdrop:has(.protocol-dialog) { z-index:10000; }
+.modal.gbos-dialog.protocol-dialog { display:flex; flex-direction:column; max-width:calc(100vw - 32px); max-height:calc(100dvh - 32px); }
+.protocol-dialog > h2 { flex:none; }
+.protocol-dialog > form { min-height:0; max-height:calc(100dvh - 90px); }
+.gbos-dialog.protocol-dialog .dialog-body { min-height:0; max-height:calc(100dvh - 150px); }
+.protocol-dialog .record-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.protocol-dialog .record-field { padding-right:0; }
+.protocol-dialog .record-field input { min-width:0; max-width:100%; }
+.protocol-dialog .import-preview { max-height:40dvh; overflow:auto; flex-shrink:0; }
+.protocol-dialog .import-preview table { min-width:760px; width:100%; }
+@media(max-width:760px) {
+  .gbos-dialog.protocol-dialog.wide { width:calc(100vw - 24px); }
+  .protocol-dialog .record-grid { grid-template-columns:minmax(0,1fr); }
+}

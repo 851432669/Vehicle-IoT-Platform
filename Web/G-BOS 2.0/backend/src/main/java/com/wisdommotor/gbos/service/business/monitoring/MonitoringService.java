@@ -20,6 +20,7 @@ import java.util.*;
 
 /** 监控读模型合并档案、最新遥测和个人偏好；无定位数据时明确未知。 */
 @Service
+@org.springframework.context.annotation.Import(com.wisdommotor.gbos.config.business.TelemetryReceptionProperties.class)
 public class MonitoringService {
     private final FleetMapper fleet;
     private final AssetReadMapper metadata;
@@ -27,6 +28,8 @@ public class MonitoringService {
     private final MonitoringMapper mapper;
     private final FleetService assets;
     private final AssetManagementService profiles;
+    private final com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper reception;
+    private final com.wisdommotor.gbos.config.business.TelemetryReceptionProperties receptionProperties;
 
     /** 构造领域读模型，不用控制器拼接数据库结果。 */
     public MonitoringService(
@@ -35,17 +38,24 @@ public class MonitoringService {
             MonitoringMapper mapper,
             FleetService assets,
             AssetManagementService profiles,
-            AssetReadMapper metadata) {
+            AssetReadMapper metadata,
+            com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper reception,
+            com.wisdommotor.gbos.config.business.TelemetryReceptionProperties receptionProperties) {
         this.fleet = fleet;
         this.telemetry = telemetry;
         this.mapper = mapper;
         this.assets = assets;
         this.profiles = profiles;
         this.metadata = metadata;
+        this.reception=reception;
+        this.receptionProperties=receptionProperties;
     }
 
     /** 分页车辆树与监控表共用同一输出，在线状态以最近五分钟有效上报为准。 */
     public BusinessPageVo query(RequestIdentity who, BusinessQueryBo query) {
+        Instant now=Instant.now(), cutoff=now.minus(receptionProperties.getOnlineTimeout());
+        var receipts=new HashMap<String,Map<String,Object>>();
+        for(var value:reception.latest(who)) receipts.put(String.valueOf(value.get("vehicle_id")),value);
         var snapshots = new HashMap<String, Map<String, Object>>();
         for (var sample : telemetry.latest(who.tenantId(), who.deptId(), 5001))
             snapshots.put(String.valueOf(sample.get("vehicle_id")), sample);
@@ -85,13 +95,15 @@ public class MonitoringService {
             row.put("favorite", preference.getOrDefault("favorite", false));
             row.put("customGroup", preference.getOrDefault("group_name", ""));
             String state = "未知";
+            var receipt=receipts.get(vehicle.id());
+            boolean receiving=receipt!=null && ((java.sql.Timestamp)receipt.get("received_at")).toInstant().isAfter(cutoff);
             if (snapshot != null) {
                 Instant at = ((java.sql.Timestamp) snapshot.get("recorded_at")).toInstant();
-                boolean online = at.isAfter(Instant.now().minus(Duration.ofMinutes(5)));
+                boolean online = receipt==null ? at.isAfter(cutoff) : receiving;
                 state =
                         !online
                                 ? "离线"
-                                : ((Number) snapshot.get("speed")).doubleValue() > 0
+                                : at.isBefore(cutoff) ? "在线" : ((Number) snapshot.get("speed")).doubleValue() > 0
                                         ? "行驶"
                                         : Boolean.TRUE.equals(snapshot.get("acc_on"))
                                                 ? "ACC开"
@@ -102,6 +114,11 @@ public class MonitoringService {
                 row.put("speed", snapshot.get("speed"));
                 row.put("recordedAt", at);
                 row.put("source", snapshot.get("source"));
+            }
+            if(receipt!=null) {
+                row.put("lastReceivedAt",((java.sql.Timestamp)receipt.get("received_at")).toInstant());
+                row.put("receptionSource",receipt.get("source"));
+                if(snapshot==null) {state=receiving?"在线":"离线";row.put("source",receipt.get("source"));}
             }
             row.put("status", state);
             if (!query.value("status").isEmpty() && !query.value("status").equals(state)) continue;

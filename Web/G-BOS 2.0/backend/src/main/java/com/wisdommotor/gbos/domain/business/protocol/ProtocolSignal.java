@@ -104,7 +104,7 @@ public record ProtocolSignal(
     }
 
     /** 按DBC位编号提取原始位串，所有数值类型共享同一字节序实现。 */
-    private BigInteger raw(byte[] frame) {
+    public BigInteger raw(byte[] frame) {
         if (frame.length != frameBytes)
             throw new BusinessFault("SIGNAL_FRAME_INVALID", "实际帧长度与规则不一致");
         BigInteger value = BigInteger.ZERO;
