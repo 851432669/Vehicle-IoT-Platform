@@ -267,9 +267,12 @@ function Monitoring({ notify }: { notify: (text: string) => void }) {
   const writable = useAccess() === "admin";
   const [fleet, setFleet] = useState(() => [...vehicles]);
   const [pollWarning, setPollWarning] = useState(false);
-  const region = useRef(new URLSearchParams(location.hash.split("?")[1]).get("region"));
+  const [region] = useState(() => new URLSearchParams(location.hash.split("?")[1]).get("region"));
   const initialSelection = useRef(vehicles.length > 0);
-  const [search, setSearch] = useState(""); const [selected, setSelected] = useState<string[]>(()=>fleet.filter(v=>!region.current||v.regionId===region.current).map(v=>v.id));
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<string[]>(() =>
+    fleet.filter(vehicle => !region || vehicle.regionId === region).map(vehicle => vehicle.id)
+  );
   const [treeTab, setTreeTab] = useState("全部"); const [status, setStatus] = useState(""); const [expanded, setExpanded] = useState<string[]>(["威驰腾"]);
   const [favorites, setFavorites] = useState<string[]>(()=>fleet.filter(v=>v.favorite).map(v=>v.id)); const [video, setVideo] = useState(false); const [size, setSize] = useState(""); const [sidebar, setSidebar] = useState(true);
   const [detailId, setDetailId] = useState<string | null>(null); const [setting, setSetting] = useState(false); const [showTerminal, setShowTerminal] = useState(true);
@@ -303,7 +306,7 @@ function Monitoring({ notify }: { notify: (text: string) => void }) {
         setFleet(rows);
         setFavorites(rows.filter(vehicle=>vehicle.favorite).map(vehicle=>vehicle.id));
         if (!initialSelection.current) {
-          setSelected(rows.filter(vehicle=>!region.current||vehicle.regionId===region.current).map(vehicle=>vehicle.id));
+          setSelected(rows.filter(vehicle => !region || vehicle.regionId === region).map(vehicle => vehicle.id));
           initialSelection.current = true;
         }
         setPollWarning(false);
@@ -323,7 +326,7 @@ function Monitoring({ notify }: { notify: (text: string) => void }) {
       document.removeEventListener("visibilitychange",reload);
       refreshRequest.current = () => {};
     };
-  },[backend]);
+  },[backend, region]);
   const [displayBy,setDisplayBy]=useState("车牌号");
   useEffect(()=>{if(!backend)return;let active=true;const configure=()=>api<{vehicleDisplay:string}>("/gbos2/monitor/habit").then(habit=>{if(active)setDisplayBy(habit.vehicleDisplay);}).catch(()=>{});void configure();window.addEventListener("gbos2:habitschange",configure);return()=>{active=false;window.removeEventListener("gbos2:habitschange",configure);};},[backend]);
   const displayName=(v:Vehicle)=>displayBy==="自编号"?(v.selfNo||v.name):v.name;
