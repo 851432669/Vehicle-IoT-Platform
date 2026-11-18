@@ -55,6 +55,8 @@ jobs:
         run: npm run typecheck --prefix workspace
       - name: Map tile cache and request tests
         run: node --test workspace/tests/*.test.mjs
+      - name: CAN sender and performance tool tests
+        run: node --test verification/can-sender/*.test.mjs verification/can-performance/*.test.mjs
       - name: Build all three frontend applications
         run: npm run build
   delivery-tools:

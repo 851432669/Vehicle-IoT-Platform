@@ -29,6 +29,16 @@ public class BusinessAsyncConfiguration implements WebMvcConfigurer {
         return executor;
     }
 
+    @Bean(name = "gbos2TelemetryExecutor")
+    public static ThreadPoolTaskExecutor telemetryExecutor() {
+        var executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(6);
+        executor.setMaxPoolSize(6);
+        executor.setQueueCapacity(768);
+        executor.setThreadNamePrefix("gbos2-telemetry-");
+        return executor;
+    }
+
     /** 绑定到MVC异步响应并设置有限超时。 */
     @Override
     public void configureAsyncSupport(AsyncSupportConfigurer config) {

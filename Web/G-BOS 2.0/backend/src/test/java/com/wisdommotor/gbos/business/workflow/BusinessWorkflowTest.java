@@ -164,7 +164,8 @@ public class BusinessWorkflowTest {
             "V011__media",
             "V013__signal_facts",
             "V014__rule_runtime",
-            "V016__user_habits"
+            "V016__user_habits",
+            "V018__can_reception"
         };
         var files =
                 Arrays.stream(names)
@@ -181,7 +182,7 @@ public class BusinessWorkflowTest {
     @Test
     void habitsRemainPersonal() {
         var monitor =
-                new MonitoringService(null, null, new MonitoringMapper(source), null, null, null);
+                new MonitoringService(null, null, new MonitoringMapper(source), null, null, null, null, new com.wisdommotor.gbos.config.business.TelemetryReceptionProperties());
         monitor.habit(a, new UserHabitBo(15, 120, "自编号", "百度地图"));
         assertEquals(15, monitor.habit(a).get("positionRefresh"));
         assertEquals(

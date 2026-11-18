@@ -1,4 +1,5 @@
 "use client";
+import { beijingTime } from "./beijing-time";
 import { t as tr, tv, useLocale, fullText } from "@/lib/i18n/react";
 
 import { useAccess } from "./AccessContext";
@@ -72,7 +73,7 @@ export function RecordPage({ fields, storageKey, noun, initialRows, extraEditor,
     }
     const identity = ({车辆:"车牌号",终端:"终端号",用户:"用户名称",角色:"权限字符"} as Record<string,string>)[noun];
     if(identity && rows.some(row=>row[identity] === editing[identity] && row._id !== editing._id)) { setFormError(identity + "已存在，请使用其他值"); return; }
-    const now = new Date().toLocaleString("sv-SE");
+    const now = beijingTime(new Date());
     const safeDraft = Object.fromEntries(Object.entries(editing).filter(([label])=>!fields.some(f=>f.label===label && f.type==="password")));
     const next = {...safeDraft, _id:editing._id || crypto.randomUUID(), 创建时间:editing.创建时间 || now, 更新时间:now, 创建人:editing.创建人 || "演示用户", 更新人:"演示用户"};
     commit(mode === "add" ? [next,...rows] : rows.map(row=>row._id===next._id ? next : row)); setEditing(null); setSelected([]);

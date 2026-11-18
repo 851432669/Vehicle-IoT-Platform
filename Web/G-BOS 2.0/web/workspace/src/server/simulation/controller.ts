@@ -8,6 +8,7 @@ import {
 } from "./service";
 import type { AccountIdentity } from "@/lib/access-policy";
 import type { DatasetScope, Row } from "./types";
+import { displayTimestamp } from "@/components/sites/gbos/beijing-time";
 
 /** 本地模拟读适配：会话、功能权限和资产范围沿用可信业务后端，不接受客户端租户参数。 */
 export async function localSimulation(
@@ -52,6 +53,11 @@ export async function localSimulation(
     String(user.deptId),
   );
   if (!scope) return null;
+  if (endpoint !== "/gbos2/reports/screen") {
+    const filters = businessQuery(input).filters;
+    const from = filters.from ?? Object.entries(filters).find(([field]) => field.endsWith(":from"))?.[1];
+    if (from && displayTimestamp(from).slice(0, 10) > scope.dataset.toDate) return null;
+  }
   // 仍从原后端读取有权查看的资产集合，删除或重命名后的车辆不会残留在大屏与报表。
   const catalogPath = can("gbos2:monitor:read")
     ? "/gbos2/monitor/query"
@@ -75,6 +81,16 @@ export async function localSimulation(
       row,
     ]),
   );
+  const hasReception = [...live.values()].some(row => row.lastReceivedAt);
+  if (hasReception && endpoint === "/gbos2/monitor/query" && catalogPath === endpoint) {
+    const query = businessQuery(input);
+    if (query.page === 1 && query.pageSize === 200 && !Object.keys(query.filters).length) {
+      return NextResponse.json(catalog, { headers: { "Cache-Control": "private, no-store" } });
+    }
+  }
+  // 当前监控和信号读取接收事实；历史模拟报表继续保留原数据，不被单次联调清空。
+  const receptionView=endpoint==="/gbos2/monitor/query"||endpoint==="/gbos2/reports/screen"||endpoint.startsWith("/gbos2/telemetry/signals/");
+  if(receptionView&&hasReception) return null;
   const vehicles = scope.dataset.vehicles
     .filter((v) => live.has(v.id))
     .map((v) => {

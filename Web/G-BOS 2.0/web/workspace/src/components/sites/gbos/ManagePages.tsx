@@ -1,4 +1,5 @@
 "use client";
+import { beijingTime } from "./beijing-time";
 import { t as tr, tv, useLocale, fullText } from "@/lib/i18n/react";
 
 import { MotionButton } from "./MotionButton";
@@ -6,6 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Folder } from "lucide-react";
 import { DataPage } from "./DataPage";
 import { RecordPage, VehicleExtras, recordFields, type RecordField } from "./RecordPage";
+import { ProtocolWorkbookDialog } from "./protocol/ProtocolWorkbookDialog";
+import { CanSimulationDialog } from "./protocol/CanSimulationDialog";
 import { SettingsTable } from "./SettingsTable";
 import { FenceEditor } from "./FenceEditor";
 import { BackendMedia } from "./BackendMedia";
@@ -129,7 +132,7 @@ export function InstructionPage({ notify }: { notify: (m: string) => void }) {
       </div>
       <div className="step-actions">
         <button disabled={step === 1} onClick={() => setStep(step - 1)}>{tr("上一步")}</button>
-        {step < 4 ? <button className="primary" disabled={!selected.length || backend&&step===2&&(!version||!resolution) || backend&&step===3&&!collection} onClick={() => setStep(step + 1)}>{tr("下一步")}</button> : <><button onClick={() => { setStep(1); notify("已取消指令下发"); }}>{tr("取消")}</button><button className="primary" disabled={pending} onClick={async() => { if(backend){if(pending)return;setPending(true);try{if(!requestKey.current)requestKey.current=crypto.randomUUID();await api("/gbos2/commands","POST",{requestKey:requestKey.current,vehicleIds:selected,type:version?"APPLY_PROTOCOL":"READ_VERSION",payload:{content:command,protocolId:version,resolutionId:resolution,collectionId:collection}});requestKey.current="";setStep(1);notify("指令已排队，实际发送和执行结果请查看日志");}catch(failure){notify(failure instanceof Error?failure.message:"排队失败");}finally{setPending(false);}return;} if(!command.trim()){notify("请输入指令内容");return;} try{const logs=JSON.parse(localStorage.getItem("gbos:command-log")||"[]");localStorage.setItem("gbos:command-log",JSON.stringify([...vehicles.filter(v=>selected.includes(v.id)).map(v=>({_id:crypto.randomUUID(),车牌号:v.name,终端号:v.terminal,组织名称:v.group,操作内容:command,结果:"本地模拟",创建人:"演示用户",创建时间:new Date().toLocaleString("sv-SE")})),...logs]));setStep(1);notify("模拟指令已记录，可在指令下发日志中查看");}catch{notify("本地存储不可用，记录失败");} }}>{tr("确定")}</button></>}
+        {step < 4 ? <button className="primary" disabled={!selected.length || backend&&step===2&&(!version||!resolution) || backend&&step===3&&!collection} onClick={() => setStep(step + 1)}>{tr("下一步")}</button> : <><button onClick={() => { setStep(1); notify("已取消指令下发"); }}>{tr("取消")}</button><button className="primary" disabled={pending} onClick={async() => { if(backend){if(pending)return;setPending(true);try{if(!requestKey.current)requestKey.current=crypto.randomUUID();await api("/gbos2/commands","POST",{requestKey:requestKey.current,vehicleIds:selected,type:version?"APPLY_PROTOCOL":"READ_VERSION",payload:{content:command,protocolId:version,resolutionId:resolution,collectionId:collection}});requestKey.current="";setStep(1);notify("指令已排队，实际发送和执行结果请查看日志");}catch(failure){notify(failure instanceof Error?failure.message:"排队失败");}finally{setPending(false);}return;} if(!command.trim()){notify("请输入指令内容");return;} try{const logs=JSON.parse(localStorage.getItem("gbos:command-log")||"[]");localStorage.setItem("gbos:command-log",JSON.stringify([...vehicles.filter(v=>selected.includes(v.id)).map(v=>({_id:crypto.randomUUID(),车牌号:v.name,终端号:v.terminal,组织名称:v.group,操作内容:command,结果:"本地模拟",创建人:"演示用户",创建时间:beijingTime(new Date())})),...logs]));setStep(1);notify("模拟指令已记录，可在指令下发日志中查看");}catch{notify("本地存储不可用，记录失败");} }}>{tr("确定")}</button></>}
       </div>
     </section>
   </main>;
@@ -137,17 +140,21 @@ export function InstructionPage({ notify }: { notify: (m: string) => void }) {
 
 export function ProtocolVersionPage({ notify }: { notify: (m: string) => void }) {
   useLocale();
+  const backend=useBackendMode();
+  const [workbooks,setWorkbooks]=useState(false);
+  const [simulation,setSimulation]=useState(false);
   const columns: Column[] = ["序号", "协议名称", "协议版本", "协议类型", "协议描述", "组织名称", "创建人", "创建时间", "原因", "状态", "操作"].map(label => ({ key: label, label }));
-  return <RecordPage noun="协议版本" storageKey="ProtocolVersionPage" fields={recordFields(columns.filter(c=>!["序号","操作","创建人","创建时间","原因","状态"].includes(c.label)).map(c=>c.label)).map((field,i)=>({...field,required:i===0}))} title={"协议版本"} notify={notify} columns={columns} initialRows={makeRows(columns, 3)} exportName="协议版本-演示.csv"
+  return <><RecordPage noun="协议版本" storageKey="ProtocolVersionPage" fields={recordFields(columns.filter(c=>!["序号","操作","创建人","创建时间","原因","状态"].includes(c.label)).map(c=>c.label)).map((field,i)=>({...field,required:i===0}))} title={"协议版本"} notify={notify} columns={columns} initialRows={makeRows(columns, 3)} exportName="协议版本-演示.csv"
     filters={[{ kind: "input", label: "协议名称", placeholder: "请输入协议名称" }, { kind: "select", label: "协议类型", options: ["DBC", "透传"] }, { kind: "select", label: "协议版本", options: ["V1.0", "V2.0"] }, { kind: "select", label: "组织名称", options: orgSelect }]}
-    actions={[{ label: "下载模板文件", onClick: () => notify("模板文件下载：本地演示不提供真实 DBC 模板") }, { label: "批量导入", onClick: () => notify("批量导入：本地演示未接入文件上传") }]} />;
+    actions={[{label:"导入协议工作簿",disabled:!backend,onClick:()=>setWorkbooks(true)},{label:"CAN模拟收发",disabled:!backend,onClick:()=>setSimulation(true)},{ label: "下载模板文件", onClick: () => notify("模板文件下载：本地演示不提供真实 DBC 模板") }]} />{workbooks&&<ProtocolWorkbookDialog onClose={()=>setWorkbooks(false)} notify={notify}/>} {simulation&&<CanSimulationDialog onClose={()=>setSimulation(false)} notify={notify}/>}</>;
 }
 
 export function ResolutionPage({ notify }: { notify: (m: string) => void }) {
   useLocale();
   const columns: Column[] = ["序号", "系统", "子系统", "零部件", "协议版本", "协议名称", "CAN ID", "Signal", "报文名称", "报文描述", "报文周期", "单位", "范围", "起始位", "位长", "偏移量", "分辨率", "解析类型", "描述(中文)", "描述(英文)", "操作"].map(label => ({ key: label, label }));
   return <RecordPage noun="解析规则" storageKey="ResolutionPage" fields={recordFields(columns.filter(c=>!["序号","操作","创建人","创建时间","原因","状态"].includes(c.label)).map(c=>c.label)).map((field,i)=>({...field,required:i===0}))} title={"解析规则"} notify={notify} columns={columns} initialRows={makeRows(columns, 3)} exportName="解析规则-演示.csv"
-    filters={[{ kind: "select", label: "协议版本", options: ["V1.0", "V2.0"] }, { kind: "select", label: "系统", options: ["新能源系统", "动力控制系统", "底盘控制系统", "车身控制系统"] }, { kind: "select", label: "子系统", options: ["整车控制器", "驱动电机", "动力电池"] }, { kind: "select", label: "零部件", options: ["VCU", "MCU", "BMS"] }, { kind: "select", label: "报文描述", options: ["演示报文"] }, { kind: "input", label: "CAN ID", placeholder: "请输入CANID" }]}
+    cascadeFields={["协议版本","系统","子系统","零部件","报文描述"]} collapsedCount={6}
+    filters={[...["协议版本","系统","子系统","零部件","报文描述"].map(label=>({kind:"select" as const,label,options:[]})),{ kind: "input", label: "CAN ID", placeholder: "请输入CANID" }]}
     actions={[{ label: "新增", primary: true }, { label: "下载模板文件" }, { label: "批量导入" }]} />;
 }
 

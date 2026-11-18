@@ -15,7 +15,10 @@ printf 'test key' > "$ROOT/shared/tls/privkey.pem"
 cat > "$TEMP/bin/docker" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$MOCK_LOG"
-if [[ $* == *'mysql -uroot -N '* ]]; then cat >/dev/null; printf '1\n'; fi
+if [[ $* == *'mysql -uroot -N '* ]]; then
+  sql=$(cat)
+  if [[ $sql == *gb2_can_frame* ]]; then printf '%s\n' "${CAN_SCHEMA_READY:-2}"; else printf '1\n'; fi
+fi
 if [[ $* == *mysqldump* ]]; then printf 'SQL backup fixture\n'; fi
 if [[ ${FAIL_ON_ID:-} != '' && $* == *"$FAIL_ON_ID"* && $* == *'up -d --wait --no-deps backend web'* ]]; then exit 31; fi
 SH
@@ -35,6 +38,8 @@ make_release() {
 }
 FIRST=$(make_release a)
 SECOND=$(make_release b)
+if CAN_SCHEMA_READY=1 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V018 rejection' >&2; exit 1; fi
+[[ ! -e "$ROOT/current" ]]
 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"
 [[ $(basename "$(readlink -f "$ROOT/current")") == "$FIRST" ]]
 # 新版本失败时保留当前指针，并调用上一版镜像恢复。

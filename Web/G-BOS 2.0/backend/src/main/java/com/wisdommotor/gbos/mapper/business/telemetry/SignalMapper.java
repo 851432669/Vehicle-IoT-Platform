@@ -12,6 +12,8 @@ import javax.sql.DataSource;
 /** 整车信号事实SQL，查询直接按系统和时间索引分页，不扫描全部GPS历史。 */
 @Repository
 public class SignalMapper {
+    private static final String SAMPLE_SECOND =
+            "TIMESTAMPADD(MICROSECOND,-EXTRACT(MICROSECOND FROM f.recorded_at),f.recorded_at)";
     private final NamedParameterJdbcTemplate jdbc;
 
     /** 使用应用事务数据源。 */
@@ -77,14 +79,19 @@ public class SignalMapper {
             int limit,
             long offset) {
         return jdbc.queryForList(
-                "SELECT"
-                    + " f.event_key,f.vehicle_id,f.recorded_at,f.source,f.values_json,v.plate_no,JSON_UNQUOTE(JSON_EXTRACT(p.values_json,'$.\"生产序号\"'))"
-                    + " AS serial_no FROM gb2_signal_fact f JOIN gb2_vehicle v ON v.id=f.vehicle_id"
+                "WITH samples AS (SELECT DISTINCT f.vehicle_id," + SAMPLE_SECOND + " AS sampled_at"
+                    + " FROM gb2_signal_fact f" + where()
+                    + " ORDER BY sampled_at DESC,f.vehicle_id LIMIT :limit OFFSET :offset)"
+                    + " SELECT f.vehicle_id,f.recorded_at,f.source,f.values_json,v.plate_no,"
+                    + " JSON_UNQUOTE(JSON_EXTRACT(p.values_json,'$.\"生产序号\"')) AS serial_no"
+                    + " FROM samples s JOIN gb2_signal_fact f ON f.vehicle_id=s.vehicle_id"
+                    + " AND f.recorded_at>=s.sampled_at AND f.recorded_at<TIMESTAMPADD(SECOND,1,s.sampled_at)"
+                    + " JOIN gb2_vehicle v ON v.id=f.vehicle_id"
                     + " AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id LEFT JOIN"
                     + " gb2_vehicle_profile p ON p.id=v.id AND p.tenant_id=v.tenant_id AND"
                     + " p.dept_id=v.dept_id"
                         + where()
-                        + " ORDER BY f.recorded_at DESC,f.event_key LIMIT :limit OFFSET :offset",
+                        + " ORDER BY s.sampled_at DESC,s.vehicle_id,f.recorded_at,f.event_key",
                 args(tenant, dept, system, vehicle, from, to)
                         .addValue("limit", limit)
                         .addValue("offset", offset));
@@ -94,7 +101,8 @@ public class SignalMapper {
     public long count(
             String tenant, Long dept, String system, String vehicle, Instant from, Instant to) {
         return jdbc.queryForObject(
-                "SELECT count(*) FROM gb2_signal_fact f" + where(),
+                "SELECT count(*) FROM (SELECT DISTINCT f.vehicle_id," + SAMPLE_SECOND
+                        + " AS sampled_at FROM gb2_signal_fact f" + where() + ") samples",
                 args(tenant, dept, system, vehicle, from, to),
                 Long.class);
     }

@@ -58,7 +58,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
         } else body = text;
       } else body = bytes;
     }
-    const response = await fetch(upstream.replace(/\/$/, "") + endpoint + request.nextUrl.search, { method: request.method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(30000) });
+    const timeout = endpoint === "/gbos2/telemetry/ingest" || endpoint === "/gbos2/telemetry/can-frames" ? 60_000 : 30_000;
+    const response = await fetch(upstream.replace(/\/$/, "") + endpoint + request.nextUrl.search, { method: request.method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeout) });
     const resultHeaders = new Headers();
     for (const name of ["content-type", "content-disposition", "content-range", "accept-ranges", "x-content-type-options"]) { const value = response.headers.get(name); if (value) resultHeaders.set(name, value); }
     resultHeaders.set("Cache-Control", "no-store");

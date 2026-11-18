@@ -252,5 +252,7 @@ websocket:
 
 # Synthetic development mode is opt-in and never a real vehicle data source.
 gbos:
+  telemetry:
+    online-timeout: ${GBOS_CAN_ONLINE_TIMEOUT:PT5M}
   demo:
     enabled: ${GBOS_DEMO_ENABLED:false}

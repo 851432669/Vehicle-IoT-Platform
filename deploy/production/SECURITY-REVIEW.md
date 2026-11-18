@@ -27,3 +27,5 @@
 2. 单独规划Spring Boot4 / Spring7及相关数据源、权限、文档组件迁移，再进行完整联调。这是平台升级，当前没有擅自实施。
 
 2026-11-10用户已明确选择按本次评估限期放行。security/approval.json绑定后端Git树58e31d6dcda702658b241a1d32b5f2ea200fc4e8，2026-12-10到期；任何后端代码或配置变动均要求重新核查。发布时生成实际镜像digest及Spring6.2.19子组件限定的OpenVEX，随发布包校验保存；不使用全局忽略或ignore-unfixed。真实本机摘要仓库集成测试已证明两项限定生效，其他高危依然失败。前端没有使用该评估。
+
+2026-11-18 复核 0.3.0 候选版本。后端 Maven 配置、SSE 实现和 MVC 视图配置与已审查版本一致。CAN 接口返回 JSON，异步提交使用 `DeferredResult<ResponseEntity<R<Integer>>>`，源码未出现 XSLT 视图或 SSE 视图片段。用户确认沿用这两项评估。发布配置绑定至后端树 `df46b02628e743e1f2f0ce302d24ec0ffeda68aa`，截止时间仍为 2026-12-10 00:00 UTC。

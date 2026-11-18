@@ -90,6 +90,14 @@ public class BusinessDocumentMapper {
                 "SELECT count(*) FROM " + table.sqlName() + where, args, Long.class);
     }
 
+    /** 从完整授权结果计算联动选项，不从当前分页的十条数据猜测。 */
+    public List<String> distinctValues(DocumentTable table,String tenant,Long dept,String kind,String field,Map<String,String> filters) {
+        var args=scope(tenant,dept,kind).addValue("fieldPath","$.\""+field+"\"");
+        String where=predicate(args,filters);
+        return jdbc.queryForList("SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(values_json,:fieldPath)) AS choice FROM "+table.sqlName()+where+" ORDER BY choice",args,String.class)
+            .stream().filter(Objects::nonNull).filter(value->!value.isBlank()).toList();
+    }
+
     /** 插入规范化业务键；数据库唯一键负责并发去重。 */
     public void insert(DocumentTable table, BusinessDocument document) {
         jdbc.update(
@@ -173,24 +181,29 @@ public class BusinessDocumentMapper {
                         .append(parameter);
                 args.addValue(
                         parameter, Timestamp.from(java.time.Instant.parse(filter.getValue())));
+            } else if (filter.getKey().equals("protocolId")) {
+                sql.append(" AND natural_key LIKE :").append(parameter).append(" ESCAPE '!'");
+                args.addValue(parameter,filter.getValue().replace("!","!!").replace("%","!%").replace("_","!_")+":%");
             } else if (filter.getKey().equals("vehicleId")) {
                 sql.append(" AND vehicle_id=:").append(parameter);
                 args.addValue(parameter, filter.getValue());
             } else {
+                boolean exact=filter.getKey().startsWith("exact:");
+                String field=exact?filter.getKey().substring(6):filter.getKey();
                 String path = "path" + index;
                 sql.append(" AND JSON_UNQUOTE(JSON_EXTRACT(values_json,:")
                         .append(path)
-                        .append(")) LIKE :")
+                        .append(exact?")) = :":")) LIKE :")
                         .append(parameter)
-                        .append(" ESCAPE '!'");
+                        .append(exact?"":" ESCAPE '!'");
                 args.addValue(
                         path,
                         "$.\""
-                                + filter.getKey().replace("\\", "\\\\").replace("\"", "\\\"")
+                                + field.replace("\\", "\\\\").replace("\"", "\\\"")
                                 + "\"");
                 args.addValue(
                         parameter,
-                        "%"
+                        exact?filter.getValue():"%"
                                 + filter.getValue()
                                         .replace("!", "!!")
                                         .replace("%", "!%")

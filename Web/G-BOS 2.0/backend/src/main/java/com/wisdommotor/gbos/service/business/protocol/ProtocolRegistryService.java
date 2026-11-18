@@ -33,18 +33,54 @@ public class ProtocolRegistryService {
 
     private final BusinessDocuments documents;
     private final ProtocolLogService logs;
+    private final com.wisdommotor.gbos.mapper.business.document.BusinessDocumentMapper catalog;
 
     /** 协议变更与不可变日志使用同一数据库事务。 */
-    public ProtocolRegistryService(BusinessDocuments documents, ProtocolLogService logs) {
+    public ProtocolRegistryService(BusinessDocuments documents, ProtocolLogService logs,
+            com.wisdommotor.gbos.mapper.business.document.BusinessDocumentMapper catalog) {
         this.documents = documents;
         this.logs = logs;
+        this.catalog=catalog;
     }
 
     /** 列表筛选保持协议类型边界。 */
     @Transactional(readOnly = true)
     public BusinessPageVo query(RequestIdentity who, String kind, BusinessQueryBo query) {
         checkKind(kind);
-        return documents.search(who, DocumentTable.PROTOCOL, kind, query);
+        var filters=protocolFilters(who,query.filters());
+        var result=documents.search(who, DocumentTable.PROTOCOL, kind, new BusinessQueryBo(query.page(),query.pageSize(),filters));
+        if(kind.equals("version")) for(var row:result.rows()) if(text(row,"适用范围").equals("SIMULATION_ONLY")) row.put("状态","待校准（仅模拟）");
+        return result;
+    }
+
+    /** 版本使用唯一ID，后续每级选项只来自已选上级，避免同名版本混用。 */
+    @Transactional(readOnly=true)
+    public Map<String,Object> options(RequestIdentity who, Map<String,String> selected) {
+        var result=new LinkedHashMap<String,Object>();
+        var versions=new ArrayList<Map<String,String>>();
+        for(int page=1;;page++) {
+            var batch=documents.search(who,DocumentTable.PROTOCOL,"version",new BusinessQueryBo(page,200,Map.of()));
+            for(var row:batch.rows()) versions.add(Map.of("value",String.valueOf(row.get("_id")),"label",row.get("协议名称")+" / "+row.get("协议版本")));
+            if(page*200L>=batch.total()) break;
+        }
+        result.put("协议版本",versions);
+        var parents=new LinkedHashMap<String,String>();
+        String id=selected.getOrDefault("protocolId","");
+        if(!id.isBlank()) {documents.require(who,DocumentTable.PROTOCOL,"version",id,false);parents.put("protocolId",id);}
+        for(String field:List.of("系统","子系统","零部件","报文描述")) {
+            result.put(field,catalog.distinctValues(DocumentTable.PROTOCOL,who.tenantId(),who.deptId(),"resolution",field,parents));
+            String value=selected.getOrDefault(field,"");
+            if(!value.isBlank()) parents.put("exact:"+field,value);
+        }
+        return result;
+    }
+
+    /** 层级筛选精确匹配，CAN ID等输入仍保留原有关键词查询。 */
+    private Map<String,String> protocolFilters(RequestIdentity who,Map<String,String> input) {
+        var filters=new LinkedHashMap<String,String>();
+        input.forEach((key,value)->filters.put(Set.of("系统","子系统","零部件","报文描述","协议版本").contains(key)?"exact:"+key:key,value));
+        if(!input.getOrDefault("protocolId","").isBlank()) documents.require(who,DocumentTable.PROTOCOL,"version",input.get("protocolId"),false);
+        return filters;
     }
 
     /** 读取完整协议字段供编辑回显，不暴露范围字段。 */
@@ -92,31 +128,30 @@ public class ProtocolRegistryService {
                         "TP层协议",
                         "帧字节数",
                         "扩展帧",
-                        "字节序");
+                        "字节序", "适用范围", "校准说明", "原始起始位", "分辨率_分子", "分辨率_分母", "状态解释类型", "来源摘要");
         String name = required(values, "协议名称"), version = required(values, "协议版本");
         String key = name + ":" + version;
+        if(kind.equals("version") && id!=null) {
+            var previous=documents.decode(documents.require(who,DocumentTable.PROTOCOL,kind,id,true).valuesJson());
+            for(String field:List.of("适用范围","校准说明","来源摘要")) if(!values.containsKey(field) && previous.containsKey(field)) values.put(field,previous.get(field));
+        }
         if (!kind.equals("version")) {
-            var parents =
-                    documents.search(
-                            who,
-                            DocumentTable.PROTOCOL,
-                            "version",
-                            new BusinessQueryBo(1, 2, Map.of("协议名称", name, "协议版本", version)));
-            if (parents.rows().isEmpty())
+            var parent=catalog.byNaturalKey(DocumentTable.PROTOCOL,who.tenantId(),who.deptId(),"version",key);
+            if (parent==null)
                 throw new BusinessFault("PROTOCOL_REQUIRED", "请先建立对应协议版本");
             documents.require(
                     who,
                     DocumentTable.PROTOCOL,
                     "version",
-                    String.valueOf(parents.rows().getFirst().get("_id")),
+                    parent.id(),
                     true);
             long canId = parseCanId(required(values, "CAN ID"));
-            key = parents.rows().getFirst().get("_id") + ":" + canId;
             boolean extended =
                     canId > 0x7ff
                             || text(values, "帧类型").equals("扩展帧")
                             || Boolean.parseBoolean(text(values, "扩展帧"));
-            key = parents.rows().getFirst().get("_id") + ":" + (extended ? "E" : "S") + ":" + canId;
+            key = parent.id() + ":" + (extended ? "E" : "S") + ":" + canId;
+            if(!text(values,"通道号").isBlank()) key += ":"+text(values,"通道号");
             if (kind.equals("resolution")) {
                 DbcSystem.resolve(required(values, "子系统"));
                 String signal = required(values, "Signal");

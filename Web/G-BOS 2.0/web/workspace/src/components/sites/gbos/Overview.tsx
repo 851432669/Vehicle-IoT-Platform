@@ -1,7 +1,7 @@
 "use client";
 import { t as tr, tv, useLocale, fullText } from "@/lib/i18n/react";
 
-import { businessDate } from "./simulation-context";
+import { businessArchiveDate } from "./simulation-context";
 import { MotionButton } from "./MotionButton";
 import { useEffect, useState } from "react";
 import { Activity, BellRing, Bus, ChevronLeft, ChevronRight, Search, Wrench } from "lucide-react";
@@ -43,7 +43,7 @@ export function Overview() {
     const link = document.createElement("a"); link.href = url; link.download = `运行里程-${dates[0]}-${today}.csv`; link.click(); URL.revokeObjectURL(url);
   }
   return <main ref={entrance} className="dashboard-overview">
-    <header className="dashboard-heading"><div><h1>{tr("运营概览")}</h1><span>{tr(today)}{tr(" · 北京时间")}{tr(vehicles.some(v=>v.source==="SIMULATION")&&` · 车队快照 ${businessDate()}`)}</span></div><a href="#/index">{tr("进入监控中心")}<ChevronRight size={15}/></a></header>
+    <header className="dashboard-heading"><div><h1>{tr("运营概览")}</h1><span>{tr(today)}{tr(" · 北京时间")}{tr(businessArchiveDate()&&vehicles.some(v=>v.source==="SIMULATION"&&!v.lastReceivedAt)&&` · 车队快照 ${businessArchiveDate()}`)}</span></div><a href="#/index">{tr("进入监控中心")}<ChevronRight size={15}/></a></header>
     <section className="dashboard-stats" aria-label={tr("车队概况")}>{[{ title: "车辆总数", value: vehicles.length, note: "当前车辆目录", Icon: Bus, path: "/manageCenter/vehicles" }, { title: "当前在线", value: online, note: `离线或未知 ${vehicles.length - online} 辆`, Icon: Activity, path: "/index" }, { title: "行驶车辆", value: vehicles.filter(vehicle => vehicle.status === "行驶").length, note: "依据车辆当前状态", Icon: Bus, path: "/index" }].map(item => <a href={`#${item.path}`} key={item.title}><item.Icon size={20}/><span>{tr(item.title)}<small>{tr(item.note)}</small></span><strong><span data-count-value={item.value}>{tr(item.value)}</span><small>{tr("辆")}</small></strong></a>)}</section>
     <div className="dashboard-main">
       <section className="dashboard-panel dashboard-trend" aria-label={tr("运行里程趋势")}><header><h2>{tr("运行里程趋势")}</h2><span className="dashboard-range" data-start={dates[0]} data-end={today}>{tr(dates[0])} — {tr(today)}</span><select aria-label={tr("趋势时间范围")} value={range} onChange={event => { setRange(event.target.value); setActive(null); }}><option value="week">{tr("最近7天")}</option><option value="month">{tr("最近30天")}</option></select><MotionButton kind="export" compact aria-label={tr("导出趋势")} disabled={backend && !activeTrend} onClick={exportTrend}/></header>
