@@ -112,6 +112,13 @@ public class FleetService {
         return VehicleVo.from(requireVehicle(who, id, true));
     }
 
+    public void lockForReferences(RequestIdentity who, Set<String> ids) {
+        var locked = mapper.lockVehicleIds(who.tenantId(), who.deptId(), ids);
+        if (locked.size() != ids.size()) {
+            ids.forEach(id -> requireVehicle(who, id, true));
+        }
+    }
+
     /** 编辑与审计原子提交；旧版本不得覆盖新版本。 */
     @Transactional
     public VehicleVo update(RequestIdentity who, String id, UpdateVehicleBo bo) {

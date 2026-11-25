@@ -51,7 +51,7 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/
       GBOS2_PORT: 8082
-      GBOS2_DB_URL: jdbc:mysql://mysql:3306/${GBOS2_DATABASE:-gbos2_task043}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+      GBOS2_DB_URL: jdbc:mysql://mysql:3306/${GBOS2_DATABASE:-gbos2_task043}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true&sslMode=DISABLED&allowPublicKeyRetrieval=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048
       GBOS2_DB_USERNAME: gbos_app
       GBOS2_REDIS_HOST: redis
       GBOS2_REDIS_PORT: 6379
@@ -88,7 +88,7 @@ services:
       MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
     secrets: [GBOS2_DB_PASSWORD, mysql_root_password]
     volumes: [mysql_data:/var/lib/mysql]
-    command: [--innodb-buffer-pool-size=512M, --max-connections=50, --innodb-lock-wait-timeout=5, --slow-query-log=ON, --long-query-time=1]
+    command: [--innodb-buffer-pool-size=512M, --max-connections=50, --innodb-lock-wait-timeout=5, --slow-query-log=ON, --long-query-time=1, --innodb-flush-log-at-trx-commit=2]
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
       interval: 5s

@@ -1,5 +1,8 @@
 package com.wisdommotor.gbos.service.business.telemetry;
 
+import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.Timer;
+
 import com.wisdommotor.gbos.domain.business.support.BusinessFault;
 import com.wisdommotor.gbos.domain.business.support.bo.BusinessQueryBo;
 import com.wisdommotor.gbos.domain.business.telemetry.QueryWindow;
@@ -11,7 +14,10 @@ import com.wisdommotor.gbos.service.business.rule.RuleEvaluationService;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 
 import com.wisdommotor.gbos.domain.business.support.vo.BusinessPageVo;
+import com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper.Presence;
 import com.wisdommotor.gbos.mapper.business.telemetry.TelemetryMapper;
+import com.wisdommotor.gbos.mapper.business.telemetry.TelemetryMapper.Event;
+import com.wisdommotor.gbos.mapper.business.telemetry.TelemetryMapper.Point;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +27,7 @@ import java.util.*;
 /** 标准遥测接入和回放服务；查询只读取已接收事实，接入与界面查询权限独立。 */
 @Service
 public class TelemetryService {
+    private static final Timer VEHICLE_LOCK = Metrics.timer("gbos.position.vehicle.lock");
     private final TelemetryMapper mapper;
     private final FleetService fleet;
     private final BusinessDocuments documents;
@@ -48,37 +55,44 @@ public class TelemetryService {
     public int ingest(RequestIdentity who, List<TelemetrySampleBo> samples) {
         if (samples.isEmpty() || samples.size() > 1000)
             throw new BusinessFault("INGEST_SIZE_INVALID", "每批接入1至1000点");
-        samples.stream()
-                .map(TelemetrySampleBo::vehicleId)
-                .distinct()
-                .sorted()
-                .forEach(id -> fleet.lockForReference(who, id));
-        int accepted = 0;
+        var vehicles = new TreeSet<String>();
+        var events = new HashSet<String>();
+        var requested = new HashSet<Event>();
+        for (var sample : samples) {
+            vehicles.add(sample.vehicleId());
+            events.add(sample.eventKey());
+            requested.add(new Event(sample.vehicleId(), sample.eventKey()));
+        }
+        VEHICLE_LOCK.record(() -> fleet.lockForReferences(who, vehicles));
+        var seen = mapper.existing(who.tenantId(), who.deptId(), vehicles, events);
+        // MySQL 字符排序规则可将不同的 Unicode 事件键视为同一事件。
+        boolean databaseDeduplication = events.stream().anyMatch(key -> !TelemetryMapper.isPortableEventKey(key))
+                || vehicles.stream().anyMatch(id -> !id.equals(id.toLowerCase(Locale.ROOT)))
+                || !requested.containsAll(seen);
         var fresh = new ArrayList<TelemetrySampleBo>();
+        var points = new ArrayList<Point>();
+        var presence = new TreeMap<String, Presence>();
+        Instant received = Instant.now();
         for (var sample : samples) {
             if (!Set.of("DEVICE", "SIMULATION", "IMPORT").contains(sample.source()))
                 throw new BusinessFault("SOURCE_INVALID", "须明确DEVICE、SIMULATION或IMPORT来源");
-            if (mapper.exists(who.tenantId(), who.deptId(), sample.vehicleId(), sample.eventKey()))
+            if (databaseDeduplication
+                    ? mapper.exists(who.tenantId(), who.deptId(), sample.vehicleId(), sample.eventKey())
+                    : !seen.add(new Event(sample.vehicleId(), sample.eventKey())))
                 continue;
-            mapper.insert(
-                    who.tenantId(),
-                    who.deptId(),
-                    sample,
-                    documents.encode(sample.signals() == null ? Map.of() : sample.signals()));
-            signals.normalized(
-                    who,
-                    sample.vehicleId(),
-                    sample.eventKey(),
-                    sample.recordedAt(),
-                    sample.source(),
-                    sample.signals() == null ? Map.of() : sample.signals());
+            var point = new Point(sample, documents.encode(sample.signals() == null ? Map.of() : sample.signals()));
+            if (databaseDeduplication) mapper.insert(who.tenantId(), who.deptId(), List.of(point));
+            else points.add(point);
             fresh.add(sample);
             if(sample.valid() && !sample.source().equals("IMPORT"))
-                reception.touch(who,sample.vehicleId(),sample.recordedAt(),Instant.now(),sample.source());
-            accepted++;
+                presence.put(sample.vehicleId(), new Presence(sample.vehicleId(), sample.recordedAt(), received, sample.source()));
         }
+        mapper.insert(who.tenantId(), who.deptId(), points);
+        mapper.upsertLatest(who.tenantId(), who.deptId(), fresh);
+        signals.normalized(who, fresh, databaseDeduplication);
+        reception.touch(who, presence.values());
         rules.evaluate(who, fresh);
-        return accepted;
+        return fresh.size();
     }
 
     /** 提供算法所需的有界事实集，超出范围明确要求缩小条件，不静默截断。 */

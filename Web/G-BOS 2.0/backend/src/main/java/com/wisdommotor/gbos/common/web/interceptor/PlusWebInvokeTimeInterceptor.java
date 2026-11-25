@@ -35,9 +35,12 @@ import java.util.Set;
 public class PlusWebInvokeTimeInterceptor implements HandlerInterceptor {
 
     private final static ThreadLocal<StopWatch> KEY_CACHE = new ThreadLocal<>();
+    private static final Set<String> TELEMETRY_WRITES = Set.of(
+            "/gbos2/telemetry/ingest", "/gbos2/telemetry/can-frames", "/gbos2/telemetry/can-frames/queue");
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        if (isTelemetryWrite(request)) return true;
         String url = request.getMethod() + " " + request.getRequestURI();
         // 打印请求参数
         if (isJsonRequest(request)) {
@@ -102,12 +105,17 @@ public class PlusWebInvokeTimeInterceptor implements HandlerInterceptor {
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) throws Exception {
+        if (isTelemetryWrite(request)) return;
         StopWatch stopWatch = KEY_CACHE.get();
         if (ObjectUtil.isNotNull(stopWatch)) {
             stopWatch.stop();
             log.info("[PLUS]结束请求 => URL[{}],耗时:[{}]毫秒", request.getMethod() + " " + request.getRequestURI(), stopWatch.getDuration().toMillis());
             KEY_CACHE.remove();
         }
+    }
+
+    private boolean isTelemetryWrite(HttpServletRequest request) {
+        return "POST".equals(request.getMethod()) && TELEMETRY_WRITES.contains(request.getServletPath());
     }
 
     /**

@@ -85,7 +85,10 @@ public record ProtocolSignal(
 
     /** 精确读取最高64位整数，负数按补码解释，不经double丢失长整数精度。 */
     public BigDecimal decode(byte[] frame, boolean signed) {
-        BigInteger value = raw(frame);
+        return decodeRaw(raw(frame), signed);
+    }
+
+    BigDecimal decodeRaw(BigInteger value, boolean signed) {
         if (signed && value.testBit(bitLength - 1))
             value = value.subtract(BigInteger.ONE.shiftLeft(bitLength));
         return physicalValue(new BigDecimal(value));
@@ -93,9 +96,12 @@ public record ProtocolSignal(
 
     /** IEEE浮点量保留协议含义；NaN或无穷表示未知值，不生成随机或零值。 */
     public BigDecimal decodeFloating(byte[] frame) {
+        return decodeFloatingRaw(raw(frame));
+    }
+
+    BigDecimal decodeFloatingRaw(BigInteger raw) {
         if (bitLength != 32 && bitLength != 64)
             throw new BusinessFault("SIGNAL_TYPE_INVALID", "浮点信号位长须为32或64");
-        BigInteger raw = raw(frame);
         double value =
                 bitLength == 32
                         ? Float.intBitsToFloat(raw.intValue())

@@ -12,6 +12,12 @@ import javax.sql.DataSource;
 /** 整车信号事实SQL，查询直接按系统和时间索引分页，不扫描全部GPS历史。 */
 @Repository
 public class SignalMapper {
+    public record Fact(String vehicle, String event, String system, Instant at, String source, String values) {}
+    private static final String INSERT_FACT = "INSERT INTO"
+            + " gb2_signal_fact(tenant_id,dept_id,vehicle_id,event_key,system_name,recorded_at,source,values_json)"
+            + " VALUES(:tenant,:dept,:vehicle,:event,:system,:at,:source,:values)";
+    private static final String INSERT_FACT_IDEMPOTENT = INSERT_FACT
+            + " ON DUPLICATE KEY UPDATE system_name=system_name";
     private static final String SAMPLE_SECOND =
             "TIMESTAMPADD(MICROSECOND,-EXTRACT(MICROSECOND FROM f.recorded_at),f.recorded_at)";
     private final NamedParameterJdbcTemplate jdbc;
@@ -21,51 +27,61 @@ public class SignalMapper {
         jdbc = new NamedParameterJdbcTemplate(source);
     }
 
-    /** 同一来源事件、车辆和子系统只写一次。 */
-    public boolean exists(String tenant, Long dept, String vehicle, String event, String system) {
-        return jdbc.queryForObject(
-                        "SELECT count(*) FROM gb2_signal_fact WHERE tenant_id=:tenant AND"
-                                + " dept_id=:dept AND vehicle_id=:vehicle AND event_key=:event AND"
-                                + " system_name=:system",
-                        scope(tenant, dept)
-                                .addValue("vehicle", vehicle)
-                                .addValue("event", event)
-                                .addValue("system", system),
-                        Long.class)
-                > 0;
+    public void insert(String tenant, Long dept, List<Fact> facts) {
+        insertWith(INSERT_FACT, tenant, dept, facts);
     }
 
-    /** 保存解码后的物理量与来源，历史不依赖之后修改的协议规则。 */
-    public void insert(
-            String tenant,
-            Long dept,
-            String vehicle,
-            String event,
-            String system,
-            Instant at,
-            String source,
-            String values) {
-        jdbc.update(
-                "INSERT INTO"
-                    + " gb2_signal_fact(tenant_id,dept_id,vehicle_id,event_key,system_name,recorded_at,source,values_json)"
-                    + " VALUES(:tenant,:dept,:vehicle,:event,:system,:at,:source,:values)",
-                scope(tenant, dept)
-                        .addValue("vehicle", vehicle)
-                        .addValue("event", event)
-                        .addValue("system", system)
-                        .addValue("at", Timestamp.from(at))
-                        .addValue("source", source)
-                        .addValue("values", values));
+    /** 事实唯一键为租户、车辆、事件与子系统；重复事件保留首次解码快照，不预查历史。 */
+    public void insertIdempotent(String tenant, Long dept, List<Fact> facts) {
+        insertWith(INSERT_FACT_IDEMPOTENT, tenant, dept, facts);
     }
 
-    /** 只读取已注册协议对应CAN标识的解析规则。 */
-    public List<String> rules(String tenant, Long dept, String prefix) {
-        return jdbc.queryForList(
-                "SELECT values_json FROM gb2_protocol_registry WHERE tenant_id=:tenant AND"
-                    + " dept_id=:dept AND kind='resolution' AND natural_key LIKE :prefix ORDER BY"
-                    + " id",
-                scope(tenant, dept).addValue("prefix", prefix + ":%"),
-                String.class);
+    private void insertWith(String sql, String tenant, Long dept, List<Fact> facts) {
+        if (facts.isEmpty()) return;
+        jdbc.batchUpdate(sql,
+                facts.stream().map(fact -> factArgs(tenant, dept, fact)).toArray(SqlParameterSource[]::new));
+    }
+
+    private MapSqlParameterSource factArgs(String tenant, Long dept, Fact fact) {
+        return scope(tenant, dept).addValue("vehicle", fact.vehicle()).addValue("event", fact.event())
+                .addValue("system", fact.system()).addValue("at", Timestamp.from(fact.at()))
+                .addValue("source", fact.source()).addValue("values", fact.values());
+    }
+
+    public boolean exists(String tenant, Long dept, Fact fact) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM gb2_signal_fact WHERE"
+                        + " tenant_id=:tenant AND dept_id=:dept AND vehicle_id=:vehicle"
+                        + " AND event_key=:event AND system_name=:system)",
+                scope(tenant, dept).addValue("vehicle", fact.vehicle()).addValue("event", fact.event())
+                        .addValue("system", fact.system()), Boolean.class));
+    }
+
+    public Map<String, Map<String, Set<String>>> existingFacts(String tenant, Long dept,
+                                                              Set<String> vehicles, Set<String> events) {
+        var found = new HashMap<String, Map<String, Set<String>>>();
+        jdbc.query("SELECT vehicle_id,event_key,system_name FROM gb2_signal_fact WHERE tenant_id=:tenant AND"
+                + " dept_id=:dept AND vehicle_id IN (:vehicles) AND event_key IN (:events)",
+                scope(tenant, dept).addValue("vehicles", vehicles).addValue("events", events), row -> {
+                    found.computeIfAbsent(row.getString("vehicle_id"), key -> new HashMap<>())
+                            .computeIfAbsent(row.getString("event_key").toLowerCase(Locale.ROOT), key -> new HashSet<>())
+                            .add(row.getString("system_name"));
+                });
+        return found;
+    }
+
+    /** 每个协议版本一次读取，在事务内复用其 CAN 标识分组。 */
+    public Map<String, List<String>> rules(String tenant, Long dept, String protocol) {
+        var found = new HashMap<String, List<String>>();
+        jdbc.query("SELECT natural_key,values_json FROM gb2_protocol_registry WHERE tenant_id=:tenant AND"
+                + " dept_id=:dept AND kind='resolution' AND natural_key LIKE :prefix ORDER BY id",
+                scope(tenant, dept).addValue("prefix", protocol + ":%"), row -> {
+                    String[] parts = row.getString("natural_key").split(":", 4);
+                    if (parts.length == 4) {
+                        String key = parts[1] + ":" + parts[2];
+                        found.computeIfAbsent(key, unused -> new ArrayList<>()).add(row.getString("values_json"));
+                    }
+                });
+        return found;
     }
 
     /** 查询单个整车系统，输出可见基础资料与信号快照。 */
