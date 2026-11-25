@@ -165,7 +165,8 @@ public class BusinessWorkflowTest {
             "V013__signal_facts",
             "V014__rule_runtime",
             "V016__user_habits",
-            "V018__can_reception"
+            "V018__can_reception",
+            "V019__vehicle_location_snapshot"
         };
         var files =
                 Arrays.stream(names)
