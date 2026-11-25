@@ -21,6 +21,7 @@ export function drivingTrace(vehicle, scenario, currentProtocol, region) {
   let latitude = knownLocation ? vehicle.latitude : (region?.lat ?? defaultLocation.latitude) + (random() - 0.5) * 0.045;
   const cruiseSpeed = 30 + Math.round(random() * 16);
   let speed = scenario === 'drive' ? Math.round(Math.max(0, Math.min(80, vehicle.speed ?? 0))) : 0;
+  let mileage = 100000 + Math.round(random() * 50000);
   const accOn = scenario !== 'parked';
   const soc = typeof vehicle.soc === 'number' && vehicle.soc >= 0 && vehicle.soc <= 100 ? vehicle.soc : 70 + 8 * random();
   let heading = random() * 360;
@@ -34,11 +35,12 @@ export function drivingTrace(vehicle, scenario, currentProtocol, region) {
       latitude += meters * Math.cos(heading * degrees) / 111_320;
       longitude += meters * Math.sin(heading * degrees) / (111_320 * Math.cos(latitude * degrees));
       longitude = ((longitude + 540) % 360) - 180;
+      mileage += meters / 1000;
     }
     const point = {
       eventKey, vehicleId: vehicle.id, recordedAt: at.toISOString(),
       longitude: round(longitude, 7), latitude: round(latitude, 7), speed,
-      soc: round(soc, 1), accOn, acOn: false, valid: true, drift: false, source: 'SIMULATION',
+      soc: round(soc, 1), mileage: round(mileage, 3), accOn, acOn: false, valid: true, drift: false, source: 'SIMULATION',
     };
     const values = new Map();
     if (currentProtocol) {
