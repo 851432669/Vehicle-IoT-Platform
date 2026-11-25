@@ -16,12 +16,23 @@ import com.wisdommotor.gbos.domain.business.support.vo.BusinessPageVo;
 import com.wisdommotor.gbos.mapper.business.document.BusinessDocumentMapper;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 /** 各领域共享的版本快照操作，不包含机务、围栏、协议等业务决策。 */
 @Component
 public class BusinessDocuments {
+    /** 压缩快照前缀；读取时据此区分历史明文与新写入的压缩内容。 */
+    private static final String PACKED = "GZ1:";
+    /** 低于该长度的快照压缩后反而更大，保持明文更省空间。 */
+    private static final int PACK_THRESHOLD = 512;
+
     private final BusinessDocumentMapper mapper;
     private final ObjectMapper json;
 
@@ -181,9 +192,38 @@ public class BusinessDocuments {
         }
     }
 
-    /** 读取表单结构；结构损坏不能吞掉后伪造空记录。 */
-    public Map<String, Object> decode(String value) {
+    /**
+     * 大字段快照压缩后落库：子系统事实每秒每车一条、单行常达千字节，
+     * 直接存 JSON 会让页写入与磁盘成为接入瓶颈。小对象保持明文，
+     * 因为 gzip 头加 base64 膨胀反而更大。
+     */
+    public String encodePacked(Object value) {
+        String text = encode(value);
+        if (text.length() < PACK_THRESHOLD) return text;
         try {
+            var buffer = new ByteArrayOutputStream(Math.max(PACK_THRESHOLD, text.length() / 4));
+            try (var gzip = new GZIPOutputStream(buffer, 4096)) {
+                gzip.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+            return PACKED + Base64.getEncoder().encodeToString(buffer.toByteArray());
+        } catch (IOException error) {
+            throw new IllegalStateException("业务快照不能压缩", error);
+        }
+    }
+
+    /** 兼容历史明文快照；压缩内容解压后再交给 JSON 解析。 */
+    public String unpack(String value) {
+        if (value == null || !value.startsWith(PACKED)) return value;
+        try (var gzip = new GZIPInputStream(
+                new ByteArrayInputStream(Base64.getDecoder().decode(value.substring(PACKED.length()))))) {
+            return new String(gzip.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException | IllegalArgumentException error) {
+            throw new IllegalStateException("业务快照不能解压", error);
+        }
+    }
+
+    /** 读取表单结构；结构损坏不能吞掉后伪造空记录。 */
+    public Map<String, Object> decode(String value) {        try {
             return json.readerFor(new TypeReference<LinkedHashMap<String, Object>>() {})
                     .with(
                             com.fasterxml.jackson.databind.DeserializationFeature

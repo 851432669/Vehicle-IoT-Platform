@@ -44,6 +44,9 @@ public class RuleEvaluationService {
 
     /** 批内按设备时间排序；迟到点保留为历史事实，但不倒退已发出的实时报警。 */
     public void evaluate(RequestIdentity who, List<TelemetrySampleBo> samples) {
+        if (samples.isEmpty() || !mapper.hasRules(who.tenantId(), who.deptId())) {
+            return;
+        }
         var vehicles =
                 samples.stream().collect(Collectors.groupingBy(TelemetrySampleBo::vehicleId));
         for (var entry : vehicles.entrySet()) {

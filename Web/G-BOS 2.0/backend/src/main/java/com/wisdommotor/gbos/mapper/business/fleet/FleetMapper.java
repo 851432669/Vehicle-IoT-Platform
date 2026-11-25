@@ -6,6 +6,7 @@ import com.wisdommotor.gbos.domain.business.fleet.Vehicle;
 import org.apache.ibatis.annotations.*;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /** 档案与绑定持久化，范围谓词不由调用端传入。 */
 @Mapper
@@ -152,6 +153,16 @@ public interface FleetMapper {
                     + " tenant_id=#{tenant} AND dept_id=#{dept} AND id=#{id} FOR UPDATE")
     Vehicle lockVehicle(
             @Param("tenant") String tenant, @Param("dept") Long dept, @Param("id") String id);
+
+    @Select({
+        "<script>",
+        "SELECT id FROM gb2_vehicle WHERE tenant_id=#{tenant} AND dept_id=#{dept} AND id IN",
+        "<foreach item='id' collection='ids' open='(' separator=',' close=')'>#{id}</foreach>",
+        "ORDER BY id FOR UPDATE",
+        "</script>"
+    })
+    List<String> lockVehicleIds(@Param("tenant") String tenant, @Param("dept") Long dept,
+                                @Param("ids") Set<String> ids);
 
     /** 使用版本谓词更新白名单字段。 */
     @Update(
