@@ -46,10 +46,9 @@ public class SignalMapper {
                 facts.stream().map(fact -> factArgs(tenant, dept, fact)).toArray(SqlParameterSource[]::new));
         if (legacyIndex) jdbc.batchUpdate("""
                 INSERT INTO gb2_signal_legacy_second(tenant_id,dept_id,system_name,sample_second,vehicle_id)
-                    VALUES (:tenant,:dept,:system,:second,:vehicle)
+                    VALUES (:tenant,:dept,:system,FLOOR(UNIX_TIMESTAMP(:at)),:vehicle)
                 ON DUPLICATE KEY UPDATE vehicle_id=VALUES(vehicle_id)
-                """, facts.stream().map(fact -> factArgs(tenant, dept, fact)
-                .addValue("second", fact.at().getEpochSecond())).toArray(SqlParameterSource[]::new));
+                """, facts.stream().map(fact -> factArgs(tenant, dept, fact)).toArray(SqlParameterSource[]::new));
     }
 
     private MapSqlParameterSource factArgs(String tenant, Long dept, Fact fact) {
@@ -131,10 +130,10 @@ public class SignalMapper {
     private List<Key> lastKeys(String tenant, Long dept, String system, String vehicle,
                                Instant from, Instant to, int limit, long offset) {
         if (legacyIndex) {
-            return jdbc.query("SELECT f.vehicle_id,f.sample_second FROM gb2_signal_legacy_second f"
+            return jdbc.query("SELECT f.vehicle_id,f.sample_second - FLOOR(UNIX_TIMESTAMP(:from)) FROM gb2_signal_legacy_second f"
                     + legacyWhere() + " ORDER BY f.sample_second DESC,f.vehicle_id LIMIT :limit OFFSET :offset",
                     legacyArgs(tenant, dept, system, vehicle, from, to).addValue("limit", limit).addValue("offset", offset),
-                    (row, index) -> new Key(row.getString(1), system, row.getLong(2)));
+                    (row, index) -> new Key(row.getString(1), system, from.getEpochSecond() + row.getLong(2)));
         }
         if (offset < 1_000) {
             int needed = Math.toIntExact(offset + limit);
@@ -182,9 +181,9 @@ public class SignalMapper {
     /** 固定筛选条件不接受客户端SQL字段。 */
     public List<Key> sampleKeys(String tenant, Long dept, String system, String vehicle, Instant from, Instant to) {
         if (legacyIndex) {
-            return jdbc.query("SELECT f.vehicle_id,f.sample_second FROM gb2_signal_legacy_second f" + legacyWhere(),
+            return jdbc.query("SELECT f.vehicle_id,f.sample_second - FLOOR(UNIX_TIMESTAMP(:from)) FROM gb2_signal_legacy_second f" + legacyWhere(),
                     legacyArgs(tenant, dept, system, vehicle, from, to),
-                    (row, index) -> new Key(row.getString(1), system, row.getLong(2)));
+                    (row, index) -> new Key(row.getString(1), system, from.getEpochSecond() + row.getLong(2)));
         }
         return jdbc.query("SELECT /*+ INDEX(f ix_signal_query) */ DISTINCT f.vehicle_id," + SAMPLE_SECOND + " AS sampled_at FROM gb2_signal_fact f"
                         + " JOIN gb2_vehicle v ON v.id=f.vehicle_id AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id"
@@ -200,14 +199,14 @@ public class SignalMapper {
 
     private String legacyWhere() {
         return " WHERE f.tenant_id=:tenant AND f.dept_id=:dept AND f.system_name=:system"
-                + " AND (:vehicle='' OR f.vehicle_id=:vehicle) AND f.sample_second>=:from AND f.sample_second<:to"
+                + " AND (:vehicle='' OR f.vehicle_id=:vehicle) AND f.sample_second>=FLOOR(UNIX_TIMESTAMP(:from)) AND f.sample_second<UNIX_TIMESTAMP(:to)"
                 + " AND EXISTS (SELECT 1 FROM gb2_vehicle v WHERE v.id=f.vehicle_id"
                 + " AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id)";
     }
 
     private MapSqlParameterSource legacyArgs(String tenant, long dept, String system, String vehicle, Instant from, Instant to) {
         return scope(tenant, dept).addValue("system", system).addValue("vehicle", vehicle)
-                .addValue("from", from.getEpochSecond()).addValue("to", to.getEpochSecond() + (to.getNano() == 0 ? 0 : 1));
+                .addValue("from", Timestamp.from(from)).addValue("to", Timestamp.from(to));
     }
 
     /** 可信范围参数。 */
