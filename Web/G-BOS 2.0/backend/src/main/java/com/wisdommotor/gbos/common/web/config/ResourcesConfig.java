@@ -28,7 +28,7 @@ public class ResourcesConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 全局访问性能拦截
-        registry.addInterceptor(new PlusWebInvokeTimeInterceptor());
+        registry.addInterceptor(new PlusWebInvokeTimeInterceptor()).excludePathPatterns("/can-device/**");
     }
 
     @Override

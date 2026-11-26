@@ -46,7 +46,12 @@ services:
     restart: unless-stopped
     mem_limit: 1280m
     cpus: 2.0
-    env_file: ./private/backend.env
+    env_file:
+      - ./private/backend.env
+      - path: ./private/can-device.env
+        required: false
+      - path: ./private/can-archive.env
+        required: false
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_CONFIG_IMPORT: optional:configtree:/run/secrets/

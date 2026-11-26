@@ -1,6 +1,8 @@
 package com.wisdommotor.gbos.mapper.business.telemetry;
 
 import org.springframework.jdbc.core.namedparam.*;
+import org.springframework.beans.factory.annotation.Value;
+import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Key;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
@@ -21,6 +23,8 @@ public class SignalMapper {
     private static final String SAMPLE_SECOND =
             "TIMESTAMPADD(MICROSECOND,-EXTRACT(MICROSECOND FROM f.recorded_at),f.recorded_at)";
     private final NamedParameterJdbcTemplate jdbc;
+    @Value("${gbos.can-seconds.legacy-index-enabled:false}")
+    private boolean legacyIndex;
 
     /** 使用应用事务数据源。 */
     public SignalMapper(DataSource source) {
@@ -40,6 +44,11 @@ public class SignalMapper {
         if (facts.isEmpty()) return;
         jdbc.batchUpdate(sql,
                 facts.stream().map(fact -> factArgs(tenant, dept, fact)).toArray(SqlParameterSource[]::new));
+        if (legacyIndex) jdbc.batchUpdate("""
+                INSERT INTO gb2_signal_legacy_second(tenant_id,dept_id,system_name,sample_second,vehicle_id)
+                    VALUES (:tenant,:dept,:system,FLOOR(UNIX_TIMESTAMP(:at)),:vehicle)
+                ON DUPLICATE KEY UPDATE vehicle_id=VALUES(vehicle_id)
+                """, facts.stream().map(fact -> factArgs(tenant, dept, fact)).toArray(SqlParameterSource[]::new));
     }
 
     private MapSqlParameterSource factArgs(String tenant, Long dept, Fact fact) {
@@ -94,40 +103,110 @@ public class SignalMapper {
             Instant to,
             int limit,
             long offset) {
-        return jdbc.queryForList(
-                "WITH samples AS (SELECT DISTINCT f.vehicle_id," + SAMPLE_SECOND + " AS sampled_at"
-                    + " FROM gb2_signal_fact f" + where()
-                    + " ORDER BY sampled_at DESC,f.vehicle_id LIMIT :limit OFFSET :offset)"
-                    + " SELECT f.vehicle_id,f.recorded_at,f.source,f.values_json,v.plate_no,"
-                    + " JSON_UNQUOTE(JSON_EXTRACT(p.values_json,'$.\"生产序号\"')) AS serial_no"
-                    + " FROM samples s JOIN gb2_signal_fact f ON f.vehicle_id=s.vehicle_id"
-                    + " AND f.recorded_at>=s.sampled_at AND f.recorded_at<TIMESTAMPADD(SECOND,1,s.sampled_at)"
-                    + " JOIN gb2_vehicle v ON v.id=f.vehicle_id"
-                    + " AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id LEFT JOIN"
-                    + " gb2_vehicle_profile p ON p.id=v.id AND p.tenant_id=v.tenant_id AND"
-                    + " p.dept_id=v.dept_id"
-                        + where()
-                        + " ORDER BY s.sampled_at DESC,s.vehicle_id,f.recorded_at,f.event_key",
-                args(tenant, dept, system, vehicle, from, to)
-                        .addValue("limit", limit)
-                        .addValue("offset", offset));
+        var keys = lastKeys(tenant, dept, system, vehicle, from, to, limit, offset);
+        if (keys.isEmpty()) return List.of();
+        Instant low = Instant.ofEpochSecond(keys.getLast().second());
+        Instant high = Instant.ofEpochSecond(keys.getFirst().second()).plusSeconds(1);
+        var bounded = args(tenant, dept, system, vehicle, from.isAfter(low) ? from : low,
+                to.isBefore(high) ? to : high);
+        var predicate = new StringJoiner(" OR ", "(", ")");
+        for (int i = 0; i < keys.size(); i++) {
+            var key = keys.get(i);
+            Instant start = Instant.ofEpochSecond(key.second());
+            predicate.add("(f.vehicle_id=:v" + i + " AND f.recorded_at>=:a" + i + " AND f.recorded_at<:b" + i + ")");
+            bounded.addValue("v" + i, key.vehicle()).addValue("a" + i, Timestamp.from(start))
+                    .addValue("b" + i, Timestamp.from(start.plusSeconds(1)));
+        }
+        return jdbc.queryForList("SELECT /*+ INDEX(f ix_signal_query) */ f.vehicle_id,f.event_key,"
+                + "f.recorded_at,f.source,f.values_json,v.plate_no,"
+                + " JSON_UNQUOTE(JSON_EXTRACT(p.values_json,'$.\"生产序号\"')) AS serial_no"
+                + " FROM gb2_signal_fact f JOIN gb2_vehicle v ON v.id=f.vehicle_id"
+                + " AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id LEFT JOIN"
+                + " gb2_vehicle_profile p ON p.id=v.id AND p.tenant_id=v.tenant_id AND p.dept_id=v.dept_id"
+                + where() + " AND " + predicate + " ORDER BY " + SAMPLE_SECOND
+                + " DESC,f.vehicle_id,f.recorded_at,f.event_key", bounded);
+    }
+
+    private List<Key> lastKeys(String tenant, Long dept, String system, String vehicle,
+                               Instant from, Instant to, int limit, long offset) {
+        if (legacyIndex) {
+            return jdbc.query("SELECT f.vehicle_id,f.sample_second - FLOOR(UNIX_TIMESTAMP(:from)) FROM gb2_signal_legacy_second f"
+                    + legacyWhere() + " ORDER BY f.sample_second DESC,f.vehicle_id LIMIT :limit OFFSET :offset",
+                    legacyArgs(tenant, dept, system, vehicle, from, to).addValue("limit", limit).addValue("offset", offset),
+                    (row, index) -> new Key(row.getString(1), system, from.getEpochSecond() + row.getLong(2)));
+        }
+        if (offset < 1_000) {
+            int needed = Math.toIntExact(offset + limit);
+            int max = Math.min(12_000, Math.max(1024, needed * 40));
+            var params = args(tenant, dept, system, vehicle, from, to).addValue("scan", max);
+            var rows = jdbc.query("SELECT /*+ INDEX(f ix_signal_query) */ f.vehicle_id,f.recorded_at FROM gb2_signal_fact f"
+                    + " JOIN gb2_vehicle v ON v.id=f.vehicle_id AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id"
+                    + where() + " ORDER BY f.recorded_at DESC LIMIT :scan", params, (row, index) ->
+                    new Key(row.getString(1), system, row.getTimestamp(2).toInstant().getEpochSecond()));
+            if (rows.isEmpty()) return List.of();
+            long oldest = rows.getLast().second();
+            // 截断的那一秒重新取完整车辆集合，保证分页同秒顺序稳定。
+            var keys = new HashSet<>(rows);
+            if (rows.size() == max) {
+                Instant start = Instant.ofEpochSecond(oldest);
+                keys.addAll(sampleKeys(tenant, dept, system, vehicle, from.isAfter(start) ? from : start,
+                        to.isBefore(start.plusSeconds(1)) ? to : start.plusSeconds(1)));
+            }
+            if (keys.size() >= needed || rows.size() < max) {
+                return keys.stream().sorted(Comparator.comparingLong(Key::second).reversed().thenComparing(Key::vehicle))
+                        .skip(offset).limit(limit).toList();
+            }
+        }
+        return jdbc.query("SELECT /*+ INDEX(f ix_signal_query) */ DISTINCT f.vehicle_id," + SAMPLE_SECOND + " AS sampled_at"
+                + " FROM gb2_signal_fact f JOIN gb2_vehicle v ON v.id=f.vehicle_id AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id"
+                + where() + " ORDER BY sampled_at DESC,f.vehicle_id LIMIT :limit OFFSET :offset",
+                args(tenant, dept, system, vehicle, from, to).addValue("limit", limit).addValue("offset", offset),
+                (row, index) -> new Key(row.getString(1), system, row.getTimestamp(2).toInstant().getEpochSecond()));
     }
 
     /** 列表总数保持同一范围和时间语义。 */
     public long count(
             String tenant, Long dept, String system, String vehicle, Instant from, Instant to) {
+        if (legacyIndex) {
+            return jdbc.queryForObject("SELECT COUNT(*) FROM gb2_signal_legacy_second f" + legacyWhere(),
+                    legacyArgs(tenant, dept, system, vehicle, from, to), Long.class);
+        }
         return jdbc.queryForObject(
-                "SELECT count(*) FROM (SELECT DISTINCT f.vehicle_id," + SAMPLE_SECOND
+                "SELECT count(*) FROM (SELECT /*+ INDEX(f ix_signal_query) */ DISTINCT f.vehicle_id," + SAMPLE_SECOND
                         + " AS sampled_at FROM gb2_signal_fact f" + where() + ") samples",
                 args(tenant, dept, system, vehicle, from, to),
                 Long.class);
     }
 
     /** 固定筛选条件不接受客户端SQL字段。 */
+    public List<Key> sampleKeys(String tenant, Long dept, String system, String vehicle, Instant from, Instant to) {
+        if (legacyIndex) {
+            return jdbc.query("SELECT f.vehicle_id,f.sample_second - FLOOR(UNIX_TIMESTAMP(:from)) FROM gb2_signal_legacy_second f" + legacyWhere(),
+                    legacyArgs(tenant, dept, system, vehicle, from, to),
+                    (row, index) -> new Key(row.getString(1), system, from.getEpochSecond() + row.getLong(2)));
+        }
+        return jdbc.query("SELECT /*+ INDEX(f ix_signal_query) */ DISTINCT f.vehicle_id," + SAMPLE_SECOND + " AS sampled_at FROM gb2_signal_fact f"
+                        + " JOIN gb2_vehicle v ON v.id=f.vehicle_id AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id"
+                        + where(), args(tenant, dept, system, vehicle, from, to), (row, index) ->
+                new Key(row.getString(1), system, row.getTimestamp(2).toInstant().getEpochSecond()));
+    }
+
     private String where() {
         return " WHERE f.tenant_id=:tenant AND f.dept_id=:dept AND f.system_name=:system AND"
                 + " (:vehicle='' OR f.vehicle_id=:vehicle) AND f.recorded_at>=:from AND"
                 + " f.recorded_at<:to";
+    }
+
+    private String legacyWhere() {
+        return " WHERE f.tenant_id=:tenant AND f.dept_id=:dept AND f.system_name=:system"
+                + " AND (:vehicle='' OR f.vehicle_id=:vehicle) AND f.sample_second>=FLOOR(UNIX_TIMESTAMP(:from)) AND f.sample_second<UNIX_TIMESTAMP(:to)"
+                + " AND EXISTS (SELECT 1 FROM gb2_vehicle v WHERE v.id=f.vehicle_id"
+                + " AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id)";
+    }
+
+    private MapSqlParameterSource legacyArgs(String tenant, long dept, String system, String vehicle, Instant from, Instant to) {
+        return scope(tenant, dept).addValue("system", system).addValue("vehicle", vehicle)
+                .addValue("from", Timestamp.from(from)).addValue("to", Timestamp.from(to));
     }
 
     /** 可信范围参数。 */
