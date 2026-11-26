@@ -15,6 +15,10 @@ import com.wisdommotor.gbos.domain.business.support.BusinessFault;
 import com.wisdommotor.gbos.domain.business.support.bo.BusinessQueryBo;
 import com.wisdommotor.gbos.domain.business.telemetry.QueryWindow;
 import com.wisdommotor.gbos.domain.business.telemetry.bo.TelemetrySampleBo;
+import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Change;
+import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Key;
+import com.wisdommotor.gbos.service.business.telemetry.archive.CanSecondPipeline;
+import org.springframework.beans.factory.ObjectProvider;
 import com.wisdommotor.gbos.service.business.document.BusinessDocuments;
 import com.wisdommotor.gbos.service.business.fleet.FleetService;
 import com.wisdommotor.gbos.service.business.protocol.CanProtocolSnapshots;
@@ -50,6 +54,7 @@ public class SignalService {
     private final FleetService fleet;
     private final ProtocolRegistryService protocols;
     private final CanReceptionMapper reception;
+    private final CanSecondPipeline seconds;
     private final CanProtocolSnapshots snapshots;
     private final TransactionTemplate writes;
     private final boolean useSnapshots;
@@ -69,12 +74,13 @@ public class SignalService {
             ProtocolRegistryService protocols, CanReceptionMapper reception,
             CanProtocolSnapshots snapshots, PlatformTransactionManager transactions,
             @Value("${gbos.telemetry.experiment.protocol-snapshots:false}") boolean useSnapshots,
-            @Value("${gbos.telemetry.experiment.combine-event-lookup:false}") boolean combineEventLookup) {
+            @Value("${gbos.telemetry.experiment.combine-event-lookup:false}") boolean combineEventLookup, ObjectProvider<CanSecondPipeline> seconds) {
         this.mapper = mapper;
         this.documents = documents;
         this.fleet = fleet;
         this.protocols = protocols;
         this.reception = reception;
+        this.seconds = seconds.getIfAvailable();
         this.snapshots = snapshots;
         this.writes = new TransactionTemplate(transactions);
         this.useSnapshots = useSnapshots;
@@ -84,16 +90,29 @@ public class SignalService {
     /** 标准化遥测中的子系统快照同步保存为可分页事实，普通定位不会凭空产生CAN数据。 */
     public void normalized(RequestIdentity who, List<TelemetrySampleBo> samples, boolean databaseDeduplication) {
         var facts = new ArrayList<Fact>();
+        var changes = new ArrayList<Change>();
         for (var sample : samples) {
             if (sample.signals() == null || sample.signals().isEmpty()) continue;
             for (DbcSystem system : DbcSystem.values()) {
                 if (sample.signals().get(system.path()) instanceof Map<?, ?> values) {
                     var fields = new LinkedHashMap<String, Object>();
                     values.forEach((key, value) -> fields.put(String.valueOf(key), value));
+                    if (seconds != null) {
+                        changes.add(secondChange(sample.vehicleId(), system.path(), sample.recordedAt(),
+                                sample.eventKey(), sample.source(), fields));
+                        continue;
+                    }
                     facts.add(new Fact(sample.vehicleId(), sample.eventKey(), system.path(),
                             sample.recordedAt(), sample.source(), documents.encode(fields)));
                 }
             }
+        }
+        if (seconds != null) {
+            if (!changes.isEmpty()) {
+                requireDiskBudget();
+                seconds.merge(who, changes);
+            }
+            return;
         }
         if (facts.isEmpty()) return;
         mapper.insertIdempotent(who.tenantId(), who.deptId(), facts);
@@ -113,6 +132,7 @@ public class SignalService {
     }
 
     private Ingested writeBatches(RequestIdentity who, List<ReceivedBatch> batches) {
+        requireDiskBudget();
         int count = 0;
         var vehicles = new TreeSet<String>();
         var events = new HashSet<String>();
@@ -142,6 +162,7 @@ public class SignalService {
         var existing = reception.existing(who, vehicles, events);
         var raw = new ArrayList<RawFrame>();
         var facts = new ArrayList<Fact>();
+        var changes = new ArrayList<Change>();
         var scopes = new HashMap<String, String>();
         var ruleCache = new HashMap<String,Map<String,List<String>>>();
         var presence = new TreeMap<String, Presence>();
@@ -193,8 +214,13 @@ public class SignalService {
             }
             if(decoded.isEmpty()) throw new BusinessFault("SIGNAL_CHANNEL_REQUIRED","当前通道没有解析规则，请核对CAN通道");
             for (var entry : systems.entrySet()) {
-                facts.add(new Fact(frame.vehicleId(), frame.eventKey(), entry.getKey(), payload.recorded(),
-                        frame.source(), documents.encodePacked(entry.getValue())));
+                if (seconds != null) {
+                    changes.add(secondChange(frame.vehicleId(), entry.getKey(), payload.recorded(),
+                            frame.eventKey(), frame.source(), entry.getValue()));
+                } else {
+                    facts.add(new Fact(frame.vehicleId(), frame.eventKey(), entry.getKey(), payload.recorded(),
+                            frame.source(), documents.encodePacked(entry.getValue())));
+                }
             }
             raw.add(new RawFrame(frame.vehicleId(), frame.eventKey(), payload, batch.receivedAt(),
                     documents.encode(decoded.stream().map(SignalService::compactDecoded).toList())));
@@ -207,10 +233,21 @@ public class SignalService {
         }
         BATCH_WRITE.record(() -> {
             mapper.insertIdempotent(who.tenantId(), who.deptId(), facts);
+            if (seconds != null) seconds.merge(who, changes);
             reception.insert(who, raw);
             reception.touch(who, presence.values());
         });
-        return new Ingested(raw.size(), facts.size());
+        return new Ingested(raw.size(), facts.size() + changes.size());
+    }
+
+    private Change secondChange(String vehicle, String system, Instant at, String event, String source, Map<String, Object> fields) {
+        return new Change(new Key(vehicle, system, at.getEpochSecond()), at, event, source, fields);
+    }
+
+    private void requireDiskBudget() {
+        if (seconds != null && !seconds.hasDiskBudget()) {
+            throw new BusinessFault("CAN_DISK_BACKPRESSURE", "归档积压导致磁盘空间不足，请稍后重试");
+        }
     }
 
     private CanReceptionMapper.ExistingCan existingSeparately(RequestIdentity who, Set<String> vehicles, Set<String> events) {
@@ -246,6 +283,7 @@ public class SignalService {
     public BusinessPageVo query(RequestIdentity who, String system, BusinessQueryBo query) {
         system = DbcSystem.resolve(system).path();
         var window = QueryWindow.from(query.filters());
+        if (seconds != null) return seconds.query(who, system, query, window);
         var rows =
                 mapper
                         .query(

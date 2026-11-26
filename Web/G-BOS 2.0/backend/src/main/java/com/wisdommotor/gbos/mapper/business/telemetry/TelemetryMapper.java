@@ -146,13 +146,13 @@ public class TelemetryMapper {
     public List<Map<String, Object>> dailyMileage(
             String tenant, Long dept, String vehicle, Instant from, Instant to) {
         return jdbc.queryForList(
-                "SELECT d AS day, SUM(delta) AS km FROM ("
+                "SELECT d AS `day`, SUM(delta) AS km FROM ("
                     + " SELECT vehicle_id,DATE(recorded_at) AS d,MAX(mileage)-MIN(mileage) AS delta,"
                     + " COUNT(*) AS n FROM gb2_telemetry WHERE tenant_id=:tenant AND dept_id=:dept"
                     + " AND (:vehicle='' OR vehicle_id=:vehicle) AND recorded_at>=:from"
-                    + " AND recorded_at<:to AND mileage IS NOT NULL AND valid=1 AND drift=0"
+                    + " AND recorded_at<:to AND mileage IS NOT NULL AND valid=true AND drift=false"
                     + " GROUP BY vehicle_id,d) t"
-                    + " WHERE n>=2 AND delta>0 AND delta<=2000 GROUP BY d ORDER BY d",
+                    + " WHERE n>=2 AND delta>0 GROUP BY d ORDER BY d",
                 scope(tenant, dept)
                         .addValue("vehicle", vehicle)
                         .addValue("from", Timestamp.from(from))

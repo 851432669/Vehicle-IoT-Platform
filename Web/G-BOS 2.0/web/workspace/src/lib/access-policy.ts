@@ -65,6 +65,7 @@ export function viewerRequest(method: string, endpoint: string): boolean {
       "/gbos2/events/query",
       "/gbos2/telemetry/playback",
       "/gbos2/telemetry/can-frames/query",
+      "/gbos2/telemetry/can-archive/query",
       "/gbos2/reports/screen",
     ].includes(endpoint) ||
       /^\/gbos2\/reports\/[^/]+\/query$/.test(endpoint) ||
