@@ -9,4 +9,4 @@ CREATE TABLE gb2_can_archive (
     frame_count INT NOT NULL,
     object_bytes INT NOT NULL,
     PRIMARY KEY (tenant_id, dept_id, vehicle_id, protocol_id, minute_start)
-);
+) /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */;
