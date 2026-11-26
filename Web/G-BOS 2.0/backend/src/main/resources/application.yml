@@ -252,6 +252,14 @@ websocket:
 
 # Synthetic development mode is opt-in and never a real vehicle data source.
 gbos:
+  can-device:
+    enabled: ${GBOS2_CAN_DEVICE_ENABLED:false}
+    device-id: ${GBOS2_CAN_DEVICE_ID:}
+    key: ${GBOS2_CAN_DEVICE_KEY:}
+    tenant-id: ${GBOS2_CAN_DEVICE_TENANT:}
+    dept-id: ${GBOS2_CAN_DEVICE_DEPT:0}
+    protocol-id: ${GBOS2_CAN_DEVICE_PROTOCOL:}
+    vehicle-ids: ${GBOS2_CAN_DEVICE_VEHICLES:}
   telemetry:
     online-timeout: ${GBOS_CAN_ONLINE_TIMEOUT:PT5M}
   demo:

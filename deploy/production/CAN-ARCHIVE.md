@@ -13,6 +13,7 @@ V021 加入 `gb2_can_second` 和 `gb2_can_second_archive`。接收事务按租�
 ```dotenv
 GBOS_CANSECONDS_ENABLED=true
 GBOS_CANSECONDS_ARCHIVEENABLED=true
+GBOS_CANSECONDS_LEGACYINDEXENABLED=true
 GBOS_CANSECONDS_PRUNEENABLED=false
 GBOS_CANSECONDS_RETAINSECONDS=600
 GBOS_CANSECONDS_DISKPATH=/app
@@ -20,6 +21,8 @@ GBOS_CANSECONDS_DISKRESERVEBYTES=4294967296
 ```
 
 10 分钟窗口针对新的子系统秒数据。原始 CAN 报文及旧 `gb2_signal_fact` 尚沿用原有保留策略，binlog 和 InnoDB 已分配表空间另行核对。生产环境还未发布 V021 或开启秒级清理。
+
+启用 `LEGACYINDEXENABLED` 前要应用 V022 并按现网范围回填 `gb2_signal_legacy_second`。旧页面先从该索引精确选页，再读取选中的秒数据，避免每次从全部明细重新计算总量。后端容器从服务器私有目录读取归档和设备配置。
 
 本机主工程回归 76 项通过、1 项跳过。硅谷真实 COS 验收将 4 份字段更新合并成整车控制器、动力电池、驱动电机 3 条秒数据，达到清理边界后上传 3 个对象，隔离库热行降为 0，三个既有子系统的历史查询结果一致。
 
