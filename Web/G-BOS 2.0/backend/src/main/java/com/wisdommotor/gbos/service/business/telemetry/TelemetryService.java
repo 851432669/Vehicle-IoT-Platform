@@ -109,6 +109,16 @@ public class TelemetryService {
         return rows;
     }
 
+    /**
+     * 概览只取日汇总里程：在库里按北京自然日算每车增量，不加载原始定位点。
+     * 与 {@link #facts} 的区别是后者服务明细与回放，仍保留2万点上限。
+     */
+    public List<Map<String, Object>> dailyMileage(
+            RequestIdentity who, String vehicle, Instant from, Instant to) {
+        if (!vehicle.isEmpty()) fleet.detail(who, vehicle);
+        return mapper.dailyMileage(who.tenantId(), who.deptId(), vehicle, from, to);
+    }
+
     /** 回放过滤漂移和无效点，并附带可直接导出的定位字段。 */
     public Map<String, Object> playback(RequestIdentity who, BusinessQueryBo query) {
         if (query.value("vehicleId").isEmpty()) throw new BusinessFault("FIELD_REQUIRED", "请选择车辆");

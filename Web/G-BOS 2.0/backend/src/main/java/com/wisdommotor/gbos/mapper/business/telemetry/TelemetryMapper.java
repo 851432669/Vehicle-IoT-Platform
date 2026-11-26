@@ -142,6 +142,23 @@ public class TelemetryMapper {
                 this::sample);
     }
 
+    /** 概览只看日汇总：按北京自然日算每车仪表里程增量再求和，不加载原始定位点。 */
+    public List<Map<String, Object>> dailyMileage(
+            String tenant, Long dept, String vehicle, Instant from, Instant to) {
+        return jdbc.queryForList(
+                "SELECT d AS day, SUM(delta) AS km FROM ("
+                    + " SELECT vehicle_id,DATE(recorded_at) AS d,MAX(mileage)-MIN(mileage) AS delta,"
+                    + " COUNT(*) AS n FROM gb2_telemetry WHERE tenant_id=:tenant AND dept_id=:dept"
+                    + " AND (:vehicle='' OR vehicle_id=:vehicle) AND recorded_at>=:from"
+                    + " AND recorded_at<:to AND mileage IS NOT NULL AND valid=1 AND drift=0"
+                    + " GROUP BY vehicle_id,d) t"
+                    + " WHERE n>=2 AND delta>0 AND delta<=2000 GROUP BY d ORDER BY d",
+                scope(tenant, dept)
+                        .addValue("vehicle", vehicle)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to)));
+    }
+
     /** 每车最新位置从快照点查，避免扫描历史定位表；最新位置只由接入事务维护。 */
     public List<Map<String, Object>> latest(String tenant, Long dept, int limit) {
         return jdbc.queryForList(
