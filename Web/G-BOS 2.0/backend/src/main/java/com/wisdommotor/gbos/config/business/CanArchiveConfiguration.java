@@ -1,0 +1,59 @@
+package com.wisdommotor.gbos.config.business;
+
+import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveStorage;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.async.AsyncRequestBody;
+import software.amazon.awssdk.core.async.AsyncResponseTransformer;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3AsyncClient;
+import software.amazon.awssdk.services.s3.S3Configuration;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.Base64;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+
+@Configuration(proxyBeanMethods = false)
+@ConditionalOnProperty(name = "gbos.can-archive.enabled", havingValue = "true")
+@EnableConfigurationProperties(CanArchiveProperties.class)
+public class CanArchiveConfiguration {
+    @Bean(destroyMethod = "close")
+    S3AsyncClient canArchiveS3(CanArchiveProperties config) {
+        return S3AsyncClient.builder()
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(config.secretId(), config.secretKey())))
+                .region(Region.of(config.region()))
+                .endpointOverride(URI.create("https://cos." + config.region() + ".myqcloud.com"))
+                .serviceConfiguration(S3Configuration.builder().chunkedEncodingEnabled(false).build())
+                .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(12)))
+                .build();
+    }
+
+    @Bean
+    CanArchiveStorage canArchiveStorage(S3AsyncClient canArchiveS3, CanArchiveProperties config) {
+        return new CanArchiveStorage() {
+            @Override
+            public void put(String key, byte[] payload) {
+                String md5;
+                try {
+                    md5 = Base64.getEncoder().encodeToString(MessageDigest.getInstance("MD5").digest(payload));
+                } catch (NoSuchAlgorithmException e) {
+                    throw new IllegalStateException(e);
+                }
+                canArchiveS3.putObject(r -> r.bucket(config.bucket()).key(key).contentMD5(md5)
+                        .contentType("application/zstd"), AsyncRequestBody.fromBytes(payload)).join();
+            }
+
+            @Override
+            public byte[] get(String key) {
+                return canArchiveS3.getObject(r -> r.bucket(config.bucket()).key(key),
+                        AsyncResponseTransformer.toBytes()).join().asByteArray();
+            }
+        };
+    }
+}

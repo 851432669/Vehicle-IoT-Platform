@@ -13,6 +13,7 @@ import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 import static com.wisdommotor.gbos.service.business.support.BusinessValues.*;
 
 import com.wisdommotor.gbos.domain.business.support.vo.BusinessPageVo;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,13 +35,15 @@ public class ProtocolRegistryService {
     private final BusinessDocuments documents;
     private final ProtocolLogService logs;
     private final com.wisdommotor.gbos.mapper.business.document.BusinessDocumentMapper catalog;
+    private final ApplicationEventPublisher events;
 
     /** 协议变更与不可变日志使用同一数据库事务。 */
     public ProtocolRegistryService(BusinessDocuments documents, ProtocolLogService logs,
-            com.wisdommotor.gbos.mapper.business.document.BusinessDocumentMapper catalog) {
+            com.wisdommotor.gbos.mapper.business.document.BusinessDocumentMapper catalog, ApplicationEventPublisher events) {
         this.documents = documents;
         this.logs = logs;
         this.catalog=catalog;
+        this.events = events;
     }
 
     /** 列表筛选保持协议类型边界。 */
@@ -210,6 +213,7 @@ public class ProtocolRegistryService {
                 String.valueOf(result.get("_id")),
                 id == null ? "CREATE" : "UPDATE",
                 values);
+        if (!kind.equals("collection")) events.publishEvent(new CanProtocolSnapshots.RulesChanged());
         return result;
     }
 
@@ -228,6 +232,7 @@ public class ProtocolRegistryService {
             throw new BusinessFault("PROTOCOL_IN_USE_CONFLICT", "请先删除引用此版本的解析与采集规则");
         documents.remove(who, DocumentTable.PROTOCOL, kind, id, version);
         logs.append(who, "PROTOCOL", id, "DELETE", documents.decode(document.valuesJson()));
+        if (!kind.equals("collection")) events.publishEvent(new CanProtocolSnapshots.RulesChanged());
     }
 
     /** 支持十六进制DBC标识及十进制输入，不使用浮点数转换。 */

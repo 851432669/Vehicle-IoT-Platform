@@ -8,12 +8,32 @@ import org.springframework.stereotype.Repository;
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.Pattern;
 
 import javax.sql.DataSource;
 
 /** 遥测SQL只负责受范围约束的事实持久化与区间读取，不计算驾驶评分或能耗。 */
 @Repository
 public class TelemetryMapper {
+    private static final Pattern PORTABLE_EVENT_KEY = Pattern.compile("[a-zA-Z0-9._:-]+");
+    private static final String UPDATE_LATEST = "UPDATE gb2_vehicle_location_snapshot SET"
+            + " event_key=:event,recorded_at=:at,longitude=:lon,latitude=:lat,speed=:speed,"
+            + "soc=:soc,mileage=:mileage,acc_on=:acc,source=:source"
+            + " WHERE tenant_id=:tenant AND vehicle_id=:vehicle"
+            + " AND (recorded_at<:at OR (recorded_at=:at AND event_key<:event))";
+    private static final String INSERT_LATEST = "INSERT IGNORE INTO gb2_vehicle_location_snapshot"
+            + "(tenant_id,dept_id,vehicle_id,event_key,recorded_at,longitude,latitude,speed,soc,mileage,acc_on,source)"
+            + " VALUES(:tenant,:dept,:vehicle,:event,:at,:lon,:lat,:speed,:soc,:mileage,:acc,:source)";
+
+    public record Event(String vehicle, String key) {
+        public Event {
+            key = key.toLowerCase(Locale.ROOT);
+        }
+    }
+    public static boolean isPortableEventKey(String key) {
+        return PORTABLE_EVENT_KEY.matcher(key).matches();
+    }
+    public record Point(TelemetrySampleBo sample, String signals) {}
     private final NamedParameterJdbcTemplate jdbc;
     private final com.fasterxml.jackson.databind.ObjectMapper json;
 
@@ -25,42 +45,84 @@ public class TelemetryMapper {
     }
 
     /** 同一车辆/事件键只持久化一次；重复传输交给唯一键判定。 */
-    public void insert(String tenant, Long dept, TelemetrySampleBo value, String signals) {
-        var args =
-                scope(tenant, dept)
+    public void insert(String tenant, Long dept, List<Point> points) {
+        if (points.isEmpty()) return;
+        var batch = points.stream().map(point -> {
+            var value = point.sample();
+            return scope(tenant, dept)
                         .addValue("vehicle", value.vehicleId())
                         .addValue("event", value.eventKey())
                         .addValue("at", Timestamp.from(value.recordedAt()))
                         .addValue("lon", value.longitude())
                         .addValue("lat", value.latitude())
                         .addValue("speed", value.speed())
-                        .addValue("soc", value.soc())
-                        .addValue("mileage", value.mileage())
-                        .addValue("consumed", value.consumedKwh())
-                        .addValue("charged", value.chargedKwh())
+                        .addValue("soc", value.soc(), Types.DOUBLE)
+                        .addValue("mileage", value.mileage(), Types.DECIMAL)
+                        .addValue("consumed", value.consumedKwh(), Types.DECIMAL)
+                        .addValue("charged", value.chargedKwh(), Types.DECIMAL)
                         .addValue("acc", value.accOn())
                         .addValue("ac", value.acOn())
-                        .addValue("setTemp", value.setTemperature())
-                        .addValue("cabinTemp", value.cabinTemperature())
+                        .addValue("setTemp", value.setTemperature(), Types.DOUBLE)
+                        .addValue("cabinTemp", value.cabinTemperature(), Types.DOUBLE)
                         .addValue("valid", value.valid())
                         .addValue("drift", value.drift())
                         .addValue("source", value.source())
-                        .addValue("signals", signals);
-        jdbc.update(
+                        .addValue("signals", point.signals());
+        }).toArray(SqlParameterSource[]::new);
+        jdbc.batchUpdate(
                 "INSERT INTO"
                     + " gb2_telemetry(tenant_id,dept_id,vehicle_id,event_key,recorded_at,longitude,latitude,speed,soc,mileage,consumed_kwh,charged_kwh,acc_on,ac_on,set_temperature,cabin_temperature,valid,drift,source,signals_json)"
                     + " VALUES(:tenant,:dept,:vehicle,:event,:at,:lon,:lat,:speed,:soc,:mileage,:consumed,:charged,:acc,:ac,:setTemp,:cabinTemp,:valid,:drift,:source,:signals)",
-                args);
+                batch);
+    }
+
+    /** 事务内维护每车最新有效定位；先 UPDATE 再 INSERT IGNORE，避免 ODKU 赋值顺序陷阱。 */
+    public void upsertLatest(String tenant, Long dept, List<TelemetrySampleBo> samples) {
+        if (samples.isEmpty()) return;
+        var latest = new LinkedHashMap<String, TelemetrySampleBo>();
+        for (var sample : samples) {
+            if (!sample.valid() || sample.drift()) continue;
+            latest.merge(sample.vehicleId(), sample,
+                    (stored, candidate) -> newer(candidate, stored) ? candidate : stored);
+        }
+        if (latest.isEmpty()) return;
+        var batch = latest.values().stream().map(sample -> scope(tenant, dept)
+                .addValue("vehicle", sample.vehicleId())
+                .addValue("event", sample.eventKey())
+                .addValue("at", Timestamp.from(sample.recordedAt()))
+                .addValue("lon", sample.longitude())
+                .addValue("lat", sample.latitude())
+                .addValue("speed", sample.speed())
+                .addValue("soc", sample.soc(), Types.DOUBLE)
+                .addValue("mileage", sample.mileage(), Types.DECIMAL)
+                .addValue("acc", sample.accOn())
+                .addValue("source", sample.source())).toArray(SqlParameterSource[]::new);
+        jdbc.batchUpdate(UPDATE_LATEST, batch);
+        jdbc.batchUpdate(INSERT_LATEST, batch);
+    }
+
+    private boolean newer(TelemetrySampleBo candidate, TelemetrySampleBo stored) {
+        int time = candidate.recordedAt().compareTo(stored.recordedAt());
+        if (time != 0) return time > 0;
+        return candidate.eventKey().toLowerCase(Locale.ROOT)
+                .compareTo(stored.eventKey().toLowerCase(Locale.ROOT)) > 0;
     }
 
     /** 通过唯一业务键检查重传；资产行锁保证同一车辆内串行化幂等判断。 */
+    public Set<Event> existing(String tenant, Long dept, Set<String> vehicles, Set<String> events) {
+        var found = new HashSet<Event>();
+        jdbc.query("SELECT vehicle_id,event_key FROM gb2_telemetry WHERE tenant_id=:tenant AND dept_id=:dept"
+                + " AND vehicle_id IN (:vehicles) AND event_key IN (:events)",
+                scope(tenant, dept).addValue("vehicles", vehicles).addValue("events", events), row -> {
+                    found.add(new Event(row.getString("vehicle_id"), row.getString("event_key")));
+                });
+        return found;
+    }
+
     public boolean exists(String tenant, Long dept, String vehicle, String event) {
-        return jdbc.queryForObject(
-                        "SELECT count(*) FROM gb2_telemetry WHERE tenant_id=:tenant AND"
-                                + " dept_id=:dept AND vehicle_id=:vehicle AND event_key=:event",
-                        scope(tenant, dept).addValue("vehicle", vehicle).addValue("event", event),
-                        Long.class)
-                > 0;
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM gb2_telemetry WHERE"
+                        + " tenant_id=:tenant AND dept_id=:dept AND vehicle_id=:vehicle AND event_key=:event)",
+                scope(tenant, dept).addValue("vehicle", vehicle).addValue("event", event), Boolean.class));
     }
 
     /** 有界区间查询支持乱序上报，统一按设备时间而非接收时间排序。 */
@@ -80,8 +142,35 @@ public class TelemetryMapper {
                 this::sample);
     }
 
-    /** 每辆车最新事实一次查询，避免车辆树逐车查询。 */
+    /** 概览只看日汇总：按北京自然日算每车仪表里程增量再求和，不加载原始定位点。 */
+    public List<Map<String, Object>> dailyMileage(
+            String tenant, Long dept, String vehicle, Instant from, Instant to) {
+        return jdbc.queryForList(
+                "SELECT d AS `day`, SUM(delta) AS km FROM ("
+                    + " SELECT vehicle_id,DATE(recorded_at) AS d,MAX(mileage)-MIN(mileage) AS delta,"
+                    + " COUNT(*) AS n FROM gb2_telemetry WHERE tenant_id=:tenant AND dept_id=:dept"
+                    + " AND (:vehicle='' OR vehicle_id=:vehicle) AND recorded_at>=:from"
+                    + " AND recorded_at<:to AND mileage IS NOT NULL AND valid=true AND drift=false"
+                    + " GROUP BY vehicle_id,d) t"
+                    + " WHERE n>=2 AND delta>0 GROUP BY d ORDER BY d",
+                scope(tenant, dept)
+                        .addValue("vehicle", vehicle)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to)));
+    }
+
+    /** 每车最新位置从快照点查，避免扫描历史定位表；最新位置只由接入事务维护。 */
     public List<Map<String, Object>> latest(String tenant, Long dept, int limit) {
+        return jdbc.queryForList(
+                "SELECT s.*,v.plate_no,v.energy_type FROM gb2_vehicle_location_snapshot s"
+                    + " JOIN gb2_vehicle v ON v.tenant_id=s.tenant_id AND v.dept_id=s.dept_id"
+                    + " AND v.id=s.vehicle_id WHERE s.tenant_id=:tenant AND s.dept_id=:dept"
+                    + " ORDER BY s.vehicle_id LIMIT :limit",
+                scope(tenant, dept).addValue("limit", limit));
+    }
+
+    /** 历史最新位置仅用于对账和故障兜底，不参与正常监控读取。 */
+    public List<Map<String, Object>> latestFromHistory(String tenant, Long dept, int limit) {
         return jdbc.queryForList(
                 "SELECT t.*,v.plate_no,v.energy_type FROM gb2_telemetry t JOIN gb2_vehicle v ON"
                     + " v.tenant_id=t.tenant_id AND v.dept_id=t.dept_id AND v.id=t.vehicle_id WHERE"

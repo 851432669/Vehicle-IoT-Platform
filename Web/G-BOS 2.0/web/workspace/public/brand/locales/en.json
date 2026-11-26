@@ -1,4 +1,8 @@
 {
+  "查询归档": "Search Archive",
+  "正在读取归档": "Loading Archive",
+  "所选日期没有已归档的 CAN 帧": "No archived CAN frames for these dates.",
+  "请选择车辆、协议版本和有效日期": "Select a vehicle, protocol and valid dates.",
   "次": "times",
   "第": "No.",
   "二": "Tue",

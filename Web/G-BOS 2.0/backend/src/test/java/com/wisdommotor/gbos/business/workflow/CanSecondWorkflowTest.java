@@ -1,0 +1,183 @@
+package com.wisdommotor.gbos.business.workflow;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wisdommotor.gbos.domain.business.fleet.bo.CreateVehicleBo;
+import com.wisdommotor.gbos.domain.business.protocol.bo.CanFrameBo;
+import com.wisdommotor.gbos.domain.business.support.bo.BusinessQueryBo;
+import com.wisdommotor.gbos.domain.business.support.bo.RecordChangeBo;
+import com.wisdommotor.gbos.mapper.business.telemetry.CanSecondMapper;
+import com.wisdommotor.gbos.service.business.fleet.FleetService;
+import com.wisdommotor.gbos.service.business.protocol.ProtocolRegistryService;
+import com.wisdommotor.gbos.service.business.support.RequestIdentity;
+import com.wisdommotor.gbos.service.business.telemetry.SignalService;
+import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveStorage;
+import com.wisdommotor.gbos.service.business.telemetry.archive.CanSecondArchive;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.transaction.PlatformTransactionManager;
+
+import javax.sql.DataSource;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@Tag("dev")
+@ExtendWith(SpringExtension.class)
+@ContextConfiguration(classes = {BusinessWorkflowTest.Config.class, CanSecondWorkflowTest.ArchiveConfig.class})
+@TestPropertySource(properties = {"gbos.can-seconds.enabled=true", "gbos.can-seconds.legacy-index-enabled=true"})
+class CanSecondWorkflowTest {
+    private static final RequestIdentity OWNER = new RequestIdentity("a", 1L, 11L);
+    private static final RequestIdentity OTHER = new RequestIdentity("b", 1L, 22L);
+
+    @Configuration
+    static class ArchiveConfig {
+        @Bean TestStorage storage() { return new TestStorage(); }
+
+        @Bean CanSecondArchive archive(CanSecondMapper mapper, TestStorage storage,
+                                       ObjectMapper json, PlatformTransactionManager transactions) {
+            return new CanSecondArchive(mapper, storage, json, transactions, true, 600, false);
+        }
+    }
+
+    static class TestStorage implements CanArchiveStorage {
+        private final Map<String, byte[]> objects = new HashMap<>();
+        private boolean unavailable;
+        public void put(String key, byte[] data) {
+            if (unavailable) throw new IllegalStateException("模拟 COS 不可用");
+            objects.put(key, data.clone());
+        }
+        public byte[] get(String key) { return objects.get(key).clone(); }
+    }
+
+    @Autowired DataSource source;
+    @Autowired FleetService fleet;
+    @Autowired ProtocolRegistryService protocols;
+    @Autowired SignalService signals;
+    @Autowired CanSecondArchive archive;
+    @Autowired TestStorage storage;
+
+    @BeforeEach
+    void loadSchema() {
+        var fixture = new BusinessWorkflowTest();
+        fixture.source = source;
+        fixture.prepare();
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V021__can_seconds.sql"),
+                new ClassPathResource("db/migration/V022__legacy_signal_seconds.sql")).execute(source);
+        storage.objects.clear();
+        storage.unavailable = false;
+    }
+
+    @Test
+    void usesProtocolSystemsAndReadsSameSecondsAcrossHotAndCosAfterCleanup() {
+        var db = new JdbcTemplate(source);
+        String vehicle = fleet.createVehicle(OWNER, new CreateVehicleBo("VIN-SECONDS", "SIM-SECONDS", "纯电动")).id();
+        String protocol = String.valueOf(protocols.save(OWNER, "version", null,
+                new RecordChangeBo(0, Map.of("协议名称", "SECONDS", "协议版本", "V1", "适用范围", "SIMULATION_ONLY"))).get("_id"));
+        rule("整车控制器", "车速", "0x123");
+        rule("整车控制器", "转速", "0x124");
+        rule("动力电池", "电压", "0x125");
+        rule("驱动电机", "电流", "0x126");
+
+        Instant minute = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(720);
+        Instant second = minute.plusSeconds(5);
+        Instant recent = minute.plusSeconds(90);
+        // 历史格式兼容性：旧数据只写过原子系统明细。
+        db.update("INSERT INTO gb2_signal_fact(tenant_id,dept_id,vehicle_id,event_key,system_name,recorded_at,source,values_json)"
+                + " VALUES('a',1,?,'legacy-1','vehicleControlUnit',?,'SIMULATION','{\"旧值\":6}')",
+                vehicle, Timestamp.from(minute.minusSeconds(1)));
+        db.update("INSERT INTO gb2_signal_legacy_second VALUES ('a',1,'vehicleControlUnit',?,?)",
+                minute.minusSeconds(1).getEpochSecond(), vehicle);
+
+        var speed = frame(vehicle, protocol, "speed-new", second.plusMillis(700), "0x123", 40);
+        assertEquals(1, signals.ingest(OWNER, List.of(speed)));
+        assertEquals(3, signals.ingest(OWNER, List.of(
+                frame(vehicle, protocol, "rpm", second.plusMillis(450), "0x124", 50),
+                frame(vehicle, protocol, "battery", second.plusMillis(25), "0x125", 24),
+                frame(vehicle, protocol, "motor", second.plusMillis(30), "0x126", 35))));
+        assertEquals(1, signals.ingest(OWNER, List.of(frame(vehicle, protocol, "speed-hot", recent, "0x123", 42))));
+        assertEquals(0, signals.ingest(OWNER, List.of(speed)));
+        assertEquals(4, rows(db));
+        assertTrue(db.queryForList("SELECT payload FROM gb2_can_second", byte[].class).stream()
+                .allMatch(bytes -> bytes.length > 4 && Byte.toUnsignedInt(bytes[0]) == 0x28
+                        && Byte.toUnsignedInt(bytes[1]) == 0xB5 && Byte.toUnsignedInt(bytes[2]) == 0x2F
+                        && Byte.toUnsignedInt(bytes[3]) == 0xFD));
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM gb2_signal_fact", Integer.class));
+
+        var query = new BusinessQueryBo(1, 20, Map.of("from", minute.minusSeconds(10).toString(),
+                "to", recent.plusSeconds(1).toString(), "vehicleId", vehicle));
+        var vcu = signals.query(OWNER, "vehicleControlUnit", query);
+        assertEquals(3, vcu.total());
+        assertEquals(40, value(vcu.rows().get(1), "车速"));
+        assertEquals(50, value(vcu.rows().get(1), "转速"));
+        var battery = signals.query(OWNER, "PowerBattery", query);
+        var motor = signals.query(OWNER, "DrivingMotor", query);
+        assertEquals(24, value(battery.rows().getFirst(), "电压"));
+        assertEquals(35, value(motor.rows().getFirst(), "电流"));
+
+        Instant sweep = minute.plusSeconds(660);
+        storage.unavailable = true;
+        assertEquals(0, archive.runDue(sweep));
+        assertEquals(4, rows(db));
+        storage.unavailable = false;
+        assertEquals(3, archive.runDue(sweep));
+        assertEquals(1, rows(db));
+        assertEquals(3, storage.objects.size());
+        assertEquals(vcu, signals.query(OWNER, "vehicleControlUnit", query));
+        assertEquals(battery, signals.query(OWNER, "PowerBattery", query));
+        assertEquals(motor, signals.query(OWNER, "DrivingMotor", query));
+        assertEquals(0, signals.query(OTHER, "vehicleControlUnit", query).total());
+        var page = signals.query(OWNER, "vehicleControlUnit", new BusinessQueryBo(2, 1, query.filters()));
+        assertEquals(List.of(vcu.rows().get(1)), page.rows());
+
+        signals.ingest(OWNER, List.of(frame(vehicle, protocol, "late-speed", second.plusMillis(100), "0x123", 3),
+                frame(vehicle, protocol, "late-rpm", second.plusMillis(800), "0x124", 52)));
+        var corrected = signals.query(OWNER, "vehicleControlUnit", query);
+        assertEquals(3, corrected.total());
+        assertEquals(40, value(corrected.rows().get(1), "车速"));
+        assertEquals(52, value(corrected.rows().get(1), "转速"));
+        assertEquals(1, archive.runDue(sweep));
+        assertEquals(1, rows(db));
+        assertEquals(corrected, signals.query(OWNER, "vehicleControlUnit", query));
+    }
+
+    private int rows(JdbcTemplate db) {
+        return db.queryForObject("SELECT count(*) FROM gb2_can_second", Integer.class);
+    }
+
+    private int value(Map<String, Object> row, String key) {
+        return new BigDecimal(row.get(key).toString()).intValueExact();
+    }
+
+    private CanFrameBo frame(String vehicle, String protocol, String event, Instant at, String canId, int data) {
+        return new CanFrameBo(event, vehicle, protocol, at, canId, false, "%02X00000000000000".formatted(data),
+                "SIMULATION", null, "CAN1");
+    }
+
+    private void rule(String system, String field, String canId) {
+        var values = new LinkedHashMap<String, Object>();
+        values.put("协议名称", "SECONDS"); values.put("协议版本", "V1"); values.put("系统", "新能源控制系统");
+        values.put("子系统", system); values.put("零部件", "控制器"); values.put("报文描述", field);
+        values.put("报文名称", field); values.put("CAN ID", canId); values.put("通道号", "CAN1");
+        values.put("Signal", field); values.put("起始位", 0); values.put("位长", 8);
+        values.put("分辨率", "1"); values.put("偏移量", 0);
+        protocols.save(OWNER, "resolution", null, new RecordChangeBo(0, values));
+    }
+}

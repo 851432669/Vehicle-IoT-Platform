@@ -1,6 +1,8 @@
 package com.wisdommotor.gbos.mapper.business.telemetry;
 
 import org.springframework.jdbc.core.namedparam.*;
+import org.springframework.beans.factory.annotation.Value;
+import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Key;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
@@ -12,60 +14,84 @@ import javax.sql.DataSource;
 /** 整车信号事实SQL，查询直接按系统和时间索引分页，不扫描全部GPS历史。 */
 @Repository
 public class SignalMapper {
+    public record Fact(String vehicle, String event, String system, Instant at, String source, String values) {}
+    private static final String INSERT_FACT = "INSERT INTO"
+            + " gb2_signal_fact(tenant_id,dept_id,vehicle_id,event_key,system_name,recorded_at,source,values_json)"
+            + " VALUES(:tenant,:dept,:vehicle,:event,:system,:at,:source,:values)";
+    private static final String INSERT_FACT_IDEMPOTENT = INSERT_FACT
+            + " ON DUPLICATE KEY UPDATE system_name=system_name";
     private static final String SAMPLE_SECOND =
             "TIMESTAMPADD(MICROSECOND,-EXTRACT(MICROSECOND FROM f.recorded_at),f.recorded_at)";
     private final NamedParameterJdbcTemplate jdbc;
+    @Value("${gbos.can-seconds.legacy-index-enabled:false}")
+    private boolean legacyIndex;
 
     /** 使用应用事务数据源。 */
     public SignalMapper(DataSource source) {
         jdbc = new NamedParameterJdbcTemplate(source);
     }
 
-    /** 同一来源事件、车辆和子系统只写一次。 */
-    public boolean exists(String tenant, Long dept, String vehicle, String event, String system) {
-        return jdbc.queryForObject(
-                        "SELECT count(*) FROM gb2_signal_fact WHERE tenant_id=:tenant AND"
-                                + " dept_id=:dept AND vehicle_id=:vehicle AND event_key=:event AND"
-                                + " system_name=:system",
-                        scope(tenant, dept)
-                                .addValue("vehicle", vehicle)
-                                .addValue("event", event)
-                                .addValue("system", system),
-                        Long.class)
-                > 0;
+    public void insert(String tenant, Long dept, List<Fact> facts) {
+        insertWith(INSERT_FACT, tenant, dept, facts);
     }
 
-    /** 保存解码后的物理量与来源，历史不依赖之后修改的协议规则。 */
-    public void insert(
-            String tenant,
-            Long dept,
-            String vehicle,
-            String event,
-            String system,
-            Instant at,
-            String source,
-            String values) {
-        jdbc.update(
-                "INSERT INTO"
-                    + " gb2_signal_fact(tenant_id,dept_id,vehicle_id,event_key,system_name,recorded_at,source,values_json)"
-                    + " VALUES(:tenant,:dept,:vehicle,:event,:system,:at,:source,:values)",
-                scope(tenant, dept)
-                        .addValue("vehicle", vehicle)
-                        .addValue("event", event)
-                        .addValue("system", system)
-                        .addValue("at", Timestamp.from(at))
-                        .addValue("source", source)
-                        .addValue("values", values));
+    /** 事实唯一键为租户、车辆、事件与子系统；重复事件保留首次解码快照，不预查历史。 */
+    public void insertIdempotent(String tenant, Long dept, List<Fact> facts) {
+        insertWith(INSERT_FACT_IDEMPOTENT, tenant, dept, facts);
     }
 
-    /** 只读取已注册协议对应CAN标识的解析规则。 */
-    public List<String> rules(String tenant, Long dept, String prefix) {
-        return jdbc.queryForList(
-                "SELECT values_json FROM gb2_protocol_registry WHERE tenant_id=:tenant AND"
-                    + " dept_id=:dept AND kind='resolution' AND natural_key LIKE :prefix ORDER BY"
-                    + " id",
-                scope(tenant, dept).addValue("prefix", prefix + ":%"),
-                String.class);
+    private void insertWith(String sql, String tenant, Long dept, List<Fact> facts) {
+        if (facts.isEmpty()) return;
+        jdbc.batchUpdate(sql,
+                facts.stream().map(fact -> factArgs(tenant, dept, fact)).toArray(SqlParameterSource[]::new));
+        if (legacyIndex) jdbc.batchUpdate("""
+                INSERT INTO gb2_signal_legacy_second(tenant_id,dept_id,system_name,sample_second,vehicle_id)
+                    VALUES (:tenant,:dept,:system,:second,:vehicle)
+                ON DUPLICATE KEY UPDATE vehicle_id=VALUES(vehicle_id)
+                """, facts.stream().map(fact -> factArgs(tenant, dept, fact)
+                .addValue("second", fact.at().getEpochSecond())).toArray(SqlParameterSource[]::new));
+    }
+
+    private MapSqlParameterSource factArgs(String tenant, Long dept, Fact fact) {
+        return scope(tenant, dept).addValue("vehicle", fact.vehicle()).addValue("event", fact.event())
+                .addValue("system", fact.system()).addValue("at", Timestamp.from(fact.at()))
+                .addValue("source", fact.source()).addValue("values", fact.values());
+    }
+
+    public boolean exists(String tenant, Long dept, Fact fact) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM gb2_signal_fact WHERE"
+                        + " tenant_id=:tenant AND dept_id=:dept AND vehicle_id=:vehicle"
+                        + " AND event_key=:event AND system_name=:system)",
+                scope(tenant, dept).addValue("vehicle", fact.vehicle()).addValue("event", fact.event())
+                        .addValue("system", fact.system()), Boolean.class));
+    }
+
+    public Map<String, Map<String, Set<String>>> existingFacts(String tenant, Long dept,
+                                                              Set<String> vehicles, Set<String> events) {
+        var found = new HashMap<String, Map<String, Set<String>>>();
+        jdbc.query("SELECT vehicle_id,event_key,system_name FROM gb2_signal_fact WHERE tenant_id=:tenant AND"
+                + " dept_id=:dept AND vehicle_id IN (:vehicles) AND event_key IN (:events)",
+                scope(tenant, dept).addValue("vehicles", vehicles).addValue("events", events), row -> {
+                    found.computeIfAbsent(row.getString("vehicle_id"), key -> new HashMap<>())
+                            .computeIfAbsent(row.getString("event_key").toLowerCase(Locale.ROOT), key -> new HashSet<>())
+                            .add(row.getString("system_name"));
+                });
+        return found;
+    }
+
+    /** 每个协议版本一次读取，在事务内复用其 CAN 标识分组。 */
+    public Map<String, List<String>> rules(String tenant, Long dept, String protocol) {
+        var found = new HashMap<String, List<String>>();
+        jdbc.query("SELECT natural_key,values_json FROM gb2_protocol_registry WHERE tenant_id=:tenant AND"
+                + " dept_id=:dept AND kind='resolution' AND natural_key LIKE :prefix ORDER BY id",
+                scope(tenant, dept).addValue("prefix", protocol + ":%"), row -> {
+                    String[] parts = row.getString("natural_key").split(":", 4);
+                    if (parts.length == 4) {
+                        String key = parts[1] + ":" + parts[2];
+                        found.computeIfAbsent(key, unused -> new ArrayList<>()).add(row.getString("values_json"));
+                    }
+                });
+        return found;
     }
 
     /** 查询单个整车系统，输出可见基础资料与信号快照。 */
@@ -78,40 +104,110 @@ public class SignalMapper {
             Instant to,
             int limit,
             long offset) {
-        return jdbc.queryForList(
-                "WITH samples AS (SELECT DISTINCT f.vehicle_id," + SAMPLE_SECOND + " AS sampled_at"
-                    + " FROM gb2_signal_fact f" + where()
-                    + " ORDER BY sampled_at DESC,f.vehicle_id LIMIT :limit OFFSET :offset)"
-                    + " SELECT f.vehicle_id,f.recorded_at,f.source,f.values_json,v.plate_no,"
-                    + " JSON_UNQUOTE(JSON_EXTRACT(p.values_json,'$.\"生产序号\"')) AS serial_no"
-                    + " FROM samples s JOIN gb2_signal_fact f ON f.vehicle_id=s.vehicle_id"
-                    + " AND f.recorded_at>=s.sampled_at AND f.recorded_at<TIMESTAMPADD(SECOND,1,s.sampled_at)"
-                    + " JOIN gb2_vehicle v ON v.id=f.vehicle_id"
-                    + " AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id LEFT JOIN"
-                    + " gb2_vehicle_profile p ON p.id=v.id AND p.tenant_id=v.tenant_id AND"
-                    + " p.dept_id=v.dept_id"
-                        + where()
-                        + " ORDER BY s.sampled_at DESC,s.vehicle_id,f.recorded_at,f.event_key",
-                args(tenant, dept, system, vehicle, from, to)
-                        .addValue("limit", limit)
-                        .addValue("offset", offset));
+        var keys = lastKeys(tenant, dept, system, vehicle, from, to, limit, offset);
+        if (keys.isEmpty()) return List.of();
+        Instant low = Instant.ofEpochSecond(keys.getLast().second());
+        Instant high = Instant.ofEpochSecond(keys.getFirst().second()).plusSeconds(1);
+        var bounded = args(tenant, dept, system, vehicle, from.isAfter(low) ? from : low,
+                to.isBefore(high) ? to : high);
+        var predicate = new StringJoiner(" OR ", "(", ")");
+        for (int i = 0; i < keys.size(); i++) {
+            var key = keys.get(i);
+            Instant start = Instant.ofEpochSecond(key.second());
+            predicate.add("(f.vehicle_id=:v" + i + " AND f.recorded_at>=:a" + i + " AND f.recorded_at<:b" + i + ")");
+            bounded.addValue("v" + i, key.vehicle()).addValue("a" + i, Timestamp.from(start))
+                    .addValue("b" + i, Timestamp.from(start.plusSeconds(1)));
+        }
+        return jdbc.queryForList("SELECT /*+ INDEX(f ix_signal_query) */ f.vehicle_id,f.event_key,"
+                + "f.recorded_at,f.source,f.values_json,v.plate_no,"
+                + " JSON_UNQUOTE(JSON_EXTRACT(p.values_json,'$.\"生产序号\"')) AS serial_no"
+                + " FROM gb2_signal_fact f JOIN gb2_vehicle v ON v.id=f.vehicle_id"
+                + " AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id LEFT JOIN"
+                + " gb2_vehicle_profile p ON p.id=v.id AND p.tenant_id=v.tenant_id AND p.dept_id=v.dept_id"
+                + where() + " AND " + predicate + " ORDER BY " + SAMPLE_SECOND
+                + " DESC,f.vehicle_id,f.recorded_at,f.event_key", bounded);
+    }
+
+    private List<Key> lastKeys(String tenant, Long dept, String system, String vehicle,
+                               Instant from, Instant to, int limit, long offset) {
+        if (legacyIndex) {
+            return jdbc.query("SELECT f.vehicle_id,f.sample_second FROM gb2_signal_legacy_second f"
+                    + legacyWhere() + " ORDER BY f.sample_second DESC,f.vehicle_id LIMIT :limit OFFSET :offset",
+                    legacyArgs(tenant, dept, system, vehicle, from, to).addValue("limit", limit).addValue("offset", offset),
+                    (row, index) -> new Key(row.getString(1), system, row.getLong(2)));
+        }
+        if (offset < 1_000) {
+            int needed = Math.toIntExact(offset + limit);
+            int max = Math.min(12_000, Math.max(1024, needed * 40));
+            var params = args(tenant, dept, system, vehicle, from, to).addValue("scan", max);
+            var rows = jdbc.query("SELECT /*+ INDEX(f ix_signal_query) */ f.vehicle_id,f.recorded_at FROM gb2_signal_fact f"
+                    + " JOIN gb2_vehicle v ON v.id=f.vehicle_id AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id"
+                    + where() + " ORDER BY f.recorded_at DESC LIMIT :scan", params, (row, index) ->
+                    new Key(row.getString(1), system, row.getTimestamp(2).toInstant().getEpochSecond()));
+            if (rows.isEmpty()) return List.of();
+            long oldest = rows.getLast().second();
+            // 截断的那一秒重新取完整车辆集合，保证分页同秒顺序稳定。
+            var keys = new HashSet<>(rows);
+            if (rows.size() == max) {
+                Instant start = Instant.ofEpochSecond(oldest);
+                keys.addAll(sampleKeys(tenant, dept, system, vehicle, from.isAfter(start) ? from : start,
+                        to.isBefore(start.plusSeconds(1)) ? to : start.plusSeconds(1)));
+            }
+            if (keys.size() >= needed || rows.size() < max) {
+                return keys.stream().sorted(Comparator.comparingLong(Key::second).reversed().thenComparing(Key::vehicle))
+                        .skip(offset).limit(limit).toList();
+            }
+        }
+        return jdbc.query("SELECT /*+ INDEX(f ix_signal_query) */ DISTINCT f.vehicle_id," + SAMPLE_SECOND + " AS sampled_at"
+                + " FROM gb2_signal_fact f JOIN gb2_vehicle v ON v.id=f.vehicle_id AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id"
+                + where() + " ORDER BY sampled_at DESC,f.vehicle_id LIMIT :limit OFFSET :offset",
+                args(tenant, dept, system, vehicle, from, to).addValue("limit", limit).addValue("offset", offset),
+                (row, index) -> new Key(row.getString(1), system, row.getTimestamp(2).toInstant().getEpochSecond()));
     }
 
     /** 列表总数保持同一范围和时间语义。 */
     public long count(
             String tenant, Long dept, String system, String vehicle, Instant from, Instant to) {
+        if (legacyIndex) {
+            return jdbc.queryForObject("SELECT COUNT(*) FROM gb2_signal_legacy_second f" + legacyWhere(),
+                    legacyArgs(tenant, dept, system, vehicle, from, to), Long.class);
+        }
         return jdbc.queryForObject(
-                "SELECT count(*) FROM (SELECT DISTINCT f.vehicle_id," + SAMPLE_SECOND
+                "SELECT count(*) FROM (SELECT /*+ INDEX(f ix_signal_query) */ DISTINCT f.vehicle_id," + SAMPLE_SECOND
                         + " AS sampled_at FROM gb2_signal_fact f" + where() + ") samples",
                 args(tenant, dept, system, vehicle, from, to),
                 Long.class);
     }
 
     /** 固定筛选条件不接受客户端SQL字段。 */
+    public List<Key> sampleKeys(String tenant, Long dept, String system, String vehicle, Instant from, Instant to) {
+        if (legacyIndex) {
+            return jdbc.query("SELECT f.vehicle_id,f.sample_second FROM gb2_signal_legacy_second f" + legacyWhere(),
+                    legacyArgs(tenant, dept, system, vehicle, from, to),
+                    (row, index) -> new Key(row.getString(1), system, row.getLong(2)));
+        }
+        return jdbc.query("SELECT /*+ INDEX(f ix_signal_query) */ DISTINCT f.vehicle_id," + SAMPLE_SECOND + " AS sampled_at FROM gb2_signal_fact f"
+                        + " JOIN gb2_vehicle v ON v.id=f.vehicle_id AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id"
+                        + where(), args(tenant, dept, system, vehicle, from, to), (row, index) ->
+                new Key(row.getString(1), system, row.getTimestamp(2).toInstant().getEpochSecond()));
+    }
+
     private String where() {
         return " WHERE f.tenant_id=:tenant AND f.dept_id=:dept AND f.system_name=:system AND"
                 + " (:vehicle='' OR f.vehicle_id=:vehicle) AND f.recorded_at>=:from AND"
                 + " f.recorded_at<:to";
+    }
+
+    private String legacyWhere() {
+        return " WHERE f.tenant_id=:tenant AND f.dept_id=:dept AND f.system_name=:system"
+                + " AND (:vehicle='' OR f.vehicle_id=:vehicle) AND f.sample_second>=:from AND f.sample_second<:to"
+                + " AND EXISTS (SELECT 1 FROM gb2_vehicle v WHERE v.id=f.vehicle_id"
+                + " AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id)";
+    }
+
+    private MapSqlParameterSource legacyArgs(String tenant, long dept, String system, String vehicle, Instant from, Instant to) {
+        return scope(tenant, dept).addValue("system", system).addValue("vehicle", vehicle)
+                .addValue("from", from.getEpochSecond()).addValue("to", to.getEpochSecond() + (to.getNano() == 0 ? 0 : 1));
     }
 
     /** 可信范围参数。 */

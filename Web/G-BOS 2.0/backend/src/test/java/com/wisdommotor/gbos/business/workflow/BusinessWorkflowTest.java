@@ -165,7 +165,8 @@ public class BusinessWorkflowTest {
             "V013__signal_facts",
             "V014__rule_runtime",
             "V016__user_habits",
-            "V018__can_reception"
+            "V018__can_reception",
+            "V019__vehicle_location_snapshot"
         };
         var files =
                 Arrays.stream(names)
@@ -376,6 +377,18 @@ public class BusinessWorkflowTest {
         assertEquals(new BigDecimal("4.0000"), row.get("行驶里程(km)"));
         assertEquals(new BigDecimal("100.0000"), row.get("百公里能耗(kWh/100km)"));
         assertThrows(BusinessFault.class, () -> telemetry.playback(b, query));
+    }
+
+    @Test
+    void overviewTrendIncludesMileageBeyondTwoThousandKilometres() {
+        String vehicle = vehicle();
+        var first = sample(vehicle, "long-trip-start", 0, 4000);
+        var last = sample(vehicle, "long-trip-end", 15 * 3600, 6100);
+        assertEquals(2, telemetry.ingest(a, List.of(first, last)));
+
+        var result = reports.query(a, "mileage-trend", query(Map.of("vehicleId", vehicle)));
+
+        assertEquals(0, new BigDecimal("2100").compareTo((BigDecimal) result.summary().get("mileage")));
     }
 
     /** 长时间失联和计数器复位不会生成负里程或跨缺口运行时长。 */

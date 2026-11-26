@@ -17,6 +17,14 @@ public class RuleRuntimeMapper {
         jdbc = new NamedParameterJdbcTemplate(source);
     }
 
+    public boolean hasRules(String tenant, Long dept) {
+        String scoped = " WHERE tenant_id=:tenant AND dept_id=:dept";
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM gb2_platform_rule" + scoped + ")"
+                        + " OR EXISTS(SELECT 1 FROM gb2_fence" + scoped + ")",
+                new MapSqlParameterSource("tenant", tenant).addValue("dept", dept), Boolean.class));
+    }
+
     /** 一次读取当前车辆明确分配的平台或围栏规则，不把未分配策略全局启用。 */
     public List<Map<String, Object>> rules(String tenant, Long dept, String vehicle) {
         String assigned =
