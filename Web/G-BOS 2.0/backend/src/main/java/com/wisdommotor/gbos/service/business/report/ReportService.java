@@ -84,8 +84,10 @@ public class ReportService {
                         "today",
                         "running",
                         "alarm-stat",
-                        "driving")
+                        "driving",
+                        "mileage-trend")
                 .contains(report)) throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "未知报表入口");
+        if (report.equals("mileage-trend")) return mileageTrend(who, query);
         if (report.equals("fault")) {
             var filters = new LinkedHashMap<>(query.filters());
             filters.put("faultOnly", "true");
@@ -151,6 +153,30 @@ public class ReportService {
                 }
         }
         return summary(rows, query, report);
+    }
+
+    /**
+     * 只返回按北京自然日汇总的里程趋势，不装配33列报表行。
+     * 概览与大屏只需要7/30个点，不应为此加载原始定位点而触发2万点上限。
+     */
+    private BusinessPageVo mileageTrend(RequestIdentity who, BusinessQueryBo query) {
+        var window = QueryWindow.from(query.filters());
+        if (Duration.between(window.from(), window.to()).compareTo(Duration.ofDays(31)) > 0)
+            throw new BusinessFault("QUERY_TOO_LARGE", "里程趋势单次最多31天，请分段查询");
+        String vehicle = query.value("vehicleId");
+        var byDay = new TreeMap<String, Double>();
+        for (var row :
+                telemetry.dailyMileage(who, vehicle, window.from(), window.to())) {
+            if (row.get("day") == null || !(row.get("km") instanceof Number km)) continue;
+            byDay.merge(String.valueOf(row.get("day")), km.doubleValue(), Double::sum);
+        }
+        double total = byDay.values().stream().mapToDouble(Double::doubleValue).sum();
+        return new BusinessPageVo(
+                new ArrayList<>(),
+                0,
+                1,
+                query.pageSize(),
+                Map.of("trend", series(byDay), "mileage", BigDecimal.valueOf(total)));
     }
 
     /** 资产资料一次批量投影，计算集有界，图片和无关机务字段不进入报表内存。 */
