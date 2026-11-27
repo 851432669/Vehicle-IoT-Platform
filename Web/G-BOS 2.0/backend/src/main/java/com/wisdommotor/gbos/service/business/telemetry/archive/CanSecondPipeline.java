@@ -5,12 +5,16 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.luben.zstd.Zstd;
 import com.wisdommotor.gbos.domain.business.support.bo.BusinessQueryBo;
+import com.wisdommotor.gbos.domain.business.support.BusinessFault;
+import com.wisdommotor.gbos.domain.business.protocol.DbcSystem;
 import com.wisdommotor.gbos.domain.business.support.vo.BusinessPageVo;
 import com.wisdommotor.gbos.domain.business.telemetry.QueryWindow;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.*;
 import com.wisdommotor.gbos.mapper.business.telemetry.CanSecondMapper;
+import com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper;
 import com.wisdommotor.gbos.mapper.business.telemetry.SignalMapper;
 import com.wisdommotor.gbos.service.business.document.BusinessDocuments;
+import com.wisdommotor.gbos.service.business.fleet.FleetService;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +22,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -32,6 +38,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 @Service
@@ -43,6 +50,9 @@ public class CanSecondPipeline {
     private final BusinessDocuments documents;
     private final ObjectMapper json;
     private final CanSecondArchive archive;
+    private final FleetService fleet;
+    private final CanReceptionMapper reception;
+    private final TransactionTemplate transactions;
     private final Instant activated = Instant.now();
     private final long retainSeconds;
     private final Path disk;
@@ -51,7 +61,8 @@ public class CanSecondPipeline {
     private volatile boolean diskAvailable;
 
     public CanSecondPipeline(CanSecondMapper mapper, SignalMapper legacy, BusinessDocuments documents,
-                             ObjectMapper json, ObjectProvider<CanSecondArchive> archive,
+                             ObjectMapper json, ObjectProvider<CanSecondArchive> archive, FleetService fleet,
+                             CanReceptionMapper reception, PlatformTransactionManager manager,
                              @Value("${gbos.can-seconds.retain-seconds:600}") long retainSeconds,
                              @Value("${gbos.can-seconds.disk-path:/app}") String disk,
                              @Value("${gbos.can-seconds.disk-reserve-bytes:0}") long reserveBytes) {
@@ -60,6 +71,9 @@ public class CanSecondPipeline {
         this.documents = documents;
         this.json = json;
         this.archive = archive.getIfAvailable();
+        this.fleet = fleet;
+        this.reception = reception;
+        this.transactions = new TransactionTemplate(manager);
         this.retainSeconds = retainSeconds;
         this.disk = Path.of(disk);
         this.reserveBytes = reserveBytes;
@@ -112,6 +126,49 @@ public class CanSecondPipeline {
             if (contents.containsKey(key.second())) return decode(contents.get(key.second()));
         }
         return key.second() < activated.getEpochSecond() ? legacySample(who, key) : Sample.empty();
+    }
+
+    public record LegacyArchiveResult(int seconds, int removedFacts) {}
+
+    /** 将旧格式明细折叠到现有 COS 秒段，只有回读一致后才可移除 MySQL 明细。 */
+    public LegacyArchiveResult archiveLegacy(RequestIdentity who, String systemPath, String vehicle, Instant minute,
+                                             boolean prune) {
+        if (archive == null) throw new BusinessFault("ARCHIVE_REQUIRED", "COS 归档尚未启用");
+        if (prune && (!archive.pruningEnabled() || !reception.archivedReplayEnabled()))
+            throw new BusinessFault("ARCHIVE_PRUNE_DISABLED", "归档清理和重传校验尚未启用");
+        if (!minute.equals(minute.truncatedTo(ChronoUnit.MINUTES))
+                || minute.plusSeconds(60 + retainSeconds).isAfter(Instant.now()))
+            throw new BusinessFault("QUERY_INVALID", "仅归档超过本地保留时间的完整分钟");
+        String system = DbcSystem.resolve(systemPath).path();
+        var bucket = new Bucket(who.tenantId(), who.deptId(), vehicle, system, minute.getEpochSecond());
+        var facts = legacy.legacyMinute(who.tenantId(), who.deptId(), system, vehicle, minute, false);
+        var previous = mapper.manifest(bucket, false);
+        if (facts.isEmpty()) return new LegacyArchiveResult(previous == null ? 0 : Long.bitCount(previous.mask()), 0);
+        if (prune && facts.stream().anyMatch(fact -> !fact.source().equals("SIMULATION")))
+            throw new BusinessFault("ARCHIVE_PRUNE_SCOPE", "该分钟含非模拟数据");
+
+        var samples = new TreeMap<Long, Sample>();
+        for (var fact : facts) {
+            long second = fact.at().getEpochSecond();
+            var key = new Key(vehicle, system, second);
+            var change = new Change(key, fact.at(), fact.event(), fact.source(), documents.decode(documents.unpack(fact.values())));
+            samples.put(second, samples.getOrDefault(second, Sample.empty()).merge(change));
+        }
+        if (previous != null) archive.read(previous).forEach((second, payload) -> samples.merge(second, decode(payload), Sample::merge));
+        var contents = new TreeMap<Long, String>();
+        samples.forEach((second, sample) -> contents.put(second, encode(sample)));
+        Instant updated = previous == null ? minute : previous.sourceUpdated();
+        var segment = archive.writeVerified(bucket, previous, contents, updated);
+        return transactions.execute(status -> {
+            fleet.lockForReference(who, vehicle);
+            if (!Objects.equals(previous, mapper.manifest(bucket, true))
+                    || !facts.equals(legacy.legacyMinute(who.tenantId(), who.deptId(), system, vehicle, minute, true)))
+                throw new BusinessFault("ARCHIVE_CHANGED", "归档期间该分钟记录发生变化，请重新归档");
+            mapper.publish(segment);
+            int removed = prune ? legacy.removeLegacyMinute(who.tenantId(), who.deptId(), system, vehicle, minute) : 0;
+            if (prune && removed != facts.size()) throw new IllegalStateException("旧信号归档清理行数不一致");
+            return new LegacyArchiveResult(contents.size(), removed);
+        });
     }
 
     private Sample legacySample(RequestIdentity who, Key key) {
@@ -239,6 +296,14 @@ public class CanSecondPipeline {
                     .readValue(packed);
         } catch (JsonProcessingException error) {
             throw new IllegalStateException("CAN 秒快照无法读取", error);
+        }
+    }
+
+    private String encode(Sample sample) {
+        try {
+            return json.writeValueAsString(sample);
+        } catch (JsonProcessingException error) {
+            throw new IllegalStateException("CAN 秒快照无法编码", error);
         }
     }
 
