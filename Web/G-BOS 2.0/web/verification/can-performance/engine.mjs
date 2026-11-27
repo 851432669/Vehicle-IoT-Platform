@@ -87,7 +87,8 @@ export async function runStage({vehicles,rules,collection,seconds=5,concurrency=
     }
   }
   await Promise.all([...Array.from({length:Math.min(concurrency,metrics.plannedRequests)},worker),...Array.from({length:readers},reader)]);
-  if(!stop)await sleep(started+seconds*1000-performance.now());
+  const deadline=started+seconds*1000;
+  while(!stop&&performance.now()<deadline)await sleep(deadline-performance.now());
   metrics.elapsedMs=Math.round(performance.now()-started);lag.disable();const used=process.cpuUsage(cpu);
   metrics.client={cpuPercentOfOneCore:Math.round((used.user+used.system)/1000/metrics.elapsedMs*10000)/100,rssBytes:process.memoryUsage().rss,eventLoopP99Ms:Math.round(lag.percentile(99)/1e4)/100};
   metrics.unattemptedRequests=metrics.plannedRequests-metrics.attemptedRequests;

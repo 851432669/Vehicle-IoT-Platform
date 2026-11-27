@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 @ConditionalOnProperty(name = {"gbos.can-archive.enabled", "gbos.can-seconds.enabled"}, havingValue = "true")
 public class CanArchiveMaintenance {
     private static final Logger log = LoggerFactory.getLogger(CanArchiveMaintenance.class);
+    private static final long RECENT_DUE_SECONDS = 300;
     private final CanArchiveMapper frames;
     private final SignalMapper legacy;
     private final CanArchiveService rawArchive;
@@ -46,13 +47,16 @@ public class CanArchiveMaintenance {
         var vehicles = frames.vehicles();
         if (vehicles.isEmpty()) return 0;
         Instant cutoff = cutoff(now);
+        Instant recent = cutoff.minusSeconds(RECENT_DUE_SECONDS);
         int archived = 0;
         int processed = 0;
         rawCursor %= vehicles.size();
         for (int i = 0; i < Math.min(32, vehicles.size()) && processed < 8; i++) {
             var vehicle = vehicles.get(rawCursor);
             rawCursor = (rawCursor + 1) % vehicles.size();
-            var minute = frames.due(vehicle, cutoff);
+            // Service newly eligible minutes before that vehicle's historical backlog.
+            var minute = frames.due(vehicle, recent, cutoff);
+            if (minute == null) minute = frames.due(vehicle, Instant.EPOCH, recent);
             if (minute == null) continue;
             processed++;
             try {
