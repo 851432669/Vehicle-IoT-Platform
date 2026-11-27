@@ -10,6 +10,7 @@ import com.wisdommotor.gbos.domain.business.support.bo.RecordChangeBo;
 import com.wisdommotor.gbos.mapper.business.telemetry.CanSecondMapper;
 import com.wisdommotor.gbos.mapper.business.telemetry.CanArchiveMapper;
 import com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper;
+import com.wisdommotor.gbos.mapper.business.telemetry.SignalMapper;
 import com.wisdommotor.gbos.service.business.document.BusinessDocuments;
 import com.wisdommotor.gbos.service.business.fleet.FleetService;
 import com.wisdommotor.gbos.service.business.protocol.ProtocolRegistryService;
@@ -17,6 +18,7 @@ import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 import com.wisdommotor.gbos.service.business.telemetry.SignalService;
 import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveStorage;
 import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveService;
+import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveMaintenance;
 import com.wisdommotor.gbos.service.business.telemetry.archive.CanSecondPipeline;
 import com.wisdommotor.gbos.service.business.telemetry.archive.CanSecondArchive;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ContextConfiguration;
@@ -58,6 +61,8 @@ class CanSecondWorkflowTest {
     @Configuration
     static class ArchiveConfig {
         @Bean TestStorage storage() { return new TestStorage(); }
+
+        @Bean ThreadPoolTaskScheduler canArchiveScheduler() { return new ThreadPoolTaskScheduler(); }
 
         @Bean CanArchiveService rawArchive(CanArchiveMapper mapper, TestStorage storage, ObjectMapper json,
                                            BusinessDocuments documents, PlatformTransactionManager transactions,
@@ -152,6 +157,9 @@ class CanSecondWorkflowTest {
         assertEquals(35, value(motor.rows().getFirst(), "电流"));
 
         Instant sweep = minute.plusSeconds(660);
+        assertEquals(0, archive.runDue(sweep));
+        db.update("UPDATE gb2_can_second SET updated_at=? WHERE sample_second<?",
+                Timestamp.from(sweep.minusSeconds(600)), recent.getEpochSecond());
         storage.unavailable = true;
         assertEquals(0, archive.runDue(sweep));
         assertEquals(4, rows(db));
@@ -172,6 +180,9 @@ class CanSecondWorkflowTest {
         assertEquals(3, corrected.total());
         assertEquals(40, value(corrected.rows().get(1), "车速"));
         assertEquals(52, value(corrected.rows().get(1), "转速"));
+        assertEquals(0, archive.runDue(sweep));
+        db.update("UPDATE gb2_can_second SET updated_at=? WHERE sample_second=?",
+                Timestamp.from(sweep.minusSeconds(600)), second.getEpochSecond());
         assertEquals(1, archive.runDue(sweep));
         assertEquals(1, rows(db));
         assertEquals(corrected, signals.query(OWNER, "vehicleControlUnit", query));
@@ -207,6 +218,13 @@ class CanSecondWorkflowTest {
         assertEquals(2, beforeRaw.total());
         assertEquals(2, beforeVcu.total());
         assertEquals(2, beforeBattery.total());
+        var maintenance = new CanArchiveMaintenance(new CanArchiveMapper(source), new SignalMapper(source),
+                rawArchive, pipeline, true, true);
+        assertEquals(0, maintenance.archiveFrames(minute.plusSeconds(659)));
+        storage.unavailable = true;
+        assertEquals(0, maintenance.archiveFrames(minute.plusSeconds(660)));
+        assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM gb2_can_frame", Integer.class));
+        storage.unavailable = false;
         assertEquals(2, rawArchive.archive(OWNER, vehicle, protocol, minute).frames());
         assertThrows(BusinessFault.class, () -> rawArchive.prunePilot(OWNER, vehicle, protocol, minute));
 
@@ -214,11 +232,10 @@ class CanSecondWorkflowTest {
         assertThrows(IllegalStateException.class, () -> pipeline.archiveLegacy(OWNER, "vehicleControlUnit", vehicle, minute, true));
         assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM gb2_signal_fact", Integer.class));
         storage.unavailable = false;
-        assertEquals(1, pipeline.archiveLegacy(OWNER, "vehicleControlUnit", vehicle, minute, true).removedFacts());
-        assertEquals(1, pipeline.archiveLegacy(OWNER, "PowerBattery", vehicle, minute, true).removedFacts());
+        assertEquals(2, maintenance.archiveLegacyFacts(Instant.now()));
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM gb2_signal_fact", Integer.class));
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM gb2_signal_legacy_second", Integer.class));
-        assertEquals(2, rawArchive.pruneVerified(OWNER, vehicle, protocol, minute));
+        assertEquals(2, maintenance.archiveFrames(minute.plusSeconds(660)));
         assertEquals(0, rawArchive.pruneVerified(OWNER, vehicle, protocol, minute));
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM gb2_can_frame", Integer.class));
         assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM gb2_can_archived_event", Integer.class));
