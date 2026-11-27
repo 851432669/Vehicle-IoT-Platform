@@ -102,6 +102,8 @@ public class CanSecondCosProbe {
         var expected = systems.stream().map(system -> pipeline.query(who, system, query, window)).toList();
         require(expected.stream().allMatch(page -> page.total() == 1 && page.rows().size() == 1), "hot rows");
         require(archive.runDue(minute.plusSeconds(659)) == 0, "retention before cutoff");
+        require(archive.runDue(minute.plusSeconds(660)) == 0, "freshly received historical data is retained");
+        jdbc.update("UPDATE gb2_can_second SET updated_at=?", Timestamp.from(minute.plusSeconds(60)));
         require(archive.runDue(minute.plusSeconds(660)) == 3, "published objects");
         require(jdbc.queryForObject("SELECT count(*) FROM gb2_can_second", Integer.class) == 0, "isolated cleanup");
         require(expected.equals(systems.stream().map(system -> pipeline.query(who, system, query, window)).toList()), "history parity");

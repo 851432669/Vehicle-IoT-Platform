@@ -74,7 +74,7 @@ public class CanArchiveService {
         Segment previous = mapper.manifest(who, vehicle, protocol, minute, false);
         if (frames.isEmpty()) {
             if (previous != null) return previous;
-            throw new BusinessFault("ARCHIVE_EMPTY", "该时段没有模拟帧");
+            throw new BusinessFault("ARCHIVE_EMPTY", "该时段没有接收帧");
         }
         var merged = new HashMap<String, CanArchiveFrame>();
         if (previous != null) {
@@ -157,8 +157,12 @@ public class CanArchiveService {
     }
 
     public int pruneVerified(RequestIdentity who, String vehicle, String protocol, Instant minute) {
+        return pruneVerified(who, vehicle, protocol, minute, Instant.now());
+    }
+
+    int pruneVerified(RequestIdentity who, String vehicle, String protocol, Instant minute, Instant now) {
         if (!reception.archivedReplayEnabled()) throw new BusinessFault("ARCHIVE_REPLAY_DISABLED", "归档重传校验尚未启用");
-        if (sealedMinute(minute).plusSeconds(600).isAfter(Instant.now()))
+        if (sealedMinute(minute).plusSeconds(600).isAfter(now))
             throw new BusinessFault("QUERY_INVALID", "仅清理超过十分钟的完整分钟");
         return prune(who, vehicle, protocol, minute, false);
     }
@@ -170,7 +174,7 @@ public class CanArchiveService {
         if (segment == null) throw new BusinessFault("ARCHIVE_REQUIRED", "请先完成 COS 归档");
         var stored = new HashMap<String, CanArchiveFrame>();
         for (var frame : read(segment)) {
-            if (pilotOnly && !frame.eventKey().startsWith(PILOT_PREFIX))
+            if (pilotOnly && (!frame.source().equals("SIMULATION") || !frame.eventKey().startsWith(PILOT_PREFIX)))
                 throw new BusinessFault("ARCHIVE_PRUNE_SCOPE", "该段包含非试点帧");
             stored.put(frame.eventKey(), frame);
         }

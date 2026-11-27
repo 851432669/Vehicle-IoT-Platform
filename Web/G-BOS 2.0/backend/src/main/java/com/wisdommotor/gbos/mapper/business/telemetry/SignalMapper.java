@@ -3,6 +3,7 @@ package com.wisdommotor.gbos.mapper.business.telemetry;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.beans.factory.annotation.Value;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Key;
+import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Bucket;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
@@ -197,6 +198,25 @@ public class SignalMapper {
                 args(tenant, dept, system, vehicle, from, from.plusSeconds(60)),
                 (row, number) -> new Fact(row.getString(1), row.getString(2), row.getString(3),
                         row.getTimestamp(4).toInstant(), row.getString(5), row.getString(6)));
+    }
+
+    public List<Bucket> dueLegacyMinutes(Instant cutoff, int limit) {
+        // The migration consumes a bounded prefix of the existing seconds index on each pass.
+        return jdbc.query("""
+                SELECT tenant_id,dept_id,vehicle_id,system_name,
+                       bucket_second - FLOOR(UNIX_TIMESTAMP(:cutoff)) AS minute_offset
+                FROM (
+                    SELECT r.tenant_id,r.dept_id,r.vehicle_id,r.system_name,
+                           FLOOR(r.sample_second / 60.0)*60 AS bucket_second
+                    FROM gb2_signal_legacy_second r
+                    WHERE r.sample_second<FLOOR(UNIX_TIMESTAMP(:cutoff))
+                    ORDER BY r.tenant_id,r.dept_id,r.system_name,r.sample_second,r.vehicle_id LIMIT 4096
+                ) r
+                GROUP BY tenant_id,dept_id,vehicle_id,system_name,bucket_second
+                ORDER BY minute_offset,tenant_id,dept_id,vehicle_id,system_name LIMIT :limit
+                """, new MapSqlParameterSource("cutoff", Timestamp.from(cutoff)).addValue("limit", limit),
+                (row, index) -> new Bucket(row.getString(1), row.getLong(2), row.getString(3), row.getString(4),
+                        cutoff.getEpochSecond() + row.getLong(5)));
     }
 
     public int removeLegacyMinute(String tenant, long dept, String system, String vehicle, Instant from) {
