@@ -27,7 +27,7 @@ function server({timeout=false}={}){
 }
 test('successful stage reconciles stored frames, decoded values and duplicate keepalive',async()=>{
  const result=await runStage({vehicles:[{id:'v'}],rules,collection,seconds:1,concurrency:2,readers:0,call:server(),runId:'run'});
- assert(result.elapsedMs>=999);assert.equal(result.passed,true);assert.equal(result.storedFrameDelta,1);assert.equal(result.duplicate.receiveTimeUnchanged,true);
+ assert(result.elapsedMs>=1000);assert.equal(result.passed,true);assert.equal(result.storedFrameDelta,1);assert.equal(result.duplicate.receiveTimeUnchanged,true);
  assert.equal(result.correctnessPassed,true);assert.equal(result.loadReached,true);
 });
 test('transport timeout reports uncertain commits rather than claiming data loss',async()=>{

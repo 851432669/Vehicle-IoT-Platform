@@ -50,13 +50,15 @@ public class CanArchiveMapper {
                         row.getString(3)));
     }
 
-    public Due due(VehicleScope vehicle, Instant cutoff) {
+    public Due due(VehicleScope vehicle, Instant from, Instant cutoff) {
         // Use the existing vehicle/received-time index, without joining string columns of different collations.
         return jdbc.query("""
                 SELECT protocol_id,received_at FROM gb2_can_frame
-                WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id=:vehicle AND received_at<:cutoff
+                WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id=:vehicle
+                    AND received_at>=:from AND received_at<:cutoff
                 ORDER BY received_at LIMIT 1
-                """, scope(vehicle.identity(), vehicle.vehicle(), "").addValue("cutoff", Timestamp.from(cutoff)),
+                """, scope(vehicle.identity(), vehicle.vehicle(), "")
+                        .addValue("from", Timestamp.from(from)).addValue("cutoff", Timestamp.from(cutoff)),
                 (row, index) -> new Due(row.getString(1), row.getTimestamp(2).toInstant()
                         .truncatedTo(ChronoUnit.MINUTES))).stream().findFirst().orElse(null);
     }
