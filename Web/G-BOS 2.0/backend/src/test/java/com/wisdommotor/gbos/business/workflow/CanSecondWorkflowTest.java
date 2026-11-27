@@ -235,10 +235,15 @@ class CanSecondWorkflowTest {
         assertEquals(2, maintenance.archiveLegacyFacts(Instant.now()));
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM gb2_signal_fact", Integer.class));
         assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM gb2_signal_legacy_second", Integer.class));
+        Instant old = minute.minusSeconds(3600).plusSeconds(12);
+        assertEquals(1, signals.ingestAt(OWNER,
+                List.of(frame(vehicle, protocol, "OLD-BACKLOG", old, "0x123", 32)), old));
         assertEquals(2, maintenance.archiveFrames(minute.plusSeconds(660)));
         assertEquals(0, rawArchive.pruneVerified(OWNER, vehicle, protocol, minute));
-        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM gb2_can_frame", Integer.class));
+        assertEquals(List.of("OLD-BACKLOG"), db.queryForList("SELECT event_key FROM gb2_can_frame", String.class));
         assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM gb2_can_archived_event", Integer.class));
+        assertEquals(1, maintenance.archiveFrames(minute.plusSeconds(660)));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM gb2_can_frame", Integer.class));
         assertEquals(beforeRaw, rawArchive.history(OWNER, raw));
         var exact = new BusinessQueryBo(1, 1, Map.of("vehicleId", vehicle, "protocolId", protocol, "eventKey", "NOT-PILOT-1"));
         assertEquals(1, signals.receptions(OWNER, exact).total());
