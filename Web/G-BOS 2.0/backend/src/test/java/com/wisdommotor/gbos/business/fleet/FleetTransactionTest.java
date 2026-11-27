@@ -1,5 +1,6 @@
 package com.wisdommotor.gbos.business.fleet;
 
+import com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper;
 import com.wisdommotor.gbos.domain.business.fleet.bo.BindTerminalBo;
 import com.wisdommotor.gbos.domain.business.fleet.bo.CreateTerminalBo;
 import com.wisdommotor.gbos.domain.business.fleet.bo.CreateVehicleBo;
@@ -64,8 +65,8 @@ class FleetTransactionTest {
         }
 
         @Bean
-        FleetService service(FleetMapper mapper) {
-            return new FleetService(mapper);
+        FleetService service(FleetMapper mapper, DataSource source) {
+            return new FleetService(mapper, new CanReceptionMapper(source));
         }
     }
 

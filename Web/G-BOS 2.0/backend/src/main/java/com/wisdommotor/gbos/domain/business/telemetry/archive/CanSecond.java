@@ -42,6 +42,17 @@ public final class CanSecond {
             return new Sample(micros, event, source, next);
         }
 
+        public Sample merge(Sample incoming) {
+            var merged = new LinkedHashMap<>(fields);
+            incoming.fields.forEach((name, newer) -> merged.merge(name, newer, (left, right) -> {
+                if (left.value() == null && right.value() != null) return right;
+                if (left.value() != null && right.value() == null) return left;
+                return follows(right.micros(), right.event(), left.micros(), left.event()) ? right : left;
+            }));
+            var newest = follows(incoming.micros, incoming.event, micros, event) ? incoming : this;
+            return new Sample(newest.micros, newest.event, newest.source, merged);
+        }
+
         private static boolean follows(long time, String event, long previous, String previousEvent) {
             return time > previous || (time == previous && event.compareToIgnoreCase(previousEvent) >= 0);
         }

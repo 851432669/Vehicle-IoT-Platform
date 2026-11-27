@@ -17,6 +17,7 @@ import com.wisdommotor.gbos.domain.business.support.BusinessFault;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 
 import com.wisdommotor.gbos.mapper.business.fleet.FleetMapper;
+import com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,10 +27,12 @@ import java.util.*;
 @Service
 public class FleetService {
     private final FleetMapper mapper;
+    private final CanReceptionMapper reception;
 
     /** 注入资产Mapper，所有写入沿用事务和审计。 */
-    public FleetService(FleetMapper mapper) {
+    public FleetService(FleetMapper mapper, CanReceptionMapper reception) {
         this.mapper = mapper;
+        this.reception = reception;
     }
 
     /** 新车归属由当前身份决定，唯一性由数据库原子保证。 */
@@ -154,7 +157,7 @@ public class FleetService {
     public void delete(RequestIdentity who, String id, long version) {
         Vehicle current = requireVehicle(who, id, true);
         checkVersion(current, version);
-        if (mapper.vehicleReferences(who.tenantId(), id) > 0)
+        if (mapper.vehicleReferences(who.tenantId(), id) > 0 || reception.hasArchivedVehicle(who.tenantId(), id))
             throw new BusinessFault("VEHICLE_IN_USE", "车辆已有绑定或报警记录，不能删除");
         audit(who, current, "DELETE");
         if (mapper.deleteVehicle(who.tenantId(), who.deptId(), id, version) != 1)
