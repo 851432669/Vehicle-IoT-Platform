@@ -9,12 +9,15 @@ import org.springframework.stereotype.Repository;
 import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.List;
 
 @Repository
 public class CanArchiveMapper {
     public record Segment(Instant minute, String key, String sha256, int frames, int bytes) {}
+    public record VehicleScope(RequestIdentity identity, String vehicle) {}
+    public record Due(String protocol, Instant minute) {}
 
     private static final String SCOPE = "tenant_id=:tenant AND dept_id=:dept AND vehicle_id=:vehicle AND protocol_id=:protocol";
     private final NamedParameterJdbcTemplate jdbc;
@@ -32,13 +35,30 @@ public class CanArchiveMapper {
                        received_at, source, data_hex, decoded_json, terminal_id
                 FROM gb2_can_frame WHERE
                 """ + SCOPE + """
-                 AND source='SIMULATION' AND received_at>=:from AND received_at<:to
+                 AND received_at>=:from AND received_at<:to
                  ORDER BY received_at DESC,event_key LIMIT :limit
                 """ + (lock ? " FOR UPDATE" : ""), args, (row, ignored) -> new CanArchiveFrame(
                 row.getString("event_key"), row.getString("vehicle_id"), row.getString("protocol_id"),
                 row.getLong("can_id"), row.getString("channel"), row.getTimestamp("recorded_at").toInstant().toString(),
                 row.getTimestamp("received_at").toInstant().toString(), row.getString("source"),
                 HexFormat.of().parseHex(row.getString("data_hex")), row.getString("decoded_json"), row.getString("terminal_id")));
+    }
+
+    public List<VehicleScope> vehicles() {
+        return jdbc.query("SELECT tenant_id,dept_id,id FROM gb2_vehicle ORDER BY tenant_id,dept_id,id",
+                (row, index) -> new VehicleScope(new RequestIdentity(row.getString(1), row.getLong(2), null),
+                        row.getString(3)));
+    }
+
+    public Due due(VehicleScope vehicle, Instant cutoff) {
+        // Use the existing vehicle/received-time index, without joining string columns of different collations.
+        return jdbc.query("""
+                SELECT protocol_id,received_at FROM gb2_can_frame
+                WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id=:vehicle AND received_at<:cutoff
+                ORDER BY received_at LIMIT 1
+                """, scope(vehicle.identity(), vehicle.vehicle(), "").addValue("cutoff", Timestamp.from(cutoff)),
+                (row, index) -> new Due(row.getString(1), row.getTimestamp(2).toInstant()
+                        .truncatedTo(ChronoUnit.MINUTES))).stream().findFirst().orElse(null);
     }
 
     public List<Segment> segments(RequestIdentity who, String vehicle, String protocol, Instant from, Instant to) {
@@ -99,7 +119,7 @@ public class CanArchiveMapper {
 
     public int removeVerifiedFrames(RequestIdentity who, String vehicle, String protocol, List<String> events) {
         return jdbc.update("DELETE FROM gb2_can_frame WHERE " + SCOPE
-                + " AND source='SIMULATION' AND event_key IN (:events)",
+                + " AND event_key IN (:events)",
                 scope(who, vehicle, protocol).addValue("events", events));
     }
 

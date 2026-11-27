@@ -1,5 +1,24 @@
 # CAN 归档试点
 
+## 自动归档和历史迁移
+
+原帧按车辆、协议和接收分钟压缩，接收分钟完整结束且其中所有帧已满 600 秒后开始归档。子系统快照按采集秒合并，最近一次写入不足 600 秒的快照继续留在本地。COS 回读验证通过后才清理对应热记录。分钟边界和待处理批次会增加等待时间。COS 暂时不可用时保留本地数据。
+
+启用生产自动归档前应用 V020–V023，核对备份及 COS 权限，并先用同一时段对比原帧查询和各子系统历史查询。原帧清理事务保留设备重传指纹，设备按原事件键重传不会重新产生一份数据。
+
+```dotenv
+GBOS_CANARCHIVE_AUTOMATIC=true
+GBOS_CANARCHIVE_PRUNEENABLED=true
+GBOS_CANARCHIVE_REPLAYINDEXENABLED=true
+GBOS_CANSECONDS_ENABLED=true
+GBOS_CANSECONDS_ARCHIVEENABLED=true
+GBOS_CANSECONDS_PRUNEENABLED=true
+GBOS_CANSECONDS_RETAINSECONDS=600
+GBOS_CANSECONDS_LEGACYBACKFILLENABLED=true
+```
+
+旧版解码迁移依赖 V022 的完整秒索引，并沿用仅清理已验证模拟旧明细的限定。迁移完成后关闭 `GBOS_CANSECONDS_LEGACYBACKFILLENABLED`，再保留其余自动归档设置。批量迁移期间监控积压、COS 错误和磁盘余量。MySQL 回收的表内空间可供后续写入复用。表文件、二进制日志及数据库备份需要各自的空间回收和保留策略。
+
 ## 子系统秒数据自动归档
 
 V021 加入 `gb2_can_second` 和 `gb2_can_second_archive`。接收事务按租户、组织、车辆、通信协议解析规则指定的子系统和采集秒合并字段，以 zstd 压缩块保存一行。秒级合并启用后，新 CAN 和归一化遥测的子系统值进入新表，旧版明细继续可查。缺字段的帧只更新本帧提供的字段，同秒晚到报文按采集时间及事件键处理。
