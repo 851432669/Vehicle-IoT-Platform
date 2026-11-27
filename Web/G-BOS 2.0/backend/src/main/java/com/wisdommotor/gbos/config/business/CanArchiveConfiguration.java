@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
@@ -23,6 +24,14 @@ import java.security.NoSuchAlgorithmException;
 @ConditionalOnProperty(name = "gbos.can-archive.enabled", havingValue = "true")
 @EnableConfigurationProperties(CanArchiveProperties.class)
 public class CanArchiveConfiguration {
+    @Bean
+    ThreadPoolTaskScheduler canArchiveScheduler() {
+        var scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(3);
+        scheduler.setThreadNamePrefix("can-archive-");
+        return scheduler;
+    }
+
     @Bean(destroyMethod = "close")
     S3AsyncClient canArchiveS3(CanArchiveProperties config) {
         return S3AsyncClient.builder()

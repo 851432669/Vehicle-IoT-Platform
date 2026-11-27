@@ -1,6 +1,7 @@
 package com.wisdommotor.gbos.service.business.telemetry.archive;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.luben.zstd.ZstdInputStreamNoFinalizer;
 import com.github.luben.zstd.ZstdOutputStreamNoFinalizer;
@@ -56,17 +57,18 @@ public class CanSecondArchive {
         this.automatic = automatic;
     }
 
-    @Scheduled(fixedDelayString = "${gbos.can-seconds.archive-delay-ms:1000}")
+    @Scheduled(scheduler = "canArchiveScheduler", fixedDelayString = "${gbos.can-seconds.archive-delay-ms:1000}")
     public void schedule() {
         if (automatic) runDue(Instant.now());
     }
 
     public int runDue(Instant now) {
-        long cutoff = Math.floorDiv(now.getEpochSecond() - retainSeconds, 60) * 60;
+        Instant receivedCutoff = now.minusSeconds(retainSeconds);
+        long cutoff = Math.floorDiv(receivedCutoff.getEpochSecond(), 60) * 60;
         int archived = 0;
-        for (Bucket bucket : mapper.due(cutoff, 16, prune)) {
+        for (Bucket bucket : mapper.due(cutoff, receivedCutoff, 16, prune)) {
             try {
-                if (archive(bucket)) archived++;
+                if (archive(bucket, receivedCutoff)) archived++;
             } catch (RuntimeException error) {
                 log.warn("CAN 秒数据段归档失败，保留本地。tenant={} dept={} system={} minute={}",
                         bucket.tenant(), bucket.department(), bucket.system(), bucket.minute(), error);
@@ -75,25 +77,45 @@ public class CanSecondArchive {
         return archived;
     }
 
-    private boolean archive(Bucket bucket) {
-        var rows = mapper.bucketRows(bucket, false);
+    private boolean archive(Bucket bucket, Instant receivedCutoff) {
+        var rows = eligible(bucket, receivedCutoff, false);
         if (rows.isEmpty()) return false;
         var previous = mapper.manifest(bucket, false);
         var contents = new TreeMap<Long, String>();
         if (previous != null) contents.putAll(read(previous));
-        rows.forEach(row -> contents.put(row.key().second(), CanSecondCompression.unpack(row.payload())));
-        var next = writeVerified(bucket, previous, contents,
-                rows.stream().map(Stored::updated).max(Instant::compareTo).orElseThrow());
+        rows.forEach(row -> contents.merge(row.key().second(), CanSecondCompression.unpack(row.payload()),
+                this::mergePayload));
+        Instant updated = rows.stream().map(Stored::updated).max(Instant::compareTo).orElseThrow();
+        if (previous != null && previous.sourceUpdated().isAfter(updated)) updated = previous.sourceUpdated();
+        var next = writeVerified(bucket, previous, contents, updated);
 
         return Boolean.TRUE.equals(transactions.execute(status -> {
             // COS 写入完成后才开始此短事务，防止删除导出期间发生变化的秒记录。
-            if (!mapper.bucketRows(bucket, true).equals(rows) || !Objects.equals(mapper.manifest(bucket, true), previous)) {
+            if (!eligible(bucket, receivedCutoff, true).equals(rows)
+                    || !Objects.equals(mapper.manifest(bucket, true), previous)) {
                 return false;
             }
             mapper.publish(next);
-            if (prune && mapper.remove(bucket) != rows.size()) throw new IllegalStateException("归档清理行数不一致");
+            if (prune && mapper.remove(bucket, receivedCutoff) != rows.size())
+                throw new IllegalStateException("归档清理行数不一致");
             return true;
         }));
+    }
+
+    private List<Stored> eligible(Bucket bucket, Instant receivedCutoff, boolean lock) {
+        return mapper.bucketRows(bucket, lock).stream().filter(row -> !row.updated().isAfter(receivedCutoff)).toList();
+    }
+
+    private String mergePayload(String previous, String current) {
+        if (previous.equals(current)) return current;
+        try {
+            var reader = json.readerFor(Sample.class).with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+            Sample old = reader.readValue(previous);
+            Sample fresh = reader.readValue(current);
+            return json.writeValueAsString(old.merge(fresh));
+        } catch (IOException error) {
+            throw new IllegalStateException("CAN 秒归档合并失败", error);
+        }
     }
 
     boolean pruningEnabled() {

@@ -92,7 +92,7 @@ public class CanSecondMapper {
                                 row.getTimestamp(3).toInstant()));
     }
 
-    public List<Bucket> due(long cutoff, int limit, boolean prune) {
+    public List<Bucket> due(long cutoff, Instant receivedCutoff, int limit, boolean prune) {
         // 只扫描已到期的热行。预归档模式跳过没有新写入的桶。
         return jdbc.query("""
                 SELECT r.tenant_id,r.dept_id,r.vehicle_id,r.system_name,
@@ -100,11 +100,13 @@ public class CanSecondMapper {
                 FROM gb2_can_second r LEFT JOIN gb2_can_second_archive a
                     ON a.tenant_id=r.tenant_id AND a.dept_id=r.dept_id AND a.vehicle_id=r.vehicle_id
                     AND a.system_name=r.system_name AND a.bucket_second=(FLOOR(r.sample_second / 60.0) * 60)
-                WHERE r.sample_second<:cutoff AND (a.bucket_second IS NULL OR r.updated_at>a.source_updated_at
+                WHERE r.sample_second<:cutoff AND r.updated_at<=:receivedCutoff
+                  AND (a.bucket_second IS NULL OR r.updated_at>a.source_updated_at
                     OR :prune=1)
                 GROUP BY r.tenant_id,r.dept_id,r.vehicle_id,r.system_name,(FLOOR(r.sample_second / 60.0) * 60)
                 ORDER BY bucket_at LIMIT :limit
-                """, new MapSqlParameterSource("cutoff", cutoff).addValue("limit", limit).addValue("prune", prune ? 1 : 0),
+                """, new MapSqlParameterSource("cutoff", cutoff).addValue("receivedCutoff", Timestamp.from(receivedCutoff))
+                        .addValue("limit", limit).addValue("prune", prune ? 1 : 0),
                 (row, index) -> new Bucket(row.getString(1), row.getLong(2), row.getString(3), row.getString(4), row.getLong(5)));
     }
 
@@ -119,9 +121,10 @@ public class CanSecondMapper {
                 .addValue("mask", segment.mask()).addValue("updated", Timestamp.from(segment.sourceUpdated())));
     }
 
-    public int remove(Bucket bucket) {
+    public int remove(Bucket bucket, Instant receivedCutoff) {
         return jdbc.update("DELETE FROM gb2_can_second WHERE " + VEHICLE_SYSTEM
-                + " AND sample_second>=:minute AND sample_second<:end", bucket(bucket));
+                + " AND sample_second>=:minute AND sample_second<:end AND updated_at<=:receivedCutoff",
+                bucket(bucket).addValue("receivedCutoff", Timestamp.from(receivedCutoff)));
     }
 
     public Map<String, Map<String, Object>> vehicles(RequestIdentity who, Collection<String> vehicles) {
