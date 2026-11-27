@@ -9,6 +9,7 @@ import com.wisdommotor.gbos.domain.business.support.bo.BusinessQueryBo;
 import com.wisdommotor.gbos.mapper.business.telemetry.CanArchiveMapper;
 import com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper;
 import com.wisdommotor.gbos.service.business.document.BusinessDocuments;
+import com.wisdommotor.gbos.service.business.fleet.FleetService;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveService;
 import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveStorage;
@@ -78,6 +79,7 @@ class CanArchiveTest {
         var mapper = new CanArchiveMapper(source);
         var reception = new CanReceptionMapper(source);
         var transactions = new DataSourceTransactionManager(source);
+        var fleet = org.mockito.Mockito.mock(FleetService.class);
         var json = new ObjectMapper();
         var documents = new BusinessDocuments(null, json);
         var who = new RequestIdentity(tenant, 100L, 1L);
@@ -109,7 +111,7 @@ class CanArchiveTest {
         var original = reception.query(who, query);
         original.forEach(row -> row.put("decoded", documents.parseItems(row.remove("decoded_json"))));
         var archive = new CanArchiveService(mapper, store, json, documents, transactions,
-                new CanArchiveProperties(null, null, null, null, false));
+                new CanArchiveProperties(null, null, null, null, false), fleet, reception);
         var segment = archive.archive(who, "sim-a", "protocol-a", minute);
         assertEquals(68, segment.frames());
         assertEquals(segment, archive.archive(who, "sim-a", "protocol-a", minute));
@@ -123,7 +125,7 @@ class CanArchiveTest {
         assertEquals(68, reception.count(who, query));
 
         var pruneEnabled = new CanArchiveService(mapper, store, json, documents, transactions,
-                new CanArchiveProperties(null, null, null, null, true));
+                new CanArchiveProperties(null, null, null, null, true), fleet, reception);
         if (corruptObject != null) {
             corruptObject.accept(segment.key());
             assertThrows(BusinessFault.class, () -> pruneEnabled.prunePilot(who, "sim-a", "protocol-a", minute));

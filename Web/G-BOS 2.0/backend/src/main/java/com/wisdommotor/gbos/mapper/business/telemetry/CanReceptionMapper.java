@@ -3,7 +3,14 @@ package com.wisdommotor.gbos.mapper.business.telemetry;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.Repository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import javax.sql.DataSource;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -24,14 +31,68 @@ public class CanReceptionMapper {
             + "source=CASE WHEN VALUES(received_at)>=received_at THEN VALUES(source) ELSE source END,"
             + "received_at=GREATEST(received_at,VALUES(received_at))";
     public record Payload(String protocol, long canId, String channel, String hex, String source,
-                          Instant recorded, String terminal) {}
+                          Instant recorded, String terminal) {
+        public byte[] fingerprint() {
+            try {
+                var bytes = new ByteArrayOutputStream();
+                try (var fields = new DataOutputStream(bytes)) {
+                    fields.writeUTF(protocol);
+                    fields.writeLong(canId);
+                    fields.writeUTF(channel);
+                    fields.writeUTF(hex.toUpperCase(Locale.ROOT));
+                    fields.writeUTF(source);
+                    fields.writeLong(recorded.getEpochSecond());
+                    fields.writeInt(recorded.getNano());
+                    fields.writeBoolean(terminal != null);
+                    if (terminal != null) fields.writeUTF(terminal);
+                }
+                return MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());
+            } catch (IOException | NoSuchAlgorithmException error) {
+                throw new IllegalStateException("CAN archival fingerprint failed", error);
+            }
+        }
+    }
     public record RawFrame(String vehicle, String event, Payload payload, Instant received, String decoded) {}
     public record ExistingCan(Map<String, Map<String, Payload>> frames,
                               Map<String, Map<String, Set<String>>> facts) {}
     private static final String INGEST_SCOPE =
             " WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN (:vehicles) AND event_key IN (:events)";
     private final NamedParameterJdbcTemplate jdbc;
-    public CanReceptionMapper(DataSource source) { jdbc = new NamedParameterJdbcTemplate(source); }
+    private final boolean archivedReplayEnabled;
+
+    public boolean archivedReplayEnabled() {
+        return archivedReplayEnabled;
+    }
+
+    public Map<String, Map<String, byte[]>> archivedFingerprints(RequestIdentity who, Set<String> vehicles, Set<String> events) {
+        var found = new HashMap<String, Map<String, byte[]>>();
+        if (!archivedReplayEnabled) return found;
+        jdbc.query("SELECT vehicle_id,event_key,fingerprint FROM gb2_can_archived_event" + INGEST_SCOPE,
+                scope(who).addValue("vehicles", vehicles).addValue("events", events), row -> {
+                    found.computeIfAbsent(row.getString("vehicle_id").toLowerCase(Locale.ROOT), ignored -> new HashMap<>())
+                            .put(row.getString("event_key").toLowerCase(Locale.ROOT), row.getBytes("fingerprint"));
+                });
+        return found;
+    }
+
+    public boolean hasArchivedVehicle(String tenant, String vehicle) {
+        if (!archivedReplayEnabled) return false;
+        var args = new MapSqlParameterSource("tenant", tenant).addValue("vehicle", vehicle);
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM gb2_can_archived_event WHERE tenant_id=:tenant AND vehicle_id=:vehicle)
+                    OR EXISTS(SELECT 1 FROM gb2_can_second_archive WHERE tenant_id=:tenant AND vehicle_id=:vehicle)
+                """, args, Boolean.class));
+    }
+    @Autowired
+    public CanReceptionMapper(DataSource source,
+                              @Value("${gbos.can-archive.replay-index-enabled:false}") boolean archivedReplayEnabled) {
+        jdbc = new NamedParameterJdbcTemplate(source);
+        this.archivedReplayEnabled = archivedReplayEnabled;
+    }
+
+    public CanReceptionMapper(DataSource source) {
+        this(source, false);
+    }
 
     /** 在车辆行锁内检查重试；同一个事件键不能覆盖另一份报文。 */
     public Map<String, Map<String, Payload>> existing(RequestIdentity who, Set<String> vehicles, Set<String> events) {

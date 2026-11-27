@@ -54,3 +54,14 @@ GBOS_CANARCHIVE_PRUNEENABLED=false
 ```
 
 在目标环境重新验证归档查询后，再启用该环境的试点清理配置。当前生产网页未切换，本次仅在隔离数据库执行了清理。生产全量定时归档、既有子系统历史回读以及正常车辆的历史重传幂等仍需单独验收。当前删除在 InnoDB 内释放可复用页，物理空间缩减取决于后续表空间方案。
+
+## 历史数据迁移与重传校验
+
+迁移顺序为部署 V023 和对应后端、接通专用 COS 凭据、建立可查询归档、对比查询结果，最后清理已验证的本地段。V023 应用前保持 `GBOS_CANARCHIVE_REPLAYINDEXENABLED=false`。部署确认后启用该开关，重传检查的本地指纹在 COS 短暂不可用时仍生效。
+
+- 原帧沿用 `POST /gbos2/telemetry/can-archive/export` 生成并回读按接收分钟的对象。归档目录发布后，从网页的「查询归档」核对分页和解码值。
+- 旧解码明细按车辆、协议子系统和采集秒合并。通过 `POST /gbos2/telemetry/can-archive/backfill-signals` 提交 `system`、`vehicleId`、UTC 分钟起点 `minute` 和 `prune=false`。整车控制器、动力电池等沿用原有页面查询。
+- 只在对比成功后启用 `GBOS_CANARCHIVE_PRUNEENABLED` 和 `GBOS_CANSECONDS_PRUNEENABLED`。原帧使用 `POST /gbos2/telemetry/can-archive/prune-verified`，请求与 export 相同。解码明细重复调用 backfill-signals 并传 `prune=true`。仅处理超过保留期的完整分钟内的模拟数据。
+- 清理原帧时，在同一个事务内写入事件指纹和分钟定位，再删除该批本地帧。相同事件键的重传保持幂等，内容冲突继续拒绝。已有的按车辆和事件键回查接口能定位到归档历史。
+- COS 对象按内容摘要命名，重试可重复执行。发现对象损坏、该段记录变化或行数对不上时，回滚本地删除。晚到帧可以生成新的分钟对象版本。旧分钟版本的保留策略独立处理。
+- 清理以数据库实测行数、网页历史结果与重传验收为准。InnoDB 删除行后先回收可复用页。物理空间单独在维护窗口回收，恢复点和可用磁盘空间需先核对。

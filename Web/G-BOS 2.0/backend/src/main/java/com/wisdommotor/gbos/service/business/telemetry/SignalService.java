@@ -18,6 +18,7 @@ import com.wisdommotor.gbos.domain.business.telemetry.bo.TelemetrySampleBo;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Change;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Key;
 import com.wisdommotor.gbos.service.business.telemetry.archive.CanSecondPipeline;
+import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveService;
 import org.springframework.beans.factory.ObjectProvider;
 import com.wisdommotor.gbos.service.business.document.BusinessDocuments;
 import com.wisdommotor.gbos.service.business.fleet.FleetService;
@@ -55,6 +56,7 @@ public class SignalService {
     private final ProtocolRegistryService protocols;
     private final CanReceptionMapper reception;
     private final CanSecondPipeline seconds;
+    private final CanArchiveService archive;
     private final CanProtocolSnapshots snapshots;
     private final TransactionTemplate writes;
     private final boolean useSnapshots;
@@ -74,13 +76,15 @@ public class SignalService {
             ProtocolRegistryService protocols, CanReceptionMapper reception,
             CanProtocolSnapshots snapshots, PlatformTransactionManager transactions,
             @Value("${gbos.telemetry.experiment.protocol-snapshots:false}") boolean useSnapshots,
-            @Value("${gbos.telemetry.experiment.combine-event-lookup:false}") boolean combineEventLookup, ObjectProvider<CanSecondPipeline> seconds) {
+            @Value("${gbos.telemetry.experiment.combine-event-lookup:false}") boolean combineEventLookup, ObjectProvider<CanSecondPipeline> seconds,
+            ObjectProvider<CanArchiveService> archive) {
         this.mapper = mapper;
         this.documents = documents;
         this.fleet = fleet;
         this.protocols = protocols;
         this.reception = reception;
         this.seconds = seconds.getIfAvailable();
+        this.archive = archive.getIfAvailable();
         this.snapshots = snapshots;
         this.writes = new TransactionTemplate(transactions);
         this.useSnapshots = useSnapshots;
@@ -160,6 +164,7 @@ public class SignalService {
                               Set<String> events, Map<String, CanProtocolSnapshots.Snapshot> protocolSnapshots) {
         VEHICLE_LOCK.record(() -> fleet.lockForReferences(who, vehicles));
         var existing = reception.existing(who, vehicles, events);
+        var archived = reception.archivedFingerprints(who, vehicles, events);
         var raw = new ArrayList<RawFrame>();
         var facts = new ArrayList<Fact>();
         var changes = new ArrayList<Change>();
@@ -191,6 +196,12 @@ public class SignalService {
                     .putIfAbsent(event, payload);
             if (previous != null) {
                 if (!payload.equals(previous))
+                    throw new BusinessFault("CAN_EVENT_CONFLICT","同一事件键对应不同报文，原记录未覆盖");
+                continue;
+            }
+            var archivedFingerprint = archived.getOrDefault(vehicleKey, Map.of()).get(event);
+            if (archivedFingerprint != null) {
+                if (!Arrays.equals(payload.fingerprint(), archivedFingerprint))
                     throw new BusinessFault("CAN_EVENT_CONFLICT","同一事件键对应不同报文，原记录未覆盖");
                 continue;
             }
@@ -327,7 +338,12 @@ public class SignalService {
     public BusinessPageVo receptions(RequestIdentity who,BusinessQueryBo query) {
         var rows=reception.query(who,query);
         for(var row:rows) {row.put("decoded",documents.parseItems(String.valueOf(row.remove("decoded_json"))));}
-        return new BusinessPageVo(rows,reception.count(who,query),query.page(),query.pageSize());
+        long count = reception.count(who, query);
+        if (count == 0 && archive != null && reception.archivedReplayEnabled()
+                && !query.value("vehicleId").isBlank() && !query.value("eventKey").isBlank()) {
+            return archive.eventReceipt(who, query);
+        }
+        return new BusinessPageVo(rows, count, query.page(), query.pageSize());
     }
 
 }

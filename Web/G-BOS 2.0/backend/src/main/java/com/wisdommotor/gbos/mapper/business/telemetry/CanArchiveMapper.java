@@ -29,7 +29,7 @@ public class CanArchiveMapper {
                 .addValue("to", Timestamp.from(to)).addValue("limit", limit);
         return jdbc.query("""
                 SELECT event_key, vehicle_id, protocol_id, can_id, channel, recorded_at,
-                       received_at, source, data_hex, decoded_json
+                       received_at, source, data_hex, decoded_json, terminal_id
                 FROM gb2_can_frame WHERE
                 """ + SCOPE + """
                  AND source='SIMULATION' AND received_at>=:from AND received_at<:to
@@ -38,7 +38,7 @@ public class CanArchiveMapper {
                 row.getString("event_key"), row.getString("vehicle_id"), row.getString("protocol_id"),
                 row.getLong("can_id"), row.getString("channel"), row.getTimestamp("recorded_at").toInstant().toString(),
                 row.getTimestamp("received_at").toInstant().toString(), row.getString("source"),
-                HexFormat.of().parseHex(row.getString("data_hex")), row.getString("decoded_json")));
+                HexFormat.of().parseHex(row.getString("data_hex")), row.getString("decoded_json"), row.getString("terminal_id")));
     }
 
     public List<Segment> segments(RequestIdentity who, String vehicle, String protocol, Instant from, Instant to) {
@@ -52,13 +52,49 @@ public class CanArchiveMapper {
                         row.getString("sha256"), row.getInt("frame_count"), row.getInt("object_bytes")));
     }
 
+    public Segment manifest(RequestIdentity who, String vehicle, String protocol, Instant minute, boolean lock) {
+        return jdbc.query("""
+                SELECT minute_start,object_key,sha256,frame_count,object_bytes FROM gb2_can_archive WHERE
+                """ + SCOPE + " AND minute_start=:minute" + (lock ? " FOR UPDATE" : ""),
+                scope(who, vehicle, protocol).addValue("minute", Timestamp.from(minute)),
+                (row, ignored) -> new Segment(row.getTimestamp("minute_start").toInstant(), row.getString("object_key"),
+                        row.getString("sha256"), row.getInt("frame_count"), row.getInt("object_bytes")))
+                .stream().findFirst().orElse(null);
+    }
+
     public void record(RequestIdentity who, String vehicle, String protocol, Segment segment) {
         jdbc.update("""
                 INSERT INTO gb2_can_archive(tenant_id,dept_id,vehicle_id,protocol_id,minute_start,object_key,
                     sha256,frame_count,object_bytes) VALUES(:tenant,:dept,:vehicle,:protocol,:minute,:key,:sha,:frames,:bytes)
+                ON DUPLICATE KEY UPDATE object_key=VALUES(object_key),sha256=VALUES(sha256),
+                    frame_count=VALUES(frame_count),object_bytes=VALUES(object_bytes)
                 """, scope(who, vehicle, protocol).addValue("minute", Timestamp.from(segment.minute()))
                 .addValue("key", segment.key()).addValue("sha", segment.sha256()).addValue("frames", segment.frames())
                 .addValue("bytes", segment.bytes()));
+    }
+
+    public Segment eventSegment(RequestIdentity who, String vehicle, String protocol, String event) {
+        return jdbc.query("""
+                SELECT a.minute_start,a.object_key,a.sha256,a.frame_count,a.object_bytes
+                FROM gb2_can_archived_event e JOIN gb2_can_archive a
+                    ON a.tenant_id=e.tenant_id AND a.dept_id=e.dept_id AND a.vehicle_id=e.vehicle_id
+                    AND a.protocol_id=e.protocol_id AND a.minute_start=e.minute_start
+                WHERE e.tenant_id=:tenant AND e.dept_id=:dept AND e.vehicle_id=:vehicle AND e.event_key=:event
+                    AND (:protocol='' OR e.protocol_id=:protocol)
+                """, scope(who, vehicle, protocol).addValue("event", event),
+                (row, ignored) -> new Segment(row.getTimestamp(1).toInstant(), row.getString(2),
+                        row.getString(3), row.getInt(4), row.getInt(5))).stream().findFirst().orElse(null);
+    }
+
+    public void retainEventFingerprints(RequestIdentity who, String vehicle, Instant minute, List<CanArchiveFrame> frames) {
+        jdbc.batchUpdate("""
+                INSERT INTO gb2_can_archived_event(tenant_id,dept_id,vehicle_id,event_key,protocol_id,minute_start,fingerprint)
+                    VALUES(:tenant,:dept,:vehicle,:event,:protocol,:minute,:fingerprint)
+                """, frames.stream().map(frame -> scope(who, vehicle, frame.protocolId())
+                .addValue("event", frame.eventKey()).addValue("minute", Timestamp.from(minute))
+                .addValue("fingerprint", new CanReceptionMapper.Payload(frame.protocolId(), frame.canId(), frame.channel(),
+                        HexFormat.of().formatHex(frame.data()), frame.source(), Instant.parse(frame.recordedAt()),
+                        frame.terminalId()).fingerprint())).toArray(MapSqlParameterSource[]::new));
     }
 
     public int removeVerifiedFrames(RequestIdentity who, String vehicle, String protocol, List<String> events) {
