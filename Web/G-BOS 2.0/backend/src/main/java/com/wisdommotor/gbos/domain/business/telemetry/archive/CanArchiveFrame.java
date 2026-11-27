@@ -8,7 +8,7 @@ import java.util.HexFormat;
 
 /** 持久归档格式 v1，保留已解析快照，原帧以字节保存。 */
 public record CanArchiveFrame(String eventKey, String vehicleId, String protocolId, long canId, String channel,
-                              String recordedAt, String receivedAt, String source, byte[] data, String decodedJson) {
+                              String recordedAt, String receivedAt, String source, byte[] data, String decodedJson, String terminalId) {
     public Map<String, Object> receipt() {
         var row = new LinkedHashMap<String, Object>();
         row.put("_id", eventKey);

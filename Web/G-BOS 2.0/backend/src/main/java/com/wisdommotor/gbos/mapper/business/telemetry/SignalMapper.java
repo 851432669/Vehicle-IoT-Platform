@@ -191,6 +191,25 @@ public class SignalMapper {
                 new Key(row.getString(1), system, row.getTimestamp(2).toInstant().getEpochSecond()));
     }
 
+    public List<Fact> legacyMinute(String tenant, long dept, String system, String vehicle, Instant from, boolean lock) {
+        return jdbc.query("SELECT f.vehicle_id,f.event_key,f.system_name,f.recorded_at,f.source,f.values_json"
+                + " FROM gb2_signal_fact f" + where() + " ORDER BY f.recorded_at,f.event_key" + (lock ? " FOR UPDATE" : ""),
+                args(tenant, dept, system, vehicle, from, from.plusSeconds(60)),
+                (row, number) -> new Fact(row.getString(1), row.getString(2), row.getString(3),
+                        row.getTimestamp(4).toInstant(), row.getString(5), row.getString(6)));
+    }
+
+    public int removeLegacyMinute(String tenant, long dept, String system, String vehicle, Instant from) {
+        var params = args(tenant, dept, system, vehicle, from, from.plusSeconds(60));
+        int removed = jdbc.update("DELETE FROM gb2_signal_fact WHERE tenant_id=:tenant AND dept_id=:dept"
+                + " AND system_name=:system AND vehicle_id=:vehicle AND source='SIMULATION'"
+                + " AND recorded_at>=:from AND recorded_at<:to", params);
+        jdbc.update("DELETE FROM gb2_signal_legacy_second WHERE tenant_id=:tenant AND dept_id=:dept"
+                + " AND system_name=:system AND vehicle_id=:vehicle"
+                + " AND sample_second>=FLOOR(UNIX_TIMESTAMP(:from)) AND sample_second<UNIX_TIMESTAMP(:to)", params);
+        return removed;
+    }
+
     private String where() {
         return " WHERE f.tenant_id=:tenant AND f.dept_id=:dept AND f.system_name=:system AND"
                 + " (:vehicle='' OR f.vehicle_id=:vehicle) AND f.recorded_at>=:from AND"

@@ -82,14 +82,8 @@ public class CanSecondArchive {
         var contents = new TreeMap<Long, String>();
         if (previous != null) contents.putAll(read(previous));
         rows.forEach(row -> contents.put(row.key().second(), CanSecondCompression.unpack(row.payload())));
-        byte[] compressed = compress(contents.entrySet().stream().map(row -> new Archived(row.getKey(), row.getValue())).toList());
-        String sha = digest(compressed);
-        String key = "prod/telemetry-can/seconds-v1/" + part(bucket.tenant()) + "/" + bucket.department() + "/"
-                + part(bucket.vehicle()) + "/" + part(bucket.system()) + "/" + bucket.minute() + "-" + sha + ".json.zst";
-        var next = new Segment(bucket, key, sha, mask(bucket, contents),
+        var next = writeVerified(bucket, previous, contents,
                 rows.stream().map(Stored::updated).max(Instant::compareTo).orElseThrow());
-        if (previous == null || !key.equals(previous.objectKey())) storage.put(key, compressed);
-        if (!read(next).equals(contents)) throw new IllegalStateException("CAN 归档回读内容不一致");
 
         return Boolean.TRUE.equals(transactions.execute(status -> {
             // COS 写入完成后才开始此短事务，防止删除导出期间发生变化的秒记录。
@@ -100,6 +94,22 @@ public class CanSecondArchive {
             if (prune && mapper.remove(bucket) != rows.size()) throw new IllegalStateException("归档清理行数不一致");
             return true;
         }));
+    }
+
+    boolean pruningEnabled() {
+        return prune;
+    }
+
+    Segment writeVerified(Bucket bucket, Segment previous, TreeMap<Long, String> contents, Instant updated) {
+        byte[] compressed = compress(contents.entrySet().stream().map(row -> new Archived(row.getKey(), row.getValue())).toList());
+        String sha = digest(compressed);
+        String key = "prod/telemetry-can/seconds-v1/" + part(bucket.tenant()) + "/" + bucket.department() + "/"
+                + part(bucket.vehicle()) + "/" + part(bucket.system()) + "/" + bucket.minute() + "-" + sha + ".json.zst";
+        var next = new Segment(bucket, key, sha, mask(bucket, contents),
+                updated);
+        if (previous == null || !key.equals(previous.objectKey())) storage.put(key, compressed);
+        if (!read(next).equals(contents)) throw new IllegalStateException("CAN 归档回读内容不一致");
+        return next;
     }
 
     public TreeMap<Long, String> read(Segment segment) {

@@ -48,4 +48,10 @@ public class CanArchiveController {
     public R<Integer> prune(@Valid @RequestBody Window window) {
         return R.ok(archive.prunePilot(RequestIdentity.current(), window.vehicleId(), window.protocolId(), window.minute()));
     }
+    @PostMapping("/prune-verified")
+    @SaCheckRole(TenantConstants.SUPER_ADMIN_ROLE_KEY)
+    public R<Integer> pruneVerified(@Valid @RequestBody Window window) {
+        return R.ok(archive.pruneVerified(RequestIdentity.current(), window.vehicleId(), window.protocolId(), window.minute()));
+    }
+
 }
