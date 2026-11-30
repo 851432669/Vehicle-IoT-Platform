@@ -5,8 +5,11 @@ import com.wisdommotor.gbos.domain.business.telemetry.bo.TelemetrySampleBo;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.sql.*;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -144,8 +147,20 @@ public class TelemetryMapper {
 
     public record MileageTrendRow(
             String vehicleId, java.time.LocalDate businessDate,
-            java.math.BigDecimal dashboardMileage, java.math.BigDecimal gpsMileage) {}
-    /** 数据库窗口聚合相邻有效点，按北京自然日返回仪表和GPS里程，不把原始点载入应用。 */
+            java.math.BigDecimal dashboardMileage, java.math.BigDecimal gpsMileage,
+            boolean dashboardObserved, boolean gpsObserved) {}
+    private record MileagePoint(
+            LocalDate businessDate, Instant recordedAt, String eventKey,
+            BigDecimal mileage, Double longitude, Double latitude) {}
+
+    private static final class MileageAcc {
+        BigDecimal dashboard = BigDecimal.ZERO;
+        double gpsMeters = 0.0;
+        boolean dashboardObserved;
+        boolean gpsObserved;
+    }
+
+    /** 按租户与授权车辆单趟读取有效定位并在应用侧按车分拣计算仪表与GPS里程，避免数据库CTE窗口排序放大开销。 */
     public List<MileageTrendRow> mileageTrend(
             String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
         if (vehicles.isEmpty()) return List.of();
@@ -154,51 +169,102 @@ public class TelemetryMapper {
                         .addValue("vehicles", vehicles)
                         .addValue("from", Timestamp.from(from))
                         .addValue("to", Timestamp.from(to));
-        return jdbc.query(
+        Map<String, List<MileagePoint>> byVehicle = jdbc.query(
                 """
-                WITH valid_points AS (
-                    SELECT vehicle_id,event_key,recorded_at,mileage,longitude,latitude,
-                           DATE(recorded_at) AS business_date
-                    FROM gb2_telemetry
-                    WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
-                      AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
-                ), adjacent AS (
-                    SELECT *,
-                           LAG(recorded_at) OVER (PARTITION BY vehicle_id ORDER BY recorded_at,event_key) AS previous_at,
-                           LAG(mileage) OVER (PARTITION BY vehicle_id ORDER BY recorded_at,event_key) AS previous_mileage,
-                           LAG(longitude) OVER (PARTITION BY vehicle_id ORDER BY recorded_at,event_key) AS previous_longitude,
-                           LAG(latitude) OVER (PARTITION BY vehicle_id ORDER BY recorded_at,event_key) AS previous_latitude
-                    FROM valid_points
-                ), deltas AS (
-                    SELECT vehicle_id,business_date,
-                           CASE WHEN previous_mileage IS NOT NULL AND mileage IS NOT NULL
-                                     AND DATE(previous_at)=business_date AND recorded_at>previous_at
-                                     AND mileage>previous_mileage
-                                THEN mileage-previous_mileage ELSE 0 END AS dashboard_delta,
-                           CASE WHEN previous_at IS NOT NULL AND DATE(previous_at)=business_date
-                                     AND recorded_at>previous_at
-                                     AND TIMESTAMPDIFF(SECOND,previous_at,recorded_at)<=300
-                                THEN 6371000*2*ASIN(LEAST(1,SQRT(
-                                     POWER(SIN(RADIANS(latitude-previous_latitude)/2),2)
-                                     +COS(RADIANS(previous_latitude))*COS(RADIANS(latitude))
-                                     *POWER(SIN(RADIANS(longitude-previous_longitude)/2),2))))
-                                ELSE 0 END AS gps_delta
-                    FROM adjacent
-                )
-                SELECT vehicle_id,business_date,
-                       SUM(dashboard_delta) AS dashboard_mileage,
-                       SUM(gps_delta)/1000 AS gps_mileage
-                FROM deltas
-                GROUP BY vehicle_id,business_date
-                ORDER BY business_date,vehicle_id
+                SELECT vehicle_id, DATE(recorded_at) AS business_date,
+                       recorded_at, event_key, mileage, longitude, latitude
+                FROM gb2_telemetry
+                WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
+                  AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
                 """,
                 args,
-                (result, index) ->
+                rs -> {
+                    Map<String, List<MileagePoint>> grouped = new HashMap<>();
+                    while (rs.next()) {
+                        String vid = rs.getString("vehicle_id");
+                        LocalDate businessDate = rs.getDate("business_date").toLocalDate();
+                        Instant recordedAt = rs.getTimestamp("recorded_at").toInstant();
+                        String eventKey = rs.getString("event_key");
+                        BigDecimal mileage = rs.getBigDecimal("mileage");
+                        Double lon = nullableDouble(rs.getObject("longitude"));
+                        Double lat = nullableDouble(rs.getObject("latitude"));
+                        grouped.computeIfAbsent(vid, ignored -> new ArrayList<>())
+                                .add(new MileagePoint(businessDate, recordedAt, eventKey, mileage, lon, lat));
+                    }
+                    return grouped;
+                });
+        if (byVehicle == null || byVehicle.isEmpty()) return List.of();
+
+        Comparator<MileagePoint> pointOrder =
+                Comparator.comparing(MileagePoint::recordedAt).thenComparing(MileagePoint::eventKey);
+        var aggregated = new TreeMap<LocalDate, TreeMap<String, MileageAcc>>();
+        for (var entry : byVehicle.entrySet()) {
+            String vehicleId = entry.getKey();
+            var points = entry.getValue();
+            points.sort(pointOrder);
+            MileagePoint previous = null;
+            for (var current : points) {
+                var acc =
+                        aggregated
+                                .computeIfAbsent(current.businessDate(), ignored -> new TreeMap<>())
+                                .computeIfAbsent(vehicleId, ignored -> new MileageAcc());
+                if (previous != null
+                        && previous.businessDate().equals(current.businessDate())
+                        && current.recordedAt().isAfter(previous.recordedAt())) {
+                    if (previous.mileage() != null
+                            && current.mileage() != null
+                            && current.mileage().compareTo(previous.mileage()) >= 0) {
+                        acc.dashboardObserved = true;
+                        acc.dashboard = acc.dashboard.add(current.mileage().subtract(previous.mileage()));
+                    }
+                    if (previous.longitude() != null
+                            && previous.latitude() != null
+                            && current.longitude() != null
+                            && current.latitude() != null
+                            && ChronoUnit.SECONDS.between(previous.recordedAt(), current.recordedAt()) <= 300) {
+                        acc.gpsObserved = true;
+                        acc.gpsMeters +=
+                                haversineMeters(
+                                        previous.latitude(),
+                                        previous.longitude(),
+                                        current.latitude(),
+                                        current.longitude());
+                    }
+                }
+                previous = current;
+            }
+        }
+        var rows = new ArrayList<MileageTrendRow>();
+        for (var dateEntry : aggregated.entrySet()) {
+            LocalDate businessDate = dateEntry.getKey();
+            for (var vehicleEntry : dateEntry.getValue().entrySet()) {
+                var acc = vehicleEntry.getValue();
+                rows.add(
                         new MileageTrendRow(
-                                result.getString("vehicle_id"),
-                                result.getDate("business_date").toLocalDate(),
-                                result.getBigDecimal("dashboard_mileage"),
-                                result.getBigDecimal("gps_mileage")));
+                                vehicleEntry.getKey(),
+                                businessDate,
+                                acc.dashboard,
+                                BigDecimal.valueOf(acc.gpsMeters / 1000.0),
+                                acc.dashboardObserved, acc.gpsObserved));
+            }
+        }
+        return rows;
+    }
+
+    private static Double nullableDouble(Object value) {
+        return value instanceof Number n ? n.doubleValue() : null;
+    }
+
+    private static double haversineMeters(double lat1, double lon1, double lat2, double lon2) {
+        double dLat = Math.toRadians(lat2 - lat1) / 2.0;
+        double dLon = Math.toRadians(lon2 - lon1) / 2.0;
+        double a =
+                Math.sin(dLat) * Math.sin(dLat)
+                        + Math.cos(Math.toRadians(lat1))
+                                * Math.cos(Math.toRadians(lat2))
+                                * Math.sin(dLon)
+                                * Math.sin(dLon);
+        return 6371000.0 * 2.0 * Math.asin(Math.min(1.0, Math.sqrt(a)));
     }
 
     /** 按租户与授权车辆聚合区间速度分布、工况点位和SOC极值，不拉取原始遥测进内存。 */

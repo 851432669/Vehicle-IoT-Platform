@@ -37,4 +37,11 @@ public class AlarmEventController {
     public R<BusinessPageVo> query(@RequestBody BusinessQueryBo query) {
         return R.ok(service.query(RequestIdentity.current(), query));
     }
+
+    /** 从事件标识读取告警证据。 */
+    @GetMapping("/{id}")
+    @SaCheckPermission("gbos2:alarm:list")
+    public R<java.util.Map<String, Object>> detail(@PathVariable String id) {
+        return R.ok(service.detail(RequestIdentity.current(), id));
+    }
 }

@@ -20,6 +20,22 @@ public interface FleetMapper {
     List<java.util.Map<String, Object>> activeBindingsForScope(
             @Param("tenant") String tenant, @Param("dept") Long dept, @Param("now") Instant now);
 
+    /** 精确查询当前组织的车牌、VIN、车辆 ID 或生效终端号；最多两行即可判断歧义。 */
+    @Select("""
+            SELECT v.id,v.tenant_id,v.dept_id,v.vin,v.plate_no,v.energy_type,v.version
+              FROM gb2_vehicle v
+             WHERE v.tenant_id=#{tenant} AND v.dept_id=#{dept}
+               AND (LOWER(v.id)=#{identifier} OR LOWER(v.vin)=#{identifier} OR LOWER(v.plate_no)=#{identifier}
+                    OR EXISTS (SELECT 1 FROM gb2_binding b JOIN gb2_terminal t
+                                ON t.id=b.terminal_id AND t.tenant_id=b.tenant_id AND t.dept_id=b.dept_id
+                               WHERE b.tenant_id=v.tenant_id AND b.dept_id=v.dept_id AND b.vehicle_id=v.id
+                                 AND b.starts_at<=#{now} AND (b.ends_at IS NULL OR b.ends_at>#{now})
+                                 AND LOWER(t.terminal_no)=#{identifier}))
+             ORDER BY v.id LIMIT 2
+            """)
+    List<Vehicle> resolveIdentifier(@Param("tenant") String tenant, @Param("dept") Long dept,
+                                    @Param("identifier") String identifier, @Param("now") Instant now);
+
     /** 组织显示名只能读取当前租户已授权组织。 */
     @Select(
             "SELECT dept_name FROM sys_dept WHERE tenant_id=#{tenant} AND dept_id=#{dept} AND"
