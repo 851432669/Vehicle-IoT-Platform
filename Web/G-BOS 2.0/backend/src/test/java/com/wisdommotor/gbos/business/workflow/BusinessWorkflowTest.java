@@ -884,4 +884,147 @@ public class BusinessWorkflowTest {
         for (var node : json.readTree(input)) if (node.equals(candidate)) return true;
         return false;
     }
+    /** 图文体检报告聚合里程、速度分布、高频故障码与智能建议，且按租户严格隔离。 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void vehicleProfileReportAggregatesAndIsolatesTenants() {
+        String vehicle = vehicle();
+        telemetry.ingest(
+                a,
+                List.of(
+                        new TelemetrySampleBo(
+                                "vp-1",
+                                vehicle,
+                                START.plusSeconds(10),
+                                118.1,
+                                24.4,
+                                45.0,
+                                80.0,
+                                BigDecimal.valueOf(10),
+                                BigDecimal.valueOf(10),
+                                BigDecimal.ZERO,
+                                true,
+                                false,
+                                24.0,
+                                24.0,
+                                true,
+                                false,
+                                "SIMULATION",
+                                Map.of()),
+                        new TelemetrySampleBo(
+                                "vp-2",
+                                vehicle,
+                                START.plusSeconds(70),
+                                118.2,
+                                24.5,
+                                85.0,
+                                78.0,
+                                BigDecimal.valueOf(25),
+                                BigDecimal.valueOf(12),
+                                BigDecimal.ZERO,
+                                true,
+                                false,
+                                24.0,
+                                24.0,
+                                true,
+                                false,
+                                "SIMULATION",
+                                Map.of())));
+        events.ingest(
+                a,
+                new AlarmEventBo(
+                        "vp-fault-1",
+                        vehicle,
+                        START.plusSeconds(30),
+                        START.plusSeconds(90),
+                        "驱动电机故障",
+                        2,
+                        85.0,
+                        "驱动电机过温预警",
+                        "SIMULATION",
+                        "高",
+                        "00044"));
+
+        var profile = reports.vehicleProfile(a, query(Map.of("vehicleId", vehicle)));
+        var summary = (Map<String, Object>) profile.get("summary");
+        assertEquals(15.0, ((Number) summary.get("totalMileage")).doubleValue(), 0.01);
+        assertEquals(85.0, ((Number) summary.get("maxSpeed")).doubleValue(), 0.01);
+        assertEquals(1L, ((Number) summary.get("totalFaults")).longValue());
+        var faultCodes = (List<Map<String, Object>>) profile.get("faultCodes");
+        assertEquals(1, faultCodes.size());
+        assertEquals("00044", faultCodes.getFirst().get("faultCode"));
+        assertFalse(((List<?>) profile.get("highlights")).isEmpty());
+        assertFalse(((List<?>) profile.get("suggestions")).isEmpty());
+        assertEquals(24, ((List<?>) profile.get("hourlyProfile")).size());
+        assertEquals(1, ((List<?>) profile.get("vehicleRanking")).size());
+        var prediction = (Map<String, Object>) profile.get("prediction");
+        assertEquals(7, ((List<?>) prediction.get("next7DaysMileage")).size());
+        assertTrue(((Number) summary.get("healthScore")).intValue() > 0);
+
+        String secondVehicle = vehicle();
+        signals.normalized(
+                a,
+                List.of(
+                        new TelemetrySampleBo(
+                                "sig-v1-1",
+                                vehicle,
+                                START.plusSeconds(10),
+                                118.1,
+                                24.4,
+                                45.0,
+                                80.0,
+                                BigDecimal.valueOf(10),
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                true,
+                                false,
+                                24.0,
+                                24.0,
+                                true,
+                                false,
+                                "SIMULATION",
+                                Map.of("vehicleControlUnit", Map.of("电池电压(V)", 540.2, "DC/DC 状态", "工作"))),
+                        new TelemetrySampleBo(
+                                "sig-v1-2",
+                                vehicle,
+                                START.plusSeconds(70),
+                                118.2,
+                                24.5,
+                                60.0,
+                                78.0,
+                                BigDecimal.valueOf(12),
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                true,
+                                false,
+                                24.0,
+                                24.0,
+                                true,
+                                false,
+                                "SIMULATION",
+                                Map.of("vehicleControlUnit", Map.of("电池电压(V)", 536.8, "DC/DC 状态", "待机")))),
+                false);
+        var multiReport =
+                reports.vehicleProfile(
+                        a,
+                        query(
+                                Map.of(
+                                        "vehicleIds",
+                                        vehicle + "," + secondVehicle,
+                                        "subsystem",
+                                        "vehicleControlUnit",
+                                        "signalField",
+                                        "电池电压(V)")));
+        assertEquals(2, ((Number) multiReport.get("vehicleCount")).intValue());
+        var sub = (Map<String, Object>) multiReport.get("subsystemAnalysis");
+        assertEquals("vehicleControlUnit", sub.get("system"));
+        assertTrue(((Number) sub.get("sampleCount")).intValue() >= 2);
+        var focused = (Map<String, Object>) sub.get("focusedSignal");
+        assertEquals("电池电压(V)", focused.get("field"));
+
+        var isolated = reports.vehicleProfile(b, query(Map.of("vehicleId", vehicle)));
+        assertEquals(0, ((Number) isolated.get("vehicleCount")).intValue());
+        var isolatedSummary = (Map<String, Object>) isolated.get("summary");
+        assertEquals(0L, ((Number) isolatedSummary.get("totalPoints")).longValue());
+    }
 }
