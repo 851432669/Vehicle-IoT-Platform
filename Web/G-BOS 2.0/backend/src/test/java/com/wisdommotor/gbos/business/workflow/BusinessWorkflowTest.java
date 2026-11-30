@@ -372,7 +372,7 @@ public class BusinessWorkflowTest {
         String other = String.valueOf(assets.vehicle(a, null,
                 change(Map.of("车牌号", "报告范围外", "能源类型", "纯电动"))).get("_id"));
         Instant start = Instant.parse("2026-11-11T00:00:00Z");
-        var db = new org.springframework.jdbc.core.JdbcTemplate(source);
+        var db = new JdbcTemplate(source);
         insertReportSignal(db, selected.get(0), start.plusSeconds(1), "该值不会入样", 2);
         insertReportSignal(db, selected.get(0), start.plusSeconds(2), "停止", 0);
         insertReportSignal(db, selected.get(1), start.plusSeconds(3), "运行", 1);
@@ -382,7 +382,7 @@ public class BusinessWorkflowTest {
         for (int i = 0; i < 201; i++) insertReportSignal(db, other, start.plusSeconds(1000 + i), "范围外", 3);
         insertReportSignal(db, selected.get(8), start.plusSeconds(1800), "窗口结束", 3);
 
-        var profile = reports.vehicleProfile(a, query(Map.of(
+        var profile = reports.vehicleProfile(a, new BusinessQueryBo(1, 20, Map.of(
                 "vehicleIds", String.join(",", selected), "subsystem", "vehicleControlUnit",
                 "from", start.toString(), "to", start.plusSeconds(1800).toString())));
         var analysis = (Map<?, ?>) profile.get("subsystemAnalysis");
@@ -402,7 +402,7 @@ public class BusinessWorkflowTest {
                 numericState.get("topValues"));
     }
 
-    private void insertReportSignal(org.springframework.jdbc.core.JdbcTemplate db, String vehicle,
+    private void insertReportSignal(JdbcTemplate db, String vehicle,
                                     Instant at, String state, int gear) {
         db.update("""
                 INSERT INTO gb2_signal_fact(tenant_id,dept_id,vehicle_id,event_key,system_name,recorded_at,source,values_json)
