@@ -17,6 +17,7 @@ test('release contains immutable images, verifiable content and no private files
    const [digest,file]=line.split('  ');assert.equal(createHash('sha256').update(await fs.readFile(path.join(output,file))).digest('hex'),digest);
   }
   assert.match(await fs.readFile(path.join(output,'images.env'),'utf8'),/@sha256:/);
+  assert.match(await fs.readFile(path.join(output,'migrations','V024__direct_messages.sql'),'utf8'),/CREATE TABLE IF NOT EXISTS gb2_direct_message/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
 /** 生产HTTPS必须启用多路复用和会话复用，且只对指纹静态资源设置长期缓存。 */

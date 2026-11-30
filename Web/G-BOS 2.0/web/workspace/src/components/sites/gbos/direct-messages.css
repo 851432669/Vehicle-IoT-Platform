@@ -1,0 +1,106 @@
+.direct-message-trigger {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.direct-message-trigger:hover, .direct-message-trigger:focus-visible { background: #dce5ec; color: #16334a; }
+.direct-message-trigger span {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  min-width: 16px;
+  padding: 2px 4px;
+  border-radius: 10px;
+  font: 650 10px/1.2 system-ui;
+  background: #a53626;
+  color: white;
+}
+.direct-message-dialog {
+  width: min(780px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid #d8e0e6;
+  border-radius: 14px;
+  background: #fff;
+  color: #182b3b;
+  box-shadow: 0 14px 56px #112b4040;
+}
+.direct-message-dialog::backdrop { background: #1627397a; }
+.direct-message-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e1e8ed;
+}
+.direct-message-header h2 { margin: 0; font-size: 17px; }
+.direct-message-header button, .direct-message-older {
+  border: 0;
+  border-radius: 6px;
+  padding: 6px;
+  background: #eef3f7;
+  color: #16364e;
+  cursor: pointer;
+}
+.direct-message-content { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: min(530px, calc(100dvh - 95px)); }
+.direct-message-contacts { overflow: auto; padding: 12px; background: #f5f8fa; border-right: 1px solid #e1e8ed; }
+.direct-message-search { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid #ccd9e2; border-radius: 7px; background: white; }
+.direct-message-search input { width: 100%; padding: 3px 0; border: 0; background: none; }
+.direct-message-contacts > button {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  width: 100%;
+  padding: 9px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.direct-message-contacts > button[aria-pressed="true"] { background: #dbeaf5; }
+.direct-message-contacts button strong, .direct-message-contacts button small { display: block; overflow-wrap: anywhere; }
+.direct-message-contacts button small, .direct-message-muted, .direct-message-thread time { color: #546779; }
+.direct-message-contacts button b { padding: 2px 6px; border-radius: 10px; background: #245779; color: white; font-size: 11px; }
+.direct-message-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.direct-message-peer { padding: 10px 16px; border-bottom: 1px solid #e1e8ed; font-weight: 650; }
+.direct-message-thread { flex: 1; overflow: auto; padding: 12px 16px; }
+.direct-message-thread article { display: flex; flex-direction: column; align-items: flex-start; margin: 8px 0; }
+.direct-message-thread article.is-mine { align-items: flex-end; }
+.direct-message-thread time { font-size: 11px; }
+.direct-message-thread article p, .direct-message-report {
+  margin: 3px 0 0;
+  padding: 8px 10px;
+  max-width: 85%;
+  border: 0;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #edf2f6;
+  color: inherit;
+}
+.direct-message-thread .is-mine p, .direct-message-thread .is-mine button { background: #dcecf8; }
+.direct-message-attachment, .direct-message-report { display: inline-flex; align-items: center; gap: 6px; }
+.direct-message-compose { display: flex; gap: 8px; padding: 10px 14px; align-items: center; border-top: 1px solid #e1e8ed; }
+.direct-message-compose textarea { flex: 1; min-width: 0; resize: vertical; max-height: 100px; padding: 8px; border: 1px solid #ccd9e2; border-radius: 7px; font: inherit; }
+.direct-message-compose button { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.direct-message-attachment { flex: 1; font-size: 13px; }
+.direct-message-empty { margin: auto; color: #546779; }
+.direct-message-error { margin: 6px 14px; color: #9d291f; }
+@media (max-width: 580px) {
+  .direct-message-content { grid-template-columns: minmax(96px, 32%) minmax(0, 1fr); }
+  .direct-message-contacts { padding: 5px; }
+  .direct-message-search { padding: 4px; }
+  .direct-message-search svg { display: none; }
+  .direct-message-thread, .direct-message-compose { padding-inline: 8px; }
+}

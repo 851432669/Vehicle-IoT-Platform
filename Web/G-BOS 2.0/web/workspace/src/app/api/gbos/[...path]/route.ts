@@ -58,16 +58,20 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
         } else body = text;
       } else body = bytes;
     }
+    const messageEvents = endpoint === "/gbos2/messages/events";
+    if (messageEvents) headers.set("Accept", "text/event-stream");
     const timeout =
+      endpoint.startsWith("/gbos2/messages/shared-reports/") ||
       endpoint === "/gbos2/telemetry/ingest" ||
       endpoint === "/gbos2/telemetry/can-frames" ||
       endpoint.startsWith("/gbos2/reports/")
         ? 60_000
         : 30_000;
-    const response = await fetch(upstream.replace(/\/$/, "") + endpoint + request.nextUrl.search, { method: request.method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeout) });
+    const response = await fetch(upstream.replace(/\/$/, "") + endpoint + request.nextUrl.search, { method: request.method, headers, body, cache: "no-store", redirect: "manual", signal: messageEvents ? AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout) });
     const resultHeaders = new Headers();
     for (const name of ["content-type", "content-disposition", "content-range", "accept-ranges", "x-content-type-options"]) { const value = response.headers.get(name); if (value) resultHeaders.set(name, value); }
     resultHeaders.set("Cache-Control", "no-store");
+    if (messageEvents) resultHeaders.set("X-Accel-Buffering", "no");
     let result: NextResponse;
     const encryptedKey = response.headers.get("encrypt-key");
     if (encryptedKey || response.headers.get("content-type")?.includes("json") || endpoint === "/auth/login") {

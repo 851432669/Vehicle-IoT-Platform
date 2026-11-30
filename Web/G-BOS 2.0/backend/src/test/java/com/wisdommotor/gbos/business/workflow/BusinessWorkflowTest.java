@@ -1046,6 +1046,13 @@ public class BusinessWorkflowTest {
         var focused = (Map<String, Object>) sub.get("focusedSignal");
         assertEquals("电池电压(V)", focused.get("field"));
 
+        var prepared = reports.profileShareFilters(a, Map.of("from", "2026-10-28", "to", "2026-10-28",
+                "vehicleIds", vehicle, "subsystem", "vehicleControlUnit"));
+        assertEquals(vehicle, prepared.get("vehicleIds"));
+        assertEquals(vehicle, reports.sharedVehicleProfile(a, prepared).get("vehicleId"));
+        assertThrows(BusinessFault.class, () -> reports.sharedVehicleProfile(b, prepared));
+        assertThrows(BusinessFault.class, () -> reports.profileShareFilters(b, prepared));
+
         var isolated = reports.vehicleProfile(b, query(Map.of("vehicleId", vehicle)));
         assertEquals(0, ((Number) isolated.get("vehicleCount")).intValue());
         var isolatedSummary = (Map<String, Object>) isolated.get("summary");

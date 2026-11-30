@@ -2,7 +2,10 @@ package com.wisdommotor.gbos.architecture;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
+
+import com.wisdommotor.gbos.controller.business.messaging.DirectMessageController;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -21,7 +24,7 @@ class MvcBoundaryTest {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
         var controllers = scanner.findCandidateComponents("com.wisdommotor.gbos.controller.business");
-        assertEquals(14, controllers.size(), "全部业务控制器必须纳入架构检查");
+        assertEquals(15, controllers.size(), "全部业务控制器必须纳入架构检查");
         for (var definition : controllers) {
             var controller = Class.forName(definition.getBeanClassName());
             for (var field : controller.getDeclaredFields()) {
@@ -29,7 +32,10 @@ class MvcBoundaryTest {
             }
             for (var method : controller.getDeclaredMethods()) {
                 if (!AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class)) continue;
-                assertNotNull(method.getAnnotation(SaCheckPermission.class), method.toString());
+                boolean personalMessage = controller == DirectMessageController.class
+                        && !method.getName().equals("share") && !method.getName().equals("openReport");
+                if (personalMessage) assertNotNull(controller.getAnnotation(SaCheckLogin.class), method.toString());
+                else assertNotNull(method.getAnnotation(SaCheckPermission.class), method.toString());
                 assertFalse(
                         method.getGenericReturnType().getTypeName().contains(".service."),
                         method.toString());
