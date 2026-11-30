@@ -565,6 +565,7 @@ export function VehicleVisualReportModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             scope: rep.scope,
+            vehicleIds: selectedIds.length ? selectedIds : rep.vehicleRanking?.map(vehicle => vehicle.vehicleId),
             vehicleCount: rep.vehicleCount,
             forceRefresh,
             from: rep.from,
@@ -602,7 +603,7 @@ export function VehicleVisualReportModal({
         if (!signal?.aborted) setAiLoading(false);
       }
     },
-    [],
+    [selectedIds],
   );
 
   const fetchEnrichments = useCallback(

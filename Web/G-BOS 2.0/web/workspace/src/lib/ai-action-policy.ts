@@ -16,6 +16,10 @@ export function hasPermission(identity: AccountIdentity, permission?: string): b
   return list.some(v => v === "*:*:*" || v === "*" || v === permission);
 }
 
+export function canManageAiKnowledge(identity: AccountIdentity): boolean {
+  return accessLevel(identity) === "admin" && hasPermission(identity, "gbos2:maintenance:write");
+}
+
 /**
  * 两档可交互写操作策略表：
  * - 第一档 (auto)：低风险、仅本人视图或可随时撤销的更改，说完即刻生效；

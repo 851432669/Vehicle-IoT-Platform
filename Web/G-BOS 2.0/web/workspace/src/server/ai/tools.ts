@@ -106,7 +106,7 @@ export interface PendingConfirmation {
   items?: BatchAlarmItem[];
   target: AlarmTargetState;
   reason: string;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "executing" | "approved" | "rejected" | "failed";
   resultMessage?: string;
 }
 

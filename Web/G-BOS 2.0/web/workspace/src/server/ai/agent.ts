@@ -31,7 +31,7 @@ import {
   type ToolContext,
   type ToolExecutionResult,
 } from "./tools";
-import { getLlmConfig, isLocalOllamaUrl, probeLocalOllamaTier, type LlmOwner, type LlmRuntimeConfig } from "./llm-config";
+import { modelFetch, getLlmConfig, isLocalOllamaUrl, probeLocalOllamaTier, type LlmOwner, type LlmRuntimeConfig } from "./llm-config";
 import { knowledgeStats, type KnowledgeCategory, type KnowledgeHit } from "./rag";
 import type { SessionWorkingContext, StoredTokenUsage } from "./session-store";
 
@@ -687,7 +687,7 @@ export async function compactSessionTurns(
     .join("\n");
 
   try {
-    const res = await fetch(`${llm.baseUrl}/chat/completions`, {
+    const res = await modelFetch(llm.baseUrl, "/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${llm.apiKey}`,
@@ -804,7 +804,7 @@ async function callLlmStreamRound(
 ): Promise<StreamedLlmMessage> {
   const timeoutMs = isLocalOllamaUrl(llm.baseUrl) ? 90_000 : 45_000;
   const doFetch = (withUsageOption: boolean) =>
-    fetch(`${llm.baseUrl}/chat/completions`, {
+    modelFetch(llm.baseUrl, "/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${llm.apiKey}`,

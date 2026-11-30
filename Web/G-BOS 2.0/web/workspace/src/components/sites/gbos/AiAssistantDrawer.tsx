@@ -395,13 +395,8 @@ function ConfirmationCard({
           confirmationId: item.id,
           ...(isAlarmKind
             ? {
-                alarmId: item.alarmId,
-                expectedVersion: item.expectedVersion,
-                items: item.items,
                 target,
                 reason,
-                vehicleName: item.vehicleName,
-                alarmType: item.alarmType,
                 saveToKnowledge: decision === "approve" ? saveToKnowledge : false,
                 solutionNote: solutionNote.trim() || reason.trim(),
               }
@@ -436,6 +431,8 @@ function ConfirmationCard({
               : "第二档 · 待确认执行"
             : item.status === "approved"
               ? "已确认生效"
+              : item.status === "executing" ? "正在执行"
+              : item.status === "failed" ? "请核查执行结果"
               : "已取消"}
         </span>
       </div>
@@ -591,6 +588,7 @@ export function AiAssistantDrawer({
 
   // 自定义知识上传面板状态
   const [customDocs, setCustomDocs] = useState<KnowledgeDoc[]>([]);
+  const [knowledgeWritable, setKnowledgeWritable] = useState(false);
   const [kbTitle, setKbTitle] = useState("");
   const [kbContent, setKbContent] = useState("");
   const [kbBusy, setKbBusy] = useState(false);
@@ -664,10 +662,11 @@ export function AiAssistantDrawer({
     }
     if (kbRes?.ok && !signal?.aborted) {
       const payload = (await kbRes.json()) as {
-        data?: { customDocs?: KnowledgeDoc[]; stats?: { total?: number } };
+        data?: { writable?: boolean; customDocs?: KnowledgeDoc[]; stats?: { total?: number } };
       };
       if (payload?.data) {
         setCustomDocs(payload.data.customDocs || []);
+        setKnowledgeWritable(payload.data.writable === true);
       }
     }
   }, []);
@@ -1544,7 +1543,7 @@ export function AiAssistantDrawer({
             />
             {kbNotice && <p className="ai-llm-notice is-ok">{kbNotice}</p>}
             <div className="ai-llm-actions">
-              <button type="button" className="is-primary" onClick={() => void handleUploadKnowledge()} disabled={kbBusy || !kbContent.trim()}>
+              <button type="button" className="is-primary" onClick={() => void handleUploadKnowledge()} disabled={!knowledgeWritable || kbBusy || !kbContent.trim()}>
                 {kbBusy ? "入库中…" : "切片写入 RAG 知识库"}
               </button>
             </div>
@@ -1553,9 +1552,9 @@ export function AiAssistantDrawer({
                 {customDocs.slice(0, 8).map(doc => (
                   <div key={doc.id}>
                     <span>{doc.title}</span>
-                    <button type="button" onClick={() => void handleDeleteKnowledge(doc.id)} title="删除该切片">
+                    {knowledgeWritable && <button type="button" onClick={() => void handleDeleteKnowledge(doc.id)} title="删除该切片">
                       <Trash2 size={12} />
-                    </button>
+                    </button>}
                   </div>
                 ))}
               </div>

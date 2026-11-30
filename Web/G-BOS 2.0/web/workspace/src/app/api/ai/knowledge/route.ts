@@ -1,3 +1,4 @@
+import { canManageAiKnowledge } from "@/lib/ai-action-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { requestIdentity } from "@/server/auth/access";
 import {
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
       {
         code: 200,
         data: {
+          writable: canManageAiKnowledge(identity),
           stats: knowledgeStats(tenantId),
           customDocs: listCustomKnowledgeDocs(tenantId).slice(0, 60),
         },
@@ -47,6 +49,10 @@ export async function POST(request: NextRequest) {
     identity = await requestIdentity(request);
   } catch {
     return NextResponse.json({ code: 401, message: "登录已失效" }, { status: 401 });
+  }
+
+  if (!canManageAiKnowledge(identity)) {
+    return NextResponse.json({ code: 403, message: "当前账号没有管理共享知识库权限" }, { status: 403 });
   }
 
   let body: { title?: string; source?: string; category?: KnowledgeCategory; content?: string };
@@ -99,6 +105,10 @@ export async function DELETE(request: NextRequest) {
     identity = await requestIdentity(request);
   } catch {
     return NextResponse.json({ code: 401, message: "登录已失效" }, { status: 401 });
+  }
+
+  if (!canManageAiKnowledge(identity)) {
+    return NextResponse.json({ code: 403, message: "当前账号没有管理共享知识库权限" }, { status: 403 });
   }
 
   const key = request.nextUrl.searchParams.get("id") || "";

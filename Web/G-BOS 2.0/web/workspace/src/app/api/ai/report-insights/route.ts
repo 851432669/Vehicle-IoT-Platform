@@ -32,6 +32,12 @@ export async function POST(request: NextRequest) {
       tenantId: String(identity.user.tenantId),
       userId: String(identity.user.userId),
       isAdmin: accessLevel(identity) === "admin",
+    }, {
+      tenantId: String(identity.user.tenantId),
+      deptId: String(identity.user.deptId),
+      userId: String(identity.user.userId),
+      permissions: (identity.permissions || []).slice().sort(),
+      roles: (identity.user.roles || []).filter(role => role.status === "0").map(role => role.roleKey).sort(),
     });
     return NextResponse.json({ code: 200, data: insights }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {

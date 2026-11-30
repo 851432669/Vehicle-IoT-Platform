@@ -81,10 +81,6 @@ export const PROVIDER_PRESETS = [
   },
 ] as const;
 
-export function isLocalOllamaUrl(url: string): boolean {
-  return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):11434(\/|$)/i.test(url.trim());
-}
-
 function normalizeBaseUrl(raw: string): string {
   let cleaned = raw
     .trim()
@@ -96,6 +92,47 @@ function normalizeBaseUrl(raw: string): string {
     cleaned = `https://${maasBare[1]}/compatible-mode/v1`;
   }
   return cleaned;
+}
+
+function parseBaseUrl(raw: string): string | null {
+  try {
+    const url = new URL(normalizeBaseUrl(raw));
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null;
+    return url.href.replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
+function localOllamaUrl(): string | null {
+  const configured = process.env.GBOS2_AI_OLLAMA_URL;
+  return configured
+    ? parseBaseUrl(configured)
+    : process.env.NODE_ENV === "production" ? null : "http://127.0.0.1:11434/v1";
+}
+
+export function isLocalOllamaUrl(url: string): boolean {
+  const base = parseBaseUrl(url);
+  return base !== null && base === localOllamaUrl();
+}
+
+export function allowedModelBaseUrl(raw: string): string | null {
+  const base = parseBaseUrl(raw);
+  if (!base) return null;
+  if (isLocalOllamaUrl(base)) return base;
+  if (!base.startsWith("https://")) return null;
+  const allowed = PROVIDER_PRESETS.some(p => p.baseUrl === base) ||
+    /^https:\/\/ws-[a-z0-9-]+\.maas\.aliyuncs\.com\/compatible-mode\/v1$/.test(base) ||
+    [process.env.GBOS2_AI_BASE_URL, ...(process.env.GBOS2_AI_ALLOWED_BASE_URLS || "").split(",")]
+      .some(url => url && parseBaseUrl(url) === base);
+  return allowed ? base : null;
+}
+
+export function modelFetch(baseUrl: string, endpoint: string, options: RequestInit): Promise<Response> {
+  const base = allowedModelBaseUrl(baseUrl);
+  if (!base) throw new Error("此模型地址未获平台允许");
+  const root = endpoint === "/api/tags" || endpoint === "/api/chat" ? base.replace(/\/v1$/i, "") : base;
+  return fetch(root + endpoint, { ...options, redirect: "error" });
 }
 
 export type LlmOwner =
@@ -164,10 +201,11 @@ export function getLlmConfig(owner?: LlmOwner): (LlmRuntimeConfig & { source: "t
   const parsed = readStoredRecord(owner);
   if (parsed) {
     if (parsed.disabled) return null;
-    if (parsed.apiKey && parsed.baseUrl && parsed.model) {
+    const baseUrl = parsed.baseUrl && allowedModelBaseUrl(parsed.baseUrl);
+    if (parsed.apiKey && baseUrl && parsed.model) {
       return {
         provider: parsed.provider || "custom",
-        baseUrl: parsed.baseUrl.replace(/\/$/, ""),
+        baseUrl,
         apiKey: parsed.apiKey.trim(),
         model: parsed.model.trim(),
         fastModel: (parsed.fastModel || parsed.model).trim(),
@@ -181,11 +219,12 @@ export function getLlmConfig(owner?: LlmOwner): (LlmRuntimeConfig & { source: "t
   }
 
   const envKey = process.env.GBOS2_AI_API_KEY?.trim();
-  if (!envKey) return null;
+  const baseUrl = allowedModelBaseUrl(process.env.GBOS2_AI_BASE_URL || "https://api.openai.com/v1");
+  if (!envKey || !baseUrl) return null;
   const model = (process.env.GBOS2_AI_MODEL || "gpt-4o-mini").trim();
   return {
     provider: "env",
-    baseUrl: (process.env.GBOS2_AI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""),
+    baseUrl,
     apiKey: envKey,
     model,
     fastModel: (process.env.GBOS2_AI_FAST_MODEL || model).trim(),
@@ -225,7 +264,7 @@ export function getMaskedLlmConfig(owner?: LlmOwner): MaskedLlmConfig {
     hybridEnabled: Boolean(active.hybridEnabled),
     localTierUrl: active.localTierUrl || "http://127.0.0.1:11434/v1",
     localTierModel: active.localTierModel || "qwen2.5:3b",
-    maskedKey: maskApiKey(active.apiKey),
+    maskedKey: active.source === "env" ? "" : maskApiKey(active.apiKey),
     updatedAt: active.updatedAt,
   };
 }
@@ -244,22 +283,18 @@ export function saveLlmConfig(
     localTierModel?: string;
   },
 ): MaskedLlmConfig {
-  const cleanUrl = normalizeBaseUrl(input.baseUrl);
-  if (!/^https?:\/\/.+/i.test(cleanUrl)) {
-    throw new Error("Base URL 必须以 http:// 或 https:// 开头");
-  }
+  const cleanUrl = allowedModelBaseUrl(input.baseUrl);
+  if (!cleanUrl) throw new Error("此模型地址未获平台允许");
   const cleanModel = input.model.trim();
   if (!cleanModel) {
     throw new Error("请填写主模型名称（如 deepseek-chat / qwen3.8-flash）");
   }
 
   const stored = readStoredRecord(owner);
-  const existing = getLlmConfig(owner);
   const resolvedKey =
     input.apiKey?.trim() ||
-    existing?.apiKey ||
-    stored?.apiKey?.trim() ||
-    (isLocalOllamaUrl(cleanUrl) || input.provider === "ollama" ? "ollama" : "");
+    (stored?.baseUrl && allowedModelBaseUrl(stored.baseUrl) === cleanUrl ? stored.apiKey?.trim() : "") ||
+    (isLocalOllamaUrl(cleanUrl) ? "ollama" : "");
   if (!resolvedKey) {
     throw new Error("请填写你自己的 API Key");
   }
@@ -273,18 +308,16 @@ export function saveLlmConfig(
     hybridEnabled:
       typeof input.hybridEnabled === "boolean"
         ? input.hybridEnabled
-        : Boolean(stored?.hybridEnabled ?? existing?.hybridEnabled),
-    localTierUrl: normalizeBaseUrl(
-      input.localTierUrl || stored?.localTierUrl || existing?.localTierUrl || "http://127.0.0.1:11434/v1",
-    ),
-    localTierModel: (input.localTierModel || stored?.localTierModel || existing?.localTierModel || "qwen2.5:3b").trim(),
+        : Boolean(stored?.hybridEnabled),
+    localTierUrl: localOllamaUrl() || undefined,
+    localTierModel: (input.localTierModel || stored?.localTierModel || "qwen2.5:3b").trim(),
     disabled: false,
     updatedAt: new Date().toISOString(),
   };
 
   const file = configFile(owner);
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(record, null, 2), "utf8");
+  fs.writeFileSync(tmp, JSON.stringify(record, null, 2), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(tmp, file);
   return getMaskedLlmConfig(owner);
 }
@@ -299,7 +332,7 @@ export function disconnectLlmConfig(owner?: LlmOwner): MaskedLlmConfig {
     updatedAt: new Date().toISOString(),
   };
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(record, null, 2), "utf8");
+  fs.writeFileSync(tmp, JSON.stringify(record, null, 2), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(tmp, file);
   return getMaskedLlmConfig(owner);
 }
@@ -317,23 +350,23 @@ export async function testLlmConnection(
   override?: { baseUrl?: string; model?: string; apiKey?: string },
 ): Promise<{ ok: boolean; latencyMs: number; model: string; replyPreview?: string; error?: string }> {
   const existing = getLlmConfig(owner);
-  const stored = existing ? null : readStoredRecord(owner);
-  const baseUrl = normalizeBaseUrl(override?.baseUrl || existing?.baseUrl || stored?.baseUrl || "");
+  const stored = readStoredRecord(owner);
+  const baseUrl = allowedModelBaseUrl(override?.baseUrl || existing?.baseUrl || stored?.baseUrl || "");
   const model = (override?.model || existing?.model || stored?.model || "").trim();
   const apiKey = (
     override?.apiKey ||
-    existing?.apiKey ||
-    stored?.apiKey ||
-    (isLocalOllamaUrl(baseUrl) ? "ollama" : "")
+    (baseUrl && existing?.baseUrl === baseUrl && (existing.source !== "env" || existing.model === model) ? existing.apiKey : "") ||
+    (baseUrl && stored?.baseUrl && allowedModelBaseUrl(stored.baseUrl) === baseUrl ? stored.apiKey : "") ||
+    (baseUrl && isLocalOllamaUrl(baseUrl) ? "ollama" : "")
   ).trim();
 
   if (!baseUrl || !model || !apiKey) {
-    return { ok: false, latencyMs: 0, model: model || "", error: "请先填写 Base URL、模型名与 API Key" };
+    return { ok: false, latencyMs: 0, model, error: baseUrl ? "请填写模型名与当前服务的 API Key" : "此模型地址未获平台允许" };
   }
 
   const started = Date.now();
   try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await modelFetch(baseUrl, "/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -353,7 +386,7 @@ export async function testLlmConnection(
       let availableHint = "";
       if (res.status === 400 || res.status === 404) {
         try {
-          const mRes = await fetch(`${baseUrl}/models`, {
+          const mRes = await modelFetch(baseUrl, "/models", {
             headers: { Authorization: `Bearer ${apiKey}` },
             signal: AbortSignal.timeout(3_500),
           });
@@ -389,12 +422,11 @@ export async function testLlmConnection(
 /** 端云协同探测：在 350ms 内检测本地 Ollama 及目标轻量模型是否就绪，就绪则返回可执行配置。 */
 export async function probeLocalOllamaTier(llm: LlmRuntimeConfig): Promise<LlmRuntimeConfig | null> {
   if (!llm.hybridEnabled || isLocalOllamaUrl(llm.baseUrl)) return null;
-  const localBase = normalizeBaseUrl(llm.localTierUrl || "http://127.0.0.1:11434/v1");
-  if (!isLocalOllamaUrl(localBase)) return null;
+  const localBase = localOllamaUrl();
+  if (!localBase) return null;
   const localModel = (llm.localTierModel || "qwen2.5:3b").trim();
-  const rootUrl = localBase.replace(/\/v1$/i, "");
   try {
-    const res = await fetch(`${rootUrl}/api/tags`, { signal: AbortSignal.timeout(400) });
+    const res = await modelFetch(localBase, "/api/tags", { signal: AbortSignal.timeout(400) });
     if (!res.ok) return null;
     const data = (await res.json()) as { models?: { name?: string }[] };
     const names = (data.models || []).map(m => m.name || "");
@@ -417,12 +449,14 @@ export async function warmupLocalOllama(
   baseUrl?: string,
   model?: string,
 ): Promise<{ ok: boolean; model: string; loadMs: number; error?: string }> {
-  const cleanUrl = normalizeBaseUrl(baseUrl || "http://127.0.0.1:11434/v1");
   const targetModel = (model || "qwen2.5:3b").trim();
-  const rootUrl = cleanUrl.replace(/\/v1$/i, "");
+  const localBase = localOllamaUrl();
+  if (!localBase || (baseUrl && !isLocalOllamaUrl(baseUrl))) {
+    return { ok: false, model: targetModel, loadMs: 0, error: "当前部署未配置该 Ollama 服务" };
+  }
   const started = Date.now();
   try {
-    const res = await fetch(`${rootUrl}/api/chat`, {
+    const res = await modelFetch(localBase, "/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

@@ -6,6 +6,7 @@ import {
   clearLlmConfig,
   disconnectLlmConfig,
   getMaskedLlmConfig,
+  isLocalOllamaUrl,
   saveLlmConfig,
   testLlmConnection,
   warmupLocalOllama,
@@ -91,7 +92,9 @@ export async function POST(request: NextRequest) {
         apiKey: body.apiKey,
       });
       let savedConfig: ReturnType<typeof getMaskedLlmConfig> | undefined;
-      if (testResult.ok && body.baseUrl?.trim() && body.model?.trim()) {
+      const active = getMaskedLlmConfig(owner);
+      if (testResult.ok && body.baseUrl?.trim() && body.model?.trim() &&
+          (active.source !== "env" || body.apiKey?.trim() || isLocalOllamaUrl(body.baseUrl))) {
         savedConfig = saveLlmConfig(owner, {
           provider: body.provider,
           baseUrl: body.baseUrl,

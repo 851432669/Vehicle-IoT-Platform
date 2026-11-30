@@ -204,7 +204,14 @@ export function getAiSessionDetail(identity: AccountIdentity, sessionId: string)
     for (const line of lines) {
       if (!line.trim()) continue;
       try {
-        messages.push(JSON.parse(line) as StoredChatMessage);
+        const message = JSON.parse(line) as StoredChatMessage;
+        if (message.confirmations) {
+          message.confirmations = message.confirmations.map(confirmation => {
+            const stateFile = confirmationPath(dir, cleanId, confirmation.id);
+            return stateFile ? { ...confirmation, ...readConfirmationState(stateFile) } : confirmation;
+          });
+        }
+        messages.push(message);
       } catch {
         // 忽略损坏单行，保证其余历史可恢复
       }
@@ -307,46 +314,57 @@ export function deleteAiSession(identity: AccountIdentity, sessionId: string): b
   writeIndex(dir, filtered);
   const file = transcriptPath(dir, cleanId);
   if (fs.existsSync(file)) fs.unlinkSync(file);
+  for (const name of fs.readdirSync(dir)) {
+    if (name.startsWith(cleanId + ".") && name.endsWith(".confirmation.json")) {
+      fs.rmSync(path.join(dir, name), { force: true });
+    }
+  }
   return true;
 }
 
-/** 更新某条历史消息中 HITL 确认卡的状态（approved / rejected），保证刷新后仍保留审批结果。 */
-export function updateMessageConfirmationStatus(
-  identity: AccountIdentity,
-  sessionId: string,
-  confirmationId: string,
-  status: "approved" | "rejected",
-  resultMessage: string,
-): boolean {
-  const dir = userDir(identity);
-  const cleanId = assertValidSessionId(sessionId);
-  const file = transcriptPath(dir, cleanId);
-  if (!fs.existsSync(file)) return false;
+type ConfirmationState = Pick<PendingConfirmation, "status" | "resultMessage">;
 
-  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
-  let changed = false;
-  const nextLines = lines.map(line => {
-    try {
-      const msg = JSON.parse(line) as StoredChatMessage;
-      if (msg.confirmations?.some(c => c.id === confirmationId)) {
-        changed = true;
-        msg.confirmations = msg.confirmations.map(c =>
-          c.id === confirmationId ? { ...c, status, resultMessage } : c,
-        );
-        return JSON.stringify(msg);
-      }
-    } catch {
-      // 保留原行
-    }
-    return line;
-  });
+function confirmationPath(dir: string, sessionId: string, confirmationId: string): string | null {
+  if (!/^cfm-[a-z0-9-]{8,48}$/i.test(confirmationId)) return null;
+  return path.join(dir, sessionId + "." + confirmationId + ".confirmation.json");
+}
 
-  if (changed) {
-    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, nextLines.join("\n") + "\n", "utf8");
-    fs.renameSync(tmp, file);
+function readConfirmationState(file: string): ConfirmationState | undefined {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8")) as ConfirmationState;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    return { status: "failed", resultMessage: "确认记录异常，请先核查业务记录" };
   }
-  return changed;
+}
+
+/** Each confirmed action has a durable, one-time claim in the shared application volume. */
+export function claimAiConfirmation(
+  identity: AccountIdentity, sessionId: string, confirmationId: string,
+  status: "executing" | "rejected", resultMessage: string,
+): boolean {
+  const file = confirmationPath(userDir(identity), assertValidSessionId(sessionId), confirmationId);
+  if (!file) return false;
+  try {
+    fs.writeFileSync(file, JSON.stringify({ status, resultMessage }), {
+      encoding: "utf8", flag: "wx", mode: 0o600, flush: true,
+    });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw error;
+  }
+}
+
+export function finishAiConfirmation(
+  identity: AccountIdentity, sessionId: string, confirmationId: string,
+  status: "approved" | "failed", resultMessage: string,
+): void {
+  const file = confirmationPath(userDir(identity), assertValidSessionId(sessionId), confirmationId);
+  if (!file || !fs.existsSync(file)) return;
+  const tmp = file + "." + crypto.randomUUID() + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify({ status, resultMessage }), { encoding: "utf8", mode: 0o600 });
+  fs.renameSync(tmp, file);
 }
 
 /** 写入增量压缩摘要到会话记录，同时支持手动 /compact 触发。 */

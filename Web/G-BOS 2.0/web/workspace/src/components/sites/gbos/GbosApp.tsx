@@ -14,11 +14,10 @@ import { routeTitles, vehicles, orgs, type Vehicle } from "./data";
 import { api, setBackendMode, useBackendMode, type BusinessPage, BusinessApiError } from "./business-api";
 
 import { AlarmCenter } from "./AlarmCenter";
-import { AiAssistantDrawer } from "./AiAssistantDrawer";
 import { MenuMorph } from "./MenuMorph";
 import { TopbarMorphBot } from "./TopbarMorphBot";
 import { VehicleDetailModal } from "./VehicleDetailModal";
-import { VehicleVisualReportModal, type VehicleProfileReport } from "./VehicleVisualReportModal";
+import type { VehicleProfileReport } from "./VehicleVisualReportModal";
 import { Waiting } from "./Waiting";
 import { setBusinessSnapshotDate } from "./simulation-context";
 import { beijingTime } from "./beijing-time";
@@ -30,6 +29,8 @@ import { AccessContext, useAccess, navigationFor } from "./AccessContext";
 import { accessLevel, canOpenPage, type AccessLevel, type AccountIdentity } from "@/lib/access-policy";
 
 /** 业务页面按入口分块加载，监控首屏不下载回放、报表和管理表单。 */
+const AiAssistantDrawer = dynamic(() => import("./AiAssistantDrawer").then(module => module.AiAssistantDrawer), { loading: () => <Waiting/> });
+const VehicleVisualReportModal = dynamic(() => import("./VehicleVisualReportModal").then(module => module.VehicleVisualReportModal), { loading: () => <Waiting/> });
 const PhotoHistoryPage = dynamic(() => import("./MediaPages").then(module => module.PhotoHistoryPage), { loading: () => <Waiting/> });
 const MessageHistoryPage = dynamic(() => import("./MediaPages").then(module => module.MessageHistoryPage), { loading: () => <Waiting/> });
 const PlaybackPage = dynamic(() => import("./PlaybackPage").then(module => module.PlaybackPage), { loading: () => <Waiting/> });
@@ -116,9 +117,11 @@ export function GbosApp() {
   const [profile, setProfile] = useState(false);
   const [avatarVersion,setAvatarVersion]=useState(0);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+  const [aiDrawerLoaded, setAiDrawerLoaded] = useState(false);
   const [aiAutoAskRequest, setAiAutoAskRequest] = useState<{ id: number; text: string } | null>(null);
   const askAiWithPrompt = (prompt: string) => {
     setAiAutoAskRequest(prev => ({ id: (prev?.id || 0) + 1, text: prompt }));
+    setAiDrawerLoaded(true);
     setAiDrawerOpen(true);
   };
   const [uiFocusVehicle, setUiFocusVehicle] = useState<{
@@ -152,7 +155,10 @@ export function GbosApp() {
     const onSelect = (event: Event) => {
       const detail = (event as CustomEvent<{ feature?: "report" | "agent" }>).detail;
       if (detail?.feature === "report") setReportModal({ open: true });
-      else if (detail?.feature === "agent") setAiDrawerOpen(true);
+      else if (detail?.feature === "agent") {
+        setAiDrawerLoaded(true);
+        setAiDrawerOpen(true);
+      }
     };
     window.addEventListener("gbos2:aibot:select", onSelect);
     return () => window.removeEventListener("gbos2:aibot:select", onSelect);
@@ -260,7 +266,7 @@ export function GbosApp() {
       onOpenReport: vehicleId => setReportModal({ open: true, vehicleId }),
       onAskAi: askAiWithPrompt,
     }) : <main className="data-page"><section className="data-card not-found"><h2>{tr("此功能暂未开放")}</h2><p>{tr("当前身份仅可使用已授权入口。组织和角色细分将后续规划。")}</p><a href="#/index">{tr("返回监控中心")}</a></section></main>}</div>
-    <VehicleVisualReportModal
+    {reportModal.open && <VehicleVisualReportModal
       key={`${reportModal.open}-${reportModal.vehicleId || ""}-${reportModal.from || ""}-${reportModal.to || ""}`}
       open={reportModal.open}
       vehicles={vehicles}
@@ -281,8 +287,8 @@ export function GbosApp() {
         setReportModal({ open: false });
         navigate(path);
       }}
-    />
-    <AiAssistantDrawer
+    />}
+    {aiDrawerLoaded && <AiAssistantDrawer
       open={aiDrawerOpen}
       onClose={() => setAiDrawerOpen(false)}
       navigate={navigate}
@@ -297,7 +303,7 @@ export function GbosApp() {
         setAiDrawerOpen(false);
         setReportModal({ open: true, ...params });
       }}
-    />
+    />}
     {notice && <div className="toast" role="status"><ShieldCheck size={18} />{tr(notice)}</div>}
   </div></AccessContext.Provider>;
 }

@@ -44,8 +44,11 @@ export function TopbarMorphBot() {
   const botRef = useRef<MorphBotElementInstance | null>(null);
   const stateIndexRef = useRef(0);
   const [open, setOpen] = useState(false);
+  const [requested, setRequested] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    if (!requested) return;
     let active = true;
     ensureMorphBotScript()
       .then(() => {
@@ -63,6 +66,7 @@ export function TopbarMorphBot() {
         bot.setAttribute("decorative", "");
         container.appendChild(bot);
         botRef.current = bot;
+        setReady(true);
       })
       .catch(() => {
         // 静默降级，不阻塞顶栏主功能
@@ -73,7 +77,7 @@ export function TopbarMorphBot() {
       botRef.current?.remove();
       botRef.current = null;
     };
-  }, []);
+  }, [requested]);
 
   useEffect(() => {
     if (!open) return;
@@ -102,6 +106,7 @@ export function TopbarMorphBot() {
   }
 
   function handleClick() {
+    setRequested(true);
     const nextState = INTERACTIVE_STATES[stateIndexRef.current % INTERACTIVE_STATES.length];
     stateIndexRef.current += 1;
     const bot = botRef.current;
@@ -120,7 +125,6 @@ export function TopbarMorphBot() {
   return (
     <div ref={wrapperRef} className="topbar-ai-bot">
       <div
-        ref={containerRef}
         className="topbar-morph-bot"
         role="button"
         tabIndex={0}
@@ -137,7 +141,10 @@ export function TopbarMorphBot() {
             handleClick();
           }
         }}
-      />
+      >
+        {!ready && <Bot size={20} aria-hidden="true" />}
+        <span ref={containerRef} />
+      </div>
       {open && (
         <div className="topbar-ai-bot-menu" role="menu" aria-label="AI Bot 功能菜单">
           <div className="topbar-ai-bot-menu-head">

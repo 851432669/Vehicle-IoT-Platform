@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import knowledgeIndex from "./knowledge-index.json" with { type: "json" };
-import { getLlmConfig, type LlmOwner } from "./llm-config";
+import { modelFetch, getLlmConfig, type LlmOwner } from "./llm-config";
 
 export type KnowledgeCategory = "protocol" | "signal" | "navigation" | "custom";
 
@@ -237,7 +237,7 @@ async function fetchEmbeddings(
   if (Date.now() < disabledUntil) return null;
 
   try {
-    const res = await fetch(`${baseUrl}/embeddings`, {
+    const res = await modelFetch(baseUrl, "/embeddings", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,

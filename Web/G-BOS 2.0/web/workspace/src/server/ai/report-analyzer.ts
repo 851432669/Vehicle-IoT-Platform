@@ -1,7 +1,9 @@
+import { buildReportCacheKey, type ReportCacheScope } from "./report-cache-key";
 import { searchKnowledge } from "./rag";
-import { getLlmConfig, isLocalOllamaUrl, type LlmOwner } from "./llm-config";
+import { modelFetch, getLlmConfig, isLocalOllamaUrl, type LlmOwner } from "./llm-config";
 
 export interface ReportSummaryInput {
+  vehicleIds?: string[];
   scope?: string;
   vehicleCount?: number;
   forceRefresh?: boolean;
@@ -108,25 +110,6 @@ export interface AiReportInsights {
 
 const REPORT_CACHE_TTL_MS = 10 * 60_000;
 const reportInsightsCache = new Map<string, { expiresAt: number; data: AiReportInsights }>();
-
-function buildReportCacheKey(input: ReportSummaryInput, tenantId?: string, model?: string): string {
-  const s = input.summary || {};
-  const topFaults = (input.faultCodes || []).slice(0, 4).map(f => `${f.faultCode}:${f.occurrences || 0}`).join(",");
-  return [
-    tenantId || "default",
-    model || "expert",
-    input.scope || "",
-    input.vehicleCount ?? 0,
-    input.from || "",
-    input.to || "",
-    input.subsystemAnalysis?.system || "",
-    input.subsystemAnalysis?.focusedSignal?.field || "",
-    Number(s.totalMileage || 0).toFixed(1),
-    s.totalAlarms ?? 0,
-    s.unprocessedAlarms ?? 0,
-    topFaults,
-  ].join("|");
-}
 
 function extractJsonObject(raw: string): Partial<AiReportInsights> | null {
   const stripped = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
@@ -288,11 +271,12 @@ function buildExpertInsights(input: ReportSummaryInput, tenantId?: string): AiRe
 /** 生成图文报告深度 AI 分析与建议：支持按报告签名缓存、本机小模型宽容 JSON 提取与 RAG 兜底。 */
 export async function analyzeVehicleReport(
   input: ReportSummaryInput,
-  owner?: LlmOwner,
+  owner: LlmOwner,
+  scope: ReportCacheScope,
 ): Promise<AiReportInsights> {
   const tenantId = typeof owner === "string" ? owner : owner?.tenantId;
   const llm = getLlmConfig(owner);
-  const cacheKey = buildReportCacheKey(input, tenantId, llm?.model);
+  const cacheKey = buildReportCacheKey(input, scope, llm);
   if (!input.forceRefresh) {
     const hit = reportInsightsCache.get(cacheKey);
     if (hit && hit.expiresAt > Date.now()) {
@@ -330,7 +314,7 @@ export async function analyzeVehicleReport(
   };
 
   try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await modelFetch(baseUrl, "/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
