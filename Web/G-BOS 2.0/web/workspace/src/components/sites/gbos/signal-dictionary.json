@@ -1,0 +1,3219 @@
+{
+  "faultCodes": {
+    "01101": {
+      "code": "01101",
+      "level": "3级",
+      "description": "车辆静止，整车辅驱、主驱未上高压状态，高压急断有效（持续500ms以上）"
+    },
+    "01102": {
+      "code": "01102",
+      "level": "3级",
+      "description": "车辆静止，整车辅驱、主驱未上高压状态，蓄电池电压过低（小于20V）"
+    },
+    "01103": {
+      "code": "01103",
+      "level": "3级",
+      "description": "车辆静止，整车辅驱、主驱未上高压状态，蓄电池电压过高截止（大于30V）"
+    },
+    "01104": {
+      "code": "01104",
+      "level": "3级",
+      "description": "车辆静止，整车辅驱、主驱未上高压状态，充电唤醒/插枪报文插枪状态有效，行车高压上电互斥故障"
+    },
+    "01105": {
+      "code": "01105",
+      "level": "1级",
+      "description": "车辆静止，整车辅驱、主驱未上高压状态， 舱门/高压舱门/电池舱门且油门互锁有效 以上任一门开高压上电互锁故障"
+    },
+    "01106": {
+      "code": "01106",
+      "level": "1级",
+      "description": "Start启动电机主回路上高压，脚刹无效"
+    },
+    "01107": {
+      "code": "01107",
+      "level": "3级",
+      "description": "高压上电故障--BMS反馈主负继电器粘连故障状态"
+    },
+    "01108": {
+      "code": "01108",
+      "level": "3级",
+      "description": "高压上电故障--BMS在一定时间内未反馈主负继电器闭合状态或BMS存在禁止上高压故障"
+    },
+    "01109": {
+      "code": "01109",
+      "level": "2级",
+      "description": "预充故障--辅机母线电压在预充时间内反馈电压值低，即辅机预充超时故障"
+    },
+    "01110": {
+      "code": "01110",
+      "level": "2级",
+      "description": "预充故障--辅机预充继电器闭合后1000ms内预充压差满足，预充时间太快。"
+    },
+    "01111": {
+      "code": "01111",
+      "level": "3级",
+      "description": "预充故障--电控母线端电压在预充时间内反馈电压值低，即预充超时故障"
+    },
+    "01112": {
+      "code": "01112",
+      "level": "3级",
+      "description": "预充故障--主回路预充继电器闭合后预充压差满足，预充时间太快。"
+    },
+    "01113": {
+      "code": "01113",
+      "level": "3级",
+      "description": "车辆静止，整车辅驱或主驱已上高压状态，高压急断有效（持续500ms以上）"
+    },
+    "01114": {
+      "code": "01114",
+      "level": "2级",
+      "description": "车辆静止，整车辅驱或主驱已上高压状态，蓄电池电压过低（小于18.5V）"
+    },
+    "01115": {
+      "code": "01115",
+      "level": "2级",
+      "description": "车辆静止，整车辅驱或主驱已上高压状态，蓄电池电压过高截止（大于30V），已上高压"
+    },
+    "01116": {
+      "code": "01116",
+      "level": "3级",
+      "description": "车辆静止，整车辅驱或主驱已上高压状态，充电唤醒/插枪报文插枪状态有效，行车高压上电互斥故障"
+    },
+    "01117": {
+      "code": "01117",
+      "level": "3级",
+      "description": "行车过程，车速≤5km/h，高压急断有效（持续500ms以上）"
+    },
+    "01118": {
+      "code": "01118",
+      "level": "2级",
+      "description": "行车过程，车速≤5km/h，蓄电池电压过低（小于20V）"
+    },
+    "01119": {
+      "code": "01119",
+      "level": "2级",
+      "description": "行车过程，车速≤5km/h，蓄电池电压过高截止（大于30V）"
+    },
+    "01120": {
+      "code": "01120",
+      "level": "3级",
+      "description": "行车过程，车速＞5km/h，高压急断有效（持续500ms以上）"
+    },
+    "01121": {
+      "code": "01121",
+      "level": "2级",
+      "description": "行车过程，车速＞5km/h，蓄电池电压过高截止（大于30V）"
+    },
+    "01122": {
+      "code": "01122",
+      "level": "2级",
+      "description": "行车过程，车速＞5km/h，蓄电池电压过低（小于20V）"
+    },
+    "01124": {
+      "code": "01124",
+      "level": "2级",
+      "description": "档位面板通信故障（ON档后，报文连续丢帧10T）"
+    },
+    "01125": {
+      "code": "01125",
+      "level": "2级",
+      "description": "档位设备故障"
+    },
+    "01126": {
+      "code": "01126",
+      "level": "2级",
+      "description": "油门1信号丢失（电压小于0.6V，根据油门踏板特性（0.74~3.84V））"
+    },
+    "01127": {
+      "code": "01127",
+      "level": "2级",
+      "description": "油门1信号溢出（电压≧4，溢出阈值根据油门踏板特性（0.74~3.84V））"
+    },
+    "01128": {
+      "code": "01128",
+      "level": "2级",
+      "description": "油门2信号丢失（电压小于0.36V）"
+    },
+    "01129": {
+      "code": "01129",
+      "level": "2级",
+      "description": "油门2信号溢出（电压≧2.08，溢出阈值根据油门踏板特性）"
+    },
+    "01130": {
+      "code": "01130",
+      "level": "2级",
+      "description": "油门1信号与油门2信号偏离2.5倍关系以上（故障阈值根据油门踏板特性）"
+    },
+    "01131": {
+      "code": "01131",
+      "level": "1级",
+      "description": "油门信号与刹车信号同时有效"
+    },
+    "01132": {
+      "code": "01132",
+      "level": "2级",
+      "description": "整车气压（低于6BAR）过低故障"
+    },
+    "01133": {
+      "code": "01133",
+      "level": "2级",
+      "description": "整车气压报文丢失通信故障（丢帧10T）"
+    },
+    "01134": {
+      "code": "01134",
+      "level": "2级",
+      "description": "判断条件：电机温度大于180℃           MCU内部IGBT温度（78℃降额、96℃停机，MCU自行做保护） 退出条件：电机温度低于150℃"
+    },
+    "01135": {
+      "code": "01135",
+      "level": "2级",
+      "description": "DCAC打气泵工作持续超过25分钟"
+    },
+    "01136": {
+      "code": "01136",
+      "level": "2级",
+      "description": "电机温度大于150℃ 退出限速：电机温度低于148℃ MCU内部IGBT温度（78℃降额、96℃停机，MCU自行做保护）"
+    },
+    "01137": {
+      "code": "01137",
+      "level": "1级",
+      "description": "行车过程，车速＞5km/h，充电信号异常故障：充电唤醒有效/插枪报文有插枪状态"
+    },
+    "01139": {
+      "code": "01139",
+      "level": "1级",
+      "description": "制动气压停止打气开关信号异常-常有效（常闭），气压均低于4.5 bar 1min以上信号仍有效"
+    },
+    "01140": {
+      "code": "01140",
+      "level": "1级",
+      "description": "制动气压停止打气开关信号异常-常无效（常开），气压均大于9.5bar后打气泵连续工作1min以上信号仍无效"
+    },
+    "01141": {
+      "code": "01141",
+      "level": "1级",
+      "description": "充电无手刹"
+    },
+    "01142": {
+      "code": "01142",
+      "level": "1级",
+      "description": "电机水循环冷却温度过高（>65℃）或电机温度大于148℃ 退出限速：水温温度低于63℃且电机温度低于145℃"
+    },
+    "01143": {
+      "code": "01143",
+      "level": "1级",
+      "description": "电机、电池冷却水温报文丢失通信故障（丢帧10帧）"
+    },
+    "01144": {
+      "code": "01144",
+      "level": "2级",
+      "description": "高压转向上电失败或故障转向高压回路下电，限制主驱输出"
+    },
+    "01155": {
+      "code": "01155",
+      "level": "1级",
+      "description": "IC_Status4车身状态4报文0x18FFE342离线报警"
+    },
+    "02001": {
+      "code": "02001",
+      "level": "1级",
+      "description": "BMS一级故障（轻微）"
+    },
+    "02002": {
+      "code": "02002",
+      "level": "2级",
+      "description": "BMS二级故障（次级严重）"
+    },
+    "02003": {
+      "code": "02003",
+      "level": "3级",
+      "description": "BMS三级故障（严重）"
+    },
+    "02009": {
+      "code": "02009",
+      "level": "3级",
+      "description": "BMS离线（按照10T进行离线检测）"
+    },
+    "02100": {
+      "code": "02100",
+      "level": "",
+      "description": "预留"
+    },
+    "02101": {
+      "code": "02101",
+      "level": "1级",
+      "description": "单体过压报警(1级)"
+    },
+    "02102": {
+      "code": "02102",
+      "level": "2级",
+      "description": "单体过压报警(2级)"
+    },
+    "02103": {
+      "code": "02103",
+      "level": "3级",
+      "description": "单体过压报警(3级)"
+    },
+    "02104": {
+      "code": "02104",
+      "level": "1级",
+      "description": "单体欠压报警(1级) （充电模式下不请求下高压）"
+    },
+    "02105": {
+      "code": "02105",
+      "level": "2级",
+      "description": "单体欠压报警(2级) （充电模式下不请求下高压）"
+    },
+    "02106": {
+      "code": "02106",
+      "level": "3级",
+      "description": "单体欠压报警(3级) （充电模式下不请求下高压）"
+    },
+    "02107": {
+      "code": "02107",
+      "level": "3级",
+      "description": "电芯过放故障"
+    },
+    "02108": {
+      "code": "02108",
+      "level": "1级",
+      "description": "总电压过压报警(1级)"
+    },
+    "02109": {
+      "code": "02109",
+      "level": "2级",
+      "description": "总电压过压报警(2级)"
+    },
+    "02110": {
+      "code": "02110",
+      "level": "3级",
+      "description": "总电压过压报警(3级)"
+    },
+    "02111": {
+      "code": "02111",
+      "level": "1级",
+      "description": "总电压欠压报警(1级) （充电模式下不请求下高压）"
+    },
+    "02112": {
+      "code": "02112",
+      "level": "2级",
+      "description": "总电压欠压报警(2级) （充电模式下不请求下高压）"
+    },
+    "02113": {
+      "code": "02113",
+      "level": "3级",
+      "description": "总电压欠压报警(3级) （充电模式下不请求下高压）"
+    },
+    "02114": {
+      "code": "02114",
+      "level": "1级",
+      "description": "电芯高温报警(1级)"
+    },
+    "02115": {
+      "code": "02115",
+      "level": "2级",
+      "description": "电芯高温报警(2级)"
+    },
+    "02116": {
+      "code": "02116",
+      "level": "3级",
+      "description": "电芯高温报警(3级)"
+    },
+    "02117": {
+      "code": "02117",
+      "level": "1级",
+      "description": "电芯低温报警"
+    },
+    "02118": {
+      "code": "02118",
+      "level": "1级",
+      "description": "温差过大报警(1级)"
+    },
+    "02119": {
+      "code": "02119",
+      "level": "2级",
+      "description": "温差过大报警(2级)"
+    },
+    "02120": {
+      "code": "02120",
+      "level": "3级",
+      "description": "温差过大报警(3级)"
+    },
+    "02121": {
+      "code": "02121",
+      "level": "3级",
+      "description": "电池包火灾报警"
+    },
+    "02122": {
+      "code": "02122",
+      "level": "1级",
+      "description": "放电电流超限报警(1级)"
+    },
+    "02123": {
+      "code": "02123",
+      "level": "2级",
+      "description": "放电电流超限报警(2级)"
+    },
+    "02124": {
+      "code": "02124",
+      "level": "3级",
+      "description": "放电电流超限报警(3级)"
+    },
+    "02125": {
+      "code": "02125",
+      "level": "1级",
+      "description": "回充电流超限报警(1级)"
+    },
+    "02126": {
+      "code": "02126",
+      "level": "2级",
+      "description": "回充电流超限报警(2级)"
+    },
+    "02127": {
+      "code": "02127",
+      "level": "3级",
+      "description": "回充电流超限报警(3级)"
+    },
+    "02128": {
+      "code": "02128",
+      "level": "2级",
+      "description": "电流传感器故障"
+    },
+    "02129": {
+      "code": "02129",
+      "level": "3级",
+      "description": "BMS低压供电电压异常报警"
+    },
+    "02130": {
+      "code": "02130",
+      "level": "1级",
+      "description": "SOC差异过大报警"
+    },
+    "02131": {
+      "code": "02131",
+      "level": "1级",
+      "description": "SOC跳变故障报警"
+    },
+    "02132": {
+      "code": "02132",
+      "level": "1级",
+      "description": "电池SOC过低报警(1级)"
+    },
+    "02133": {
+      "code": "02133",
+      "level": "2级",
+      "description": "电池SOC过低报警(2级)"
+    },
+    "02134": {
+      "code": "02134",
+      "level": "3级",
+      "description": "电池SOC过低报警(3级)"
+    },
+    "02135": {
+      "code": "02135",
+      "level": "1级",
+      "description": "热管理机组故障"
+    },
+    "02136": {
+      "code": "02136",
+      "level": "1级",
+      "description": "加热膜加热回路故障"
+    },
+    "02137": {
+      "code": "02137",
+      "level": "3级",
+      "description": "电池包自保护故障"
+    },
+    "02138": {
+      "code": "02138",
+      "level": "1级",
+      "description": "主回路预充或预检故障 （本项目无）"
+    },
+    "02139": {
+      "code": "02139",
+      "level": "1级",
+      "description": "辅件回路预充或预检故障（本项目无）"
+    },
+    "02140": {
+      "code": "02140",
+      "level": "1级",
+      "description": "行车绝缘过低报警(1级)"
+    },
+    "02141": {
+      "code": "02141",
+      "level": "2级",
+      "description": "行车绝缘过低报警(2级)"
+    },
+    "02142": {
+      "code": "02142",
+      "level": "3级",
+      "description": "行车绝缘过低报警(3级)"
+    },
+    "02143": {
+      "code": "02143",
+      "level": "1级",
+      "description": "充电绝缘阻值低"
+    },
+    "02144": {
+      "code": "02144",
+      "level": "2级",
+      "description": "ACAN通讯故障"
+    },
+    "02145": {
+      "code": "02145",
+      "level": "2级",
+      "description": "BMS内部通信故障"
+    },
+    "02146": {
+      "code": "02146",
+      "level": "1级",
+      "description": "BMS-DC-DC故障（本项目无）"
+    },
+    "02147": {
+      "code": "02147",
+      "level": "2级",
+      "description": "支路断路故障报警"
+    },
+    "02148": {
+      "code": "02148",
+      "level": "2级",
+      "description": "高压互锁故障报警"
+    },
+    "02149": {
+      "code": "02149",
+      "level": "1级",
+      "description": "加热膜或TMS接触器故障无法闭合报警"
+    },
+    "02150": {
+      "code": "02150",
+      "level": "1级",
+      "description": "加热膜或TMS接触器故障无法断开报警"
+    },
+    "02151": {
+      "code": "02151",
+      "level": "1级",
+      "description": "主正接触器无法闭合故障报警（本项目无）"
+    },
+    "02152": {
+      "code": "02152",
+      "level": "2级",
+      "description": "主正接触器无法断开故障报警（本项目无）"
+    },
+    "02153": {
+      "code": "02153",
+      "level": "2级",
+      "description": "主负接触器无法闭合故障报警"
+    },
+    "02154": {
+      "code": "02154",
+      "level": "2级",
+      "description": "主负接触器无法断开故障报警"
+    },
+    "02155": {
+      "code": "02155",
+      "level": "2级",
+      "description": "直流充电A正接触器无法闭合故障报警"
+    },
+    "02156": {
+      "code": "02156",
+      "level": "2级",
+      "description": "直流充电A正接触器无法断开故障报警"
+    },
+    "02157": {
+      "code": "02157",
+      "level": "2级",
+      "description": "直流充电A负接触器无法闭合故障报警"
+    },
+    "02158": {
+      "code": "02158",
+      "level": "2级",
+      "description": "直流充电A负接触器无法断开故障报警"
+    },
+    "02159": {
+      "code": "02159",
+      "level": "2级",
+      "description": "直流充电B正接触器无法闭合故障报警"
+    },
+    "02160": {
+      "code": "02160",
+      "level": "2级",
+      "description": "直流充电B正接触器无法断开故障报警"
+    },
+    "02161": {
+      "code": "02161",
+      "level": "2级",
+      "description": "直流充电B负接触器无法闭合故障报警"
+    },
+    "02162": {
+      "code": "02162",
+      "level": "2级",
+      "description": "直流充电B负接触器无法断开故障报警"
+    },
+    "02163": {
+      "code": "02163",
+      "level": "2级",
+      "description": "交流充电正接触器无法闭合故障报警（本项目无）"
+    },
+    "02164": {
+      "code": "02164",
+      "level": "2级",
+      "description": "交流充电正接触器无法断开故障报警（本项目无）"
+    },
+    "02165": {
+      "code": "02165",
+      "level": "2级",
+      "description": "交流充电负接触器无法闭合故障报警（本项目无）"
+    },
+    "02166": {
+      "code": "02166",
+      "level": "2级",
+      "description": "交流充电负接触器无法断开故障报警（本项目无）"
+    },
+    "02167": {
+      "code": "02167",
+      "level": "2级",
+      "description": "集电弓正接触器无法闭合故障报警（本项目无）"
+    },
+    "02168": {
+      "code": "02168",
+      "level": "2级",
+      "description": "集电弓正接触器无法断开故障报警（本项目无）"
+    },
+    "02169": {
+      "code": "02169",
+      "level": "2级",
+      "description": "集电弓负接触器无法闭合故障报警（本项目无）"
+    },
+    "02170": {
+      "code": "02170",
+      "level": "2级",
+      "description": "集电弓负接触器无法断开故障报警（本项目无）"
+    },
+    "02171": {
+      "code": "02171",
+      "level": "2级",
+      "description": "插枪连接信号异常"
+    },
+    "02172": {
+      "code": "02172",
+      "level": "2级",
+      "description": "可充电储能系统不匹配故障报警"
+    },
+    "02173": {
+      "code": "02173",
+      "level": "1级",
+      "description": "充电时放电电流过大"
+    },
+    "02174": {
+      "code": "02174",
+      "level": "1级",
+      "description": "充电电流超限报警"
+    },
+    "02175": {
+      "code": "02175",
+      "level": "1级",
+      "description": "充电插座NTC故障"
+    },
+    "02176": {
+      "code": "02176",
+      "level": "1级",
+      "description": "充电插座过温报警"
+    },
+    "02177": {
+      "code": "02177",
+      "level": "2级",
+      "description": ""
+    },
+    "02178": {
+      "code": "02178",
+      "level": "1级",
+      "description": "电子锁故障"
+    },
+    "02179": {
+      "code": "02179",
+      "level": "1级",
+      "description": "火警探测器故障"
+    },
+    "02180": {
+      "code": "02180",
+      "level": "1级",
+      "description": "电池单体一致性差"
+    },
+    "02181": {
+      "code": "02181",
+      "level": "1级",
+      "description": "SOC过高故障"
+    },
+    "02182": {
+      "code": "02182",
+      "level": "2级",
+      "description": "行车持续回充过流(1级)（本项目无）"
+    },
+    "02183": {
+      "code": "02183",
+      "level": "3级",
+      "description": "行车持续回充过流(2级)（本项目无）"
+    },
+    "02184": {
+      "code": "02184",
+      "level": "3级",
+      "description": "行车持续回充过流(3级)（本项目无）"
+    },
+    "02185": {
+      "code": "02185",
+      "level": "1级",
+      "description": "持续放电过流(1级)（本项目无）"
+    },
+    "02186": {
+      "code": "02186",
+      "level": "2级",
+      "description": "持续放电过流(2级)（本项目无）"
+    },
+    "02187": {
+      "code": "02187",
+      "level": "3级",
+      "description": "持续放电过流(3级)（本项目无）"
+    },
+    "03001": {
+      "code": "03001",
+      "level": "1级",
+      "description": "电机系统（电机+电机控制器）一级故障（次低）：同步电机系统一级故障"
+    },
+    "03002": {
+      "code": "03002",
+      "level": "2级",
+      "description": "电机系统（电机+电机控制器）二级故障（次高）：同步电机系统二级故障"
+    },
+    "03003": {
+      "code": "03003",
+      "level": "3级",
+      "description": "电机系统（电机+电机控制器）三级故障（最高）：同步电机系统三级故障"
+    },
+    "03009": {
+      "code": "03009",
+      "level": "3级",
+      "description": "MCU离线（按照10T进行离线检测）MCU通信故障"
+    },
+    "04009": {
+      "code": "04009",
+      "level": "3级",
+      "description": "PDU离线（按照10T进行离线检测），PDU通信故障"
+    },
+    "04101": {
+      "code": "04101",
+      "level": "3级",
+      "description": "辅机预充继电器粘连故障"
+    },
+    "04102": {
+      "code": "04102",
+      "level": "3级",
+      "description": "辅机预充继电器断开故障（多合一控制闭合，异常断开、如脱线、弹开）"
+    },
+    "04103": {
+      "code": "04103",
+      "level": "3级",
+      "description": "辅驱继电器粘连故障"
+    },
+    "04104": {
+      "code": "04104",
+      "level": "2级",
+      "description": "预充故障--PDU未反馈辅机预充闭合状态"
+    },
+    "04105": {
+      "code": "04105",
+      "level": "2级",
+      "description": "预充故障--PDU未反馈辅机主回路继电器闭合状态"
+    },
+    "04106": {
+      "code": "04106",
+      "level": "3级",
+      "description": "主正预充继电器粘连故障"
+    },
+    "04107": {
+      "code": "04107",
+      "level": "3级",
+      "description": "主正预充继电器断开故障（多合一控制闭合，异常断开、如脱线、弹开）"
+    },
+    "04108": {
+      "code": "04108",
+      "level": "3级",
+      "description": "主正继电器粘连故障"
+    },
+    "04109": {
+      "code": "04109",
+      "level": "3级",
+      "description": "预充故障--PDU未反馈主驱预充继电器闭合状态"
+    },
+    "04110": {
+      "code": "04110",
+      "level": "3级",
+      "description": "预充故障--PDU未反馈主驱继电器闭合状态"
+    },
+    "04111": {
+      "code": "04111",
+      "level": "3级",
+      "description": "主正继电器断开故障（多合一控制闭合，实际检测到断开；异常断开，如弹跳开，脱线）"
+    },
+    "04112": {
+      "code": "04112",
+      "level": "3级",
+      "description": "转向DCAC继电器断开故障 （多合一控制闭合，实际检测到断开；异常断开，如弹跳开，脱线）"
+    },
+    "04113": {
+      "code": "04113",
+      "level": "1级",
+      "description": "气泵DCAC继电器粘连故障"
+    },
+    "04114": {
+      "code": "04114",
+      "level": "1级",
+      "description": "转向DCAC继电器粘连故障"
+    },
+    "04115": {
+      "code": "04115",
+      "level": "1级",
+      "description": "铅酸充电DCDC继电器粘连故障"
+    },
+    "04116": {
+      "code": "04116",
+      "level": "1级",
+      "description": "气泵DCAC继电器断开故障（多合一控制闭合，实际检测到断开；异常断开，如弹跳开，脱线）"
+    },
+    "04117": {
+      "code": "04117",
+      "level": "1级",
+      "description": "铅酸充电DCDC继电器断开故障（多合一控制闭合，实际检测到断开；异常断开，如弹跳开，脱线）"
+    },
+    "04118": {
+      "code": "04118",
+      "level": "1级",
+      "description": "高压电空调继电器粘连故障"
+    },
+    "04119": {
+      "code": "04119",
+      "level": "1级",
+      "description": "电除霜继电器粘连故障"
+    },
+    "04120": {
+      "code": "04120",
+      "level": "1级",
+      "description": "电暖风继电器粘连故障"
+    },
+    "04121": {
+      "code": "04121",
+      "level": "1级",
+      "description": "加热继电器粘连故障"
+    },
+    "04122": {
+      "code": "04122",
+      "level": "1级",
+      "description": "TMS热管理继电器粘连故障（多合一内）----本项目无"
+    },
+    "04123": {
+      "code": "04123",
+      "level": "1级",
+      "description": "热泵空调继电器粘连故障--本项目无"
+    },
+    "04124": {
+      "code": "04124",
+      "level": "1级",
+      "description": "高压电空调继电器断开故障（多合一控制闭合，实际检测到断开；异常断开，如弹跳开，脱线） （集成TMS的空调）"
+    },
+    "04125": {
+      "code": "04125",
+      "level": "1级",
+      "description": "电除霜继电器断开故障 （多合一控制闭合，实际检测到断开；异常断开，如弹跳开，脱线）"
+    },
+    "04126": {
+      "code": "04126",
+      "level": "1级",
+      "description": "电暖风继电器断开故障（多合一控制闭合，实际检测到断开；异常断开，如弹跳开，脱线）"
+    },
+    "04127": {
+      "code": "04127",
+      "level": "1级",
+      "description": "加热继电器断开故障（多合一控制闭合，实际检测到断开；异常断开，如弹跳开，脱线）"
+    },
+    "04128": {
+      "code": "04128",
+      "level": "1级",
+      "description": "TMS热管理继电器断开故障（异常断开，如弹跳开，脱线）---本项目无"
+    },
+    "04129": {
+      "code": "04129",
+      "level": "1级",
+      "description": "热泵空调继电器断开故障（异常断开，如弹跳开，脱线）--本项目无"
+    },
+    "05001": {
+      "code": "05001",
+      "level": "",
+      "description": "DCDC一级故障（轻微）"
+    },
+    "05002": {
+      "code": "05002",
+      "level": "",
+      "description": "DCDC二级故障（次级严重）"
+    },
+    "05003": {
+      "code": "05003",
+      "level": "",
+      "description": "DCDC三级故障"
+    },
+    "05009": {
+      "code": "05009",
+      "level": "1级",
+      "description": "DCDC离线（按照10T进行离线检测）"
+    },
+    "05100": {
+      "code": "05100",
+      "level": "",
+      "description": "预留"
+    },
+    "05101": {
+      "code": "05101",
+      "level": "2级",
+      "description": "DCDC输入过流故障"
+    },
+    "05102": {
+      "code": "05102",
+      "level": "2级",
+      "description": "DCDC输入过压故障"
+    },
+    "05103": {
+      "code": "05103",
+      "level": "2级",
+      "description": "DCDC输入欠压故障"
+    },
+    "05104": {
+      "code": "05104",
+      "level": "2级",
+      "description": "DCDC过载保护故障"
+    },
+    "05105": {
+      "code": "05105",
+      "level": "2级",
+      "description": "DCDC输入输出短路故障"
+    },
+    "05106": {
+      "code": "05106",
+      "level": "2级",
+      "description": "DCDC控制器过温故障"
+    },
+    "05107": {
+      "code": "05107",
+      "level": "2级",
+      "description": "DCDC输出欠压故障"
+    },
+    "05108": {
+      "code": "05108",
+      "level": "2级",
+      "description": "DCDC输出过压故障"
+    },
+    "05109": {
+      "code": "05109",
+      "level": "1级",
+      "description": "DCDC输入欠压报警"
+    },
+    "05110": {
+      "code": "05110",
+      "level": "1级",
+      "description": "DCDC控制器过温报警"
+    },
+    "05111": {
+      "code": "05111",
+      "level": "1级",
+      "description": "DCDC输出欠压报警"
+    },
+    "05112": {
+      "code": "05112",
+      "level": "1级",
+      "description": "DCDC输出过压报警"
+    },
+    "05113": {
+      "code": "05113",
+      "level": "1级",
+      "description": "DCDC硬件故障（模块故障）报警"
+    },
+    "05114": {
+      "code": "05114",
+      "level": "1级",
+      "description": "DCDC通信报警"
+    },
+    "05201": {
+      "code": "05201",
+      "level": "2级",
+      "description": "DCDC输入过压故障"
+    },
+    "05202": {
+      "code": "05202",
+      "level": "2级",
+      "description": "DCDC输入过压故障"
+    },
+    "05203": {
+      "code": "05203",
+      "level": "3级",
+      "description": "DCDC输出过压故障"
+    },
+    "05204": {
+      "code": "05204",
+      "level": "3级",
+      "description": "DCDC输出欠压故障"
+    },
+    "05205": {
+      "code": "05205",
+      "level": "",
+      "description": "DCDC输入过流故障（无上报）"
+    },
+    "05206": {
+      "code": "05206",
+      "level": "3级",
+      "description": "DCDC输出过流故障"
+    },
+    "05207": {
+      "code": "05207",
+      "level": "",
+      "description": "输出限流（无上报）"
+    },
+    "05208": {
+      "code": "05208",
+      "level": "",
+      "description": "EEPRPM故障（无上报）"
+    },
+    "05209": {
+      "code": "05209",
+      "level": "2级",
+      "description": "CAN通信故障"
+    },
+    "05210": {
+      "code": "05210",
+      "level": "",
+      "description": "模块过热故障（无上报）"
+    },
+    "05211": {
+      "code": "05211",
+      "level": "2级",
+      "description": "硬件故障"
+    },
+    "05212": {
+      "code": "05212",
+      "level": "2级",
+      "description": "过温故障（散热器）"
+    },
+    "05213": {
+      "code": "05213",
+      "level": "",
+      "description": "输出短路（无上报）"
+    },
+    "05214": {
+      "code": "05214",
+      "level": "",
+      "description": "输出开路（无上报）"
+    },
+    "05215": {
+      "code": "05215",
+      "level": "",
+      "description": "模块过载（无上报）"
+    },
+    "05216": {
+      "code": "05216",
+      "level": "3级",
+      "description": "其他故障"
+    },
+    "07001": {
+      "code": "07001",
+      "level": "",
+      "description": "DCAC（油泵）一级故障（轻微）"
+    },
+    "07002": {
+      "code": "07002",
+      "level": "",
+      "description": "DCAC（油泵）二级故障（次级严重）"
+    },
+    "07003": {
+      "code": "07003",
+      "level": "",
+      "description": "DCAC（油泵）三级故障（严重）"
+    },
+    "07004": {
+      "code": "07004",
+      "level": "",
+      "description": "预留"
+    },
+    "07005": {
+      "code": "07005",
+      "level": "2级",
+      "description": "DCAC（油泵）离线（按照10T进行离线检测）"
+    },
+    "07101": {
+      "code": "07101",
+      "level": "2级",
+      "description": "DCAC转向控制器硬件故障"
+    },
+    "07102": {
+      "code": "07102",
+      "level": "2级",
+      "description": "DCAC转向控制器软件过载及堵转故障"
+    },
+    "07103": {
+      "code": "07103",
+      "level": "2级",
+      "description": "DCAC转向控制器直流输入软件过压"
+    },
+    "07104": {
+      "code": "07104",
+      "level": "2级",
+      "description": "DCAC转向控制器直流输入软件欠压"
+    },
+    "07105": {
+      "code": "07105",
+      "level": "2级",
+      "description": "DCAC转向控制器散热板过温"
+    },
+    "07106": {
+      "code": "07106",
+      "level": "2级",
+      "description": "DCAC转向控制器EEPROM 故障"
+    },
+    "07107": {
+      "code": "07107",
+      "level": "2级",
+      "description": "DCAC转向控制器U 相霍尔传感器检测故障"
+    },
+    "07108": {
+      "code": "07108",
+      "level": "2级",
+      "description": "DCAC转向控制器V 相霍尔传感器检测故障"
+    },
+    "07109": {
+      "code": "07109",
+      "level": "2级",
+      "description": "DCAC转向控制器W 相霍尔传感器检测故障"
+    },
+    "07110": {
+      "code": "07110",
+      "level": "2级",
+      "description": "DCAC转向控制器输出缺相故障"
+    },
+    "07111": {
+      "code": "07111",
+      "level": "2级",
+      "description": "DCAC转向控制器输出线绝缘故障/电助力电机绝缘故障"
+    },
+    "07112": {
+      "code": "07112",
+      "level": "2级",
+      "description": "DCAC转向控制器硬件直流过压故障"
+    },
+    "07113": {
+      "code": "07113",
+      "level": "2级",
+      "description": "DCAC转向控制器硬件交流过流故障/输出短路"
+    },
+    "07114": {
+      "code": "07114",
+      "level": "2级",
+      "description": "DCAC转向控制器硬件IGBT 过温故障"
+    },
+    "07115": {
+      "code": "07115",
+      "level": "2级",
+      "description": "DCAC转向控制器硬件IGBT 损坏故障/控制器模块故障"
+    },
+    "07116": {
+      "code": "07116",
+      "level": "2级",
+      "description": "DCAC转向控制器硬件直流欠压故障"
+    },
+    "07117": {
+      "code": "07117",
+      "level": "2级",
+      "description": "DCAC转向电机过热"
+    },
+    "07118": {
+      "code": "07118",
+      "level": "2级",
+      "description": "DCAC转向控制器超速/速度失调故障"
+    },
+    "07119": {
+      "code": "07119",
+      "level": "2级",
+      "description": "DCAC转向控制器低压电故障"
+    },
+    "07120": {
+      "code": "07120",
+      "level": "1级",
+      "description": "DCAC转向泵控制器直流输入软件过压报警"
+    },
+    "07121": {
+      "code": "07121",
+      "level": "1级",
+      "description": "DCAC转向泵控制器直流输入软件欠压报警"
+    },
+    "07122": {
+      "code": "07122",
+      "level": "1级",
+      "description": "DCAC转向泵控制器散热板过温"
+    },
+    "07123": {
+      "code": "07123",
+      "level": "1级",
+      "description": "DCAC转向泵控制器硬件直流欠压故障"
+    },
+    "07124": {
+      "code": "07124",
+      "level": "1级",
+      "description": "DCAC转向泵控制器总线CAN 通讯故障"
+    },
+    "07125": {
+      "code": "07125",
+      "level": "1级",
+      "description": "电机过载：电机线电流超出电机反时限报警"
+    },
+    "07126": {
+      "code": "07126",
+      "level": "1级",
+      "description": "DCAC过载：控制器输出电流超出控制器反时限报警阈值"
+    },
+    "07127": {
+      "code": "07127",
+      "level": "1级",
+      "description": "打气泵电机过热报警"
+    },
+    "08001": {
+      "code": "08001",
+      "level": "",
+      "description": "低压油泵一级故障（轻微）"
+    },
+    "08002": {
+      "code": "08002",
+      "level": "",
+      "description": "低压油泵二级故障（次严重）"
+    },
+    "08003": {
+      "code": "08003",
+      "level": "",
+      "description": "低压油泵三级故障（严重）"
+    },
+    "08009": {
+      "code": "08009",
+      "level": "1级",
+      "description": "低压油泵离线（按照10T进行离线检测）"
+    },
+    "08101": {
+      "code": "08101",
+      "level": "2级",
+      "description": "低压转向控制器电压故障"
+    },
+    "08102": {
+      "code": "08102",
+      "level": "2级",
+      "description": "低压转向控制器电流传感器故障"
+    },
+    "08103": {
+      "code": "08103",
+      "level": "2级",
+      "description": "低压转向控制器EEPROM故障（无法读取）"
+    },
+    "08104": {
+      "code": "08104",
+      "level": "2级",
+      "description": "低压转向控制器磁编码器异常故障"
+    },
+    "08105": {
+      "code": "08105",
+      "level": "2级",
+      "description": "低压转向控制器温度故障"
+    },
+    "08106": {
+      "code": "08106",
+      "level": "2级",
+      "description": "低压转向控制器驱动电路异常"
+    },
+    "08107": {
+      "code": "08107",
+      "level": "2级",
+      "description": "低压转向控制器状态异常"
+    },
+    "08108": {
+      "code": "08108",
+      "level": "2级",
+      "description": "低压转向电机状态异常/故障"
+    },
+    "08109": {
+      "code": "08109",
+      "level": "2级",
+      "description": "低压转向电机角度标定异常"
+    },
+    "08110": {
+      "code": "08110",
+      "level": "2级",
+      "description": "低压转向控制器输入过流"
+    },
+    "08111": {
+      "code": "08111",
+      "level": "2级",
+      "description": "低压转向控制器输出缺相"
+    },
+    "08112": {
+      "code": "08112",
+      "level": "2级",
+      "description": "低压转向控制器输出短路"
+    },
+    "08113": {
+      "code": "08113",
+      "level": "2级",
+      "description": "低压转向控制器输出过流过载故障"
+    },
+    "08114": {
+      "code": "08114",
+      "level": "2级",
+      "description": "低压转向控制器运行失败故障"
+    },
+    "08115": {
+      "code": "08115",
+      "level": "1级",
+      "description": "低压转向控制器整车CAN通信故障"
+    },
+    "08116": {
+      "code": "08116",
+      "level": "1级",
+      "description": "低压转向控制器电流传感器故障"
+    },
+    "09001": {
+      "code": "09001",
+      "level": "",
+      "description": "DCAC（气泵）一级故障（轻微）"
+    },
+    "09002": {
+      "code": "09002",
+      "level": "",
+      "description": "DCAC（气泵）二级故障（次级严重）"
+    },
+    "09003": {
+      "code": "09003",
+      "level": "",
+      "description": "DCAC（气泵）三级故障（严重）"
+    },
+    "09009": {
+      "code": "09009",
+      "level": "1级",
+      "description": "DCAC（气泵）离线（按照10T进行离线检测）"
+    },
+    "09101": {
+      "code": "09101",
+      "level": "2级",
+      "description": "DCAC打气泵控制器硬件故障"
+    },
+    "09102": {
+      "code": "09102",
+      "level": "2级",
+      "description": "DCAC打气泵控制器软件过载及堵转故障"
+    },
+    "09103": {
+      "code": "09103",
+      "level": "2级",
+      "description": "DCAC打气泵制器直流输入软件过压"
+    },
+    "09104": {
+      "code": "09104",
+      "level": "2级",
+      "description": "DCAC打气泵控制器直流输入软件欠压"
+    },
+    "09105": {
+      "code": "09105",
+      "level": "2级",
+      "description": "DCAC打气泵控制器散热板过温"
+    },
+    "09106": {
+      "code": "09106",
+      "level": "2级",
+      "description": "DCAC打气泵控制器EEPROM 故障"
+    },
+    "09107": {
+      "code": "09107",
+      "level": "2级",
+      "description": "DCAC打气泵控制器U 相霍尔传感器检测故障"
+    },
+    "09108": {
+      "code": "09108",
+      "level": "2级",
+      "description": "DCAC打气泵控制器V 相霍尔传感器检测故障"
+    },
+    "09109": {
+      "code": "09109",
+      "level": "2级",
+      "description": "DCAC打气泵控制器W 相霍尔传感器检测故障"
+    },
+    "09110": {
+      "code": "09110",
+      "level": "2级",
+      "description": "DCAC打气泵控制器输出缺相故障"
+    },
+    "09111": {
+      "code": "09111",
+      "level": "2级",
+      "description": "DCAC打气泵控制器输出线绝缘故障"
+    },
+    "09112": {
+      "code": "09112",
+      "level": "2级",
+      "description": "DCAC打气泵控制器硬件直流过压故障"
+    },
+    "09113": {
+      "code": "09113",
+      "level": "2级",
+      "description": "DCAC打气泵控制器硬件交流过流故障/输出短路"
+    },
+    "09114": {
+      "code": "09114",
+      "level": "2级",
+      "description": "DCAC打气泵控制器硬件IGBT 过温故障"
+    },
+    "09115": {
+      "code": "09115",
+      "level": "2级",
+      "description": "DCAC打气泵控制器硬件IGBT 损坏故障"
+    },
+    "09116": {
+      "code": "09116",
+      "level": "2级",
+      "description": "DCAC打气泵控制器硬件直流欠压故障"
+    },
+    "09117": {
+      "code": "09117",
+      "level": "2级",
+      "description": "DCAC打气泵电机过热"
+    },
+    "09118": {
+      "code": "09118",
+      "level": "2级",
+      "description": "DCAC打气泵控制器温度采集线掉线故障 /电机温度传感器故障/采集线短路故障"
+    },
+    "09119": {
+      "code": "09119",
+      "level": "2级",
+      "description": "速度失调故障"
+    },
+    "09120": {
+      "code": "09120",
+      "level": "2级",
+      "description": "低压电故障"
+    },
+    "09121": {
+      "code": "09121",
+      "level": "2级",
+      "description": "打气泵电机停机故障（威母斯打气泵硬线信号， 高电平正常，悬空异常）--该项目预留"
+    },
+    "09122": {
+      "code": "09122",
+      "level": "1级",
+      "description": "DCAC打气泵控制器直流输入软件过压报警"
+    },
+    "09123": {
+      "code": "09123",
+      "level": "1级",
+      "description": "DCAC打气泵控制器直流输入软件欠压报警"
+    },
+    "09124": {
+      "code": "09124",
+      "level": "1级",
+      "description": "DCAC打气泵控制器散热板过温"
+    },
+    "09125": {
+      "code": "09125",
+      "level": "1级",
+      "description": "DCAC打气泵控制器硬件直流欠压故障"
+    },
+    "09126": {
+      "code": "09126",
+      "level": "1级",
+      "description": "DCAC打气泵控制器总线CAN 通讯故障"
+    },
+    "09127": {
+      "code": "09127",
+      "level": "1级",
+      "description": "电机过载：电机线电流超出电机反时限报警"
+    },
+    "09128": {
+      "code": "09128",
+      "level": "1级",
+      "description": "DCAC过载：控制器输出电流超出控制器反时限报警阈值"
+    },
+    "09129": {
+      "code": "09129",
+      "level": "1级",
+      "description": "打气泵电机过热报警"
+    },
+    "09130": {
+      "code": "09130",
+      "level": "1级",
+      "description": "DCAC打气泵控制器使能信号异常: 干燥器状态信号持续为24V的时间大于30min--该项目预留"
+    },
+    "10001": {
+      "code": "10001",
+      "level": "",
+      "description": "氢堆系统一级故障（轻微故障）"
+    },
+    "10002": {
+      "code": "10002",
+      "level": "",
+      "description": "氢堆系统二级故障（次级严重）"
+    },
+    "10003": {
+      "code": "10003",
+      "level": "",
+      "description": "氢堆系统三级故障（严重故障）"
+    },
+    "10004": {
+      "code": "10004",
+      "level": "",
+      "description": "氢堆系统四级故障（停机故障）"
+    },
+    "15001": {
+      "code": "15001",
+      "level": "",
+      "description": "氢瓶系统一级故障（轻微故障）"
+    },
+    "15002": {
+      "code": "15002",
+      "level": "",
+      "description": "氢瓶系统二级故障（次级严重）"
+    },
+    "15004": {
+      "code": "15004",
+      "level": "",
+      "description": "氢瓶系统三级故障（停机故障）"
+    }
+  },
+  "signals": {
+    "ASR 阀状态": {
+      "semanticType": "definition_state"
+    },
+    "DC/AC1 状态": {
+      "semanticType": "definition_state",
+      "canId": "0x0CFF3E27",
+      "parseType": "等值",
+      "description": "0=无使能；1=使能；2=未定义；3=无效",
+      "valueMap": {
+        "0": "无使能",
+        "1": "使能",
+        "2": "未定义",
+        "3": "无效"
+      }
+    },
+    "DC/AC2 状态": {
+      "semanticType": "definition_state",
+      "canId": "0x0CFF3E27",
+      "parseType": "等值",
+      "description": "0=无使能；1=使能；2=未定义；3=无效",
+      "valueMap": {
+        "0": "无使能",
+        "1": "使能",
+        "2": "未定义",
+        "3": "无效"
+      }
+    },
+    "DC/DC 状态": {
+      "semanticType": "definition_state",
+      "canId": "0x0CFF3E27"
+    },
+    "主负接触器状态": {
+      "semanticType": "definition_state"
+    },
+    "储能系统数量": {
+      "semanticType": "definition_state"
+    },
+    "充电 1 接触器状态": {
+      "semanticType": "definition_state",
+      "canId": "0x1883EFF3",
+      "parseType": "等值",
+      "description": "0=未连接；1=单枪连接；2=双枪连接；3=无效",
+      "valueMap": {
+        "0": "未连接",
+        "1": "单枪连接",
+        "2": "双枪连接",
+        "3": "无效"
+      }
+    },
+    "充电 2 接触器状态": {
+      "semanticType": "definition_state"
+    },
+    "充电状态": {
+      "semanticType": "definition_state",
+      "canId": "0x1883EFF3",
+      "parseType": "等值",
+      "description": "1=无充电；2=直流充电模式",
+      "valueMap": {
+        "1": "无充电",
+        "2": "直流充电模式"
+      }
+    },
+    "充电限值": {
+      "semanticType": "definition_state"
+    },
+    "制动踏板开度(%)": {
+      "semanticType": "continuous_trend",
+      "unit": "%",
+      "range": "0~100",
+      "canId": "0x0CFF3F27"
+    },
+    "制动踏板指示灯": {
+      "semanticType": "definition_state",
+      "canId": "0x0CFF3F27",
+      "parseType": "等值",
+      "description": "0=无效 ；1=有效 ；2=故障",
+      "valueMap": {
+        "0": "无效",
+        "1": "有效",
+        "2": "故障"
+      }
+    },
+    "功率限制状态": {
+      "semanticType": "definition_state"
+    },
+    "加速踏板开度(%)": {
+      "semanticType": "continuous_trend",
+      "unit": "%",
+      "range": "0~100",
+      "canId": "0x0CFF3F27"
+    },
+    "接触器状态": {
+      "semanticType": "definition_state",
+      "canId": "0x1802F328",
+      "parseType": "等值",
+      "description": "0=未检测；1=开路；2=闭合；3=无效",
+      "valueMap": {
+        "0": "未检测",
+        "1": "开路",
+        "2": "闭合",
+        "3": "无效"
+      }
+    },
+    "整车故障码": {
+      "semanticType": "fault_code",
+      "canId": "0x18FF4027"
+    },
+    "整车故障等级": {
+      "semanticType": "definition_state",
+      "canId": "0x18FF4027",
+      "parseType": "等值",
+      "description": "0=正常；1=一级；2=二级；3=三级",
+      "valueMap": {
+        "0": "正常",
+        "1": "一级",
+        "2": "二级",
+        "3": "三级"
+      }
+    },
+    "档位模式": {
+      "semanticType": "definition_state",
+      "canId": "0x0CFF3F27"
+    },
+    "正极接触器闭合请求": {
+      "semanticType": "definition_state"
+    },
+    "氢燃料工作状态": {
+      "semanticType": "definition_state"
+    },
+    "火灾报警指示灯": {
+      "semanticType": "definition_state"
+    },
+    "电池参考电压(V)": {
+      "semanticType": "continuous_trend",
+      "unit": "V",
+      "range": "0-6553.5",
+      "canId": "0x18E2EFF3",
+      "parseType": "等值",
+      "description": "65535=无效",
+      "valueMap": {
+        "65535": "无效"
+      }
+    },
+    "电池荷电状态(%)": {
+      "semanticType": "continuous_trend",
+      "unit": "%",
+      "range": "0~100",
+      "canId": "0x1884EFF3"
+    },
+    "电池加热接触器状态": {
+      "semanticType": "definition_state",
+      "canId": "0x1883EFF3",
+      "parseType": "等值",
+      "description": "0=预留；1=开；2=关；3=无效",
+      "valueMap": {
+        "0": "预留",
+        "1": "开",
+        "2": "关",
+        "3": "无效"
+      }
+    },
+    "电池接触器控制允许": {
+      "semanticType": "definition_state"
+    },
+    "电池放电/充电电流(A)": {
+      "semanticType": "continuous_trend",
+      "unit": "A",
+      "range": "-1000~1000",
+      "canId": "0x1884EFF3"
+    },
+    "电池热管理系统状态": {
+      "semanticType": "definition_state",
+      "range": "0~1",
+      "canId": "0x1882EFF3",
+      "parseType": "等值",
+      "description": "0=正常；1=故障",
+      "valueMap": {
+        "0": "正常",
+        "1": "故障"
+      }
+    },
+    "电池热管理接触器状态": {
+      "semanticType": "definition_state"
+    },
+    "电池电压(V)": {
+      "semanticType": "continuous_trend",
+      "unit": "V",
+      "range": "0~1000",
+      "canId": "0x1884EFF3"
+    },
+    "离合器状态": {
+      "semanticType": "definition_state"
+    },
+    "绝缘监测仪状态": {
+      "semanticType": "definition_state",
+      "canId": "0x1885EFF3",
+      "parseType": "等值",
+      "description": "0=停止绝缘检测；1=绝缘检测启动",
+      "valueMap": {
+        "0": "停止绝缘检测",
+        "1": "绝缘检测启动"
+      }
+    },
+    "绝缘阻值/并联(kΩ)": {
+      "semanticType": "continuous_trend",
+      "unit": "kΩ",
+      "range": "0~60000",
+      "canId": "0x1885EFF3"
+    },
+    "绝缘阻值/总正对地(kΩ)": {
+      "semanticType": "continuous_trend",
+      "unit": "kΩ",
+      "range": "0~60000",
+      "canId": "0x1885EFF3"
+    },
+    "绝缘阻值/总负对地(kΩ)": {
+      "semanticType": "continuous_trend",
+      "unit": "kΩ",
+      "range": "0~60000",
+      "canId": "0x1885EFF3"
+    },
+    "续航里程(km)": {
+      "semanticType": "continuous_trend"
+    },
+    "缓速器状态": {
+      "semanticType": "definition_state"
+    },
+    "负极接触器闭合请求": {
+      "semanticType": "definition_state"
+    },
+    "车辆状态": {
+      "semanticType": "definition_state",
+      "canId": "0x0CFF3F27"
+    },
+    "车辆的纬度位置(deg)": {
+      "semanticType": "definition_state"
+    },
+    "车辆的经度位置(deg)": {
+      "semanticType": "definition_state"
+    },
+    "车速(km/h)": {
+      "semanticType": "continuous_trend",
+      "unit": "km/h",
+      "range": "0~255",
+      "canId": "0x1802F3EF"
+    },
+    "辅助接触器闭合请求": {
+      "semanticType": "definition_state"
+    },
+    "运行准备就绪指示灯": {
+      "semanticType": "definition_state"
+    },
+    "运行模式": {
+      "semanticType": "definition_state",
+      "canId": "0x0CFF3F27",
+      "parseType": "等值",
+      "description": "0=人工驾驶模式；1=自动驾驶模式",
+      "valueMap": {
+        "0": "人工驾驶模式",
+        "1": "自动驾驶模式"
+      }
+    },
+    "驱动系统障指示灯": {
+      "semanticType": "definition_state",
+      "canId": "0x18FF3D27",
+      "parseType": "等值",
+      "description": "0=关闭状态；1=准备状态；2=耗电状态；3=发电状态",
+      "valueMap": {
+        "0": "关闭状态",
+        "1": "准备状态",
+        "2": "耗电状态",
+        "3": "发电状态"
+      }
+    },
+    "高压互锁状态": {
+      "semanticType": "definition_state",
+      "range": "0~1",
+      "canId": "0x1881EFF3",
+      "parseType": "等值",
+      "description": "0=正常；1=故障",
+      "valueMap": {
+        "0": "正常",
+        "1": "故障"
+      }
+    },
+    "整车累计行驶里程": {
+      "semanticType": "cumulative_counter",
+      "unit": "km",
+      "range": "0~429496729.5",
+      "canId": "0x18FFE442"
+    },
+    "整车故障码(自主)": {
+      "semanticType": "fault_code",
+      "canId": "0x18FF4027"
+    },
+    "集电弓状态": {
+      "semanticType": "definition_state"
+    },
+    "程序版本(VCU程序号)": {
+      "semanticType": "definition_state"
+    },
+    "DCAC1输出功率kw": {
+      "semanticType": "continuous_trend"
+    },
+    "DCAC2输出功率kw": {
+      "semanticType": "continuous_trend"
+    },
+    "DCDC输出功率kw": {
+      "semanticType": "continuous_trend"
+    },
+    "VCU单次累计能耗kwh": {
+      "semanticType": "cumulative_counter"
+    },
+    "DC/AC1 故障码": {
+      "semanticType": "fault_code",
+      "canId": "0x18F00928"
+    },
+    "DC/AC1 故障等级": {
+      "semanticType": "definition_state",
+      "canId": "0x18F00928",
+      "parseType": "等值",
+      "description": "0=正常；1=1级故障，轻微故障，报警，不停机；2=2级故障，严重故障，停机；3=预留",
+      "valueMap": {
+        "0": "正常",
+        "1": "1级故障，轻微故障，报警，不停机",
+        "2": "2级故障，严重故障，停机",
+        "3": "预留"
+      }
+    },
+    "DC/AC2 故障码": {
+      "semanticType": "fault_code",
+      "canId": "0x18F00828"
+    },
+    "DC/AC2 故障等级": {
+      "semanticType": "definition_state",
+      "canId": "0x18F00828",
+      "parseType": "等值",
+      "description": "0=正常；1=1级故障，轻微故障，报警，不停机；2=2级故障，严重故障，停机；3=预留",
+      "valueMap": {
+        "0": "正常",
+        "1": "1级故障，轻微故障，报警，不停机",
+        "2": "2级故障，严重故障，停机",
+        "3": "预留"
+      }
+    },
+    "DC/DC 故障码": {
+      "semanticType": "fault_code",
+      "canId": "0x18F00A28"
+    },
+    "DC/DC 故障等级": {
+      "semanticType": "definition_state",
+      "canId": "0x18F00A28",
+      "parseType": "等值",
+      "description": "0=正常；1=1级故障，轻微故障，报警，不停机；2=2级故障，严重故障，停机；3=预留",
+      "valueMap": {
+        "0": "正常",
+        "1": "1级故障，轻微故障，报警，不停机",
+        "2": "2级故障，严重故障，停机",
+        "3": "预留"
+      }
+    },
+    "绝缘监测仪故障码": {
+      "semanticType": "fault_code"
+    },
+    "绝缘监测仪故障等级": {
+      "semanticType": "definition_state"
+    },
+    "热力指数(佩特来电机)(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "电机1故障等级": {
+      "semanticType": "definition_state"
+    },
+    "电机实际转矩(NM)": {
+      "semanticType": "continuous_trend",
+      "unit": "Nm",
+      "canId": "0x18FF3D27"
+    },
+    "电机瞬时功率(KW)": {
+      "semanticType": "continuous_trend"
+    },
+    "电机1故障码": {
+      "semanticType": "fault_code"
+    },
+    "电机故障状态": {
+      "semanticType": "definition_state"
+    },
+    "电机工作模式": {
+      "semanticType": "definition_state"
+    },
+    "电机实际转速(rpm)": {
+      "semanticType": "continuous_trend",
+      "unit": "rpm",
+      "range": "-15000~15000",
+      "canId": "0x18FF3D27"
+    },
+    "电机运行状态": {
+      "semanticType": "definition_state"
+    },
+    "电机控制器温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~ 210",
+      "canId": "0x18FF3D27"
+    },
+    "电机控制器直流侧电流(A)": {
+      "semanticType": "continuous_trend"
+    },
+    "电机控制器直流侧电压(V)": {
+      "semanticType": "continuous_trend"
+    },
+    "电机温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~ 210",
+      "canId": "0x18FF3D27"
+    },
+    "电机转向": {
+      "semanticType": "definition_state"
+    },
+    "电机2热力指数(佩特来电机)(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "电机2实际转矩(NM)": {
+      "semanticType": "continuous_trend"
+    },
+    "电机2故障状态": {
+      "semanticType": "definition_state"
+    },
+    "电机2工作模式": {
+      "semanticType": "definition_state"
+    },
+    "电机2实际转速(rpm)": {
+      "semanticType": "continuous_trend"
+    },
+    "电机2运行状态": {
+      "semanticType": "definition_state"
+    },
+    "电机2控制器温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "电机2温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "电机2转向": {
+      "semanticType": "definition_state"
+    },
+    "电机1转速（旧）rpm": {
+      "semanticType": "continuous_trend"
+    },
+    "电机1转矩（旧）nm": {
+      "semanticType": "continuous_trend"
+    },
+    "电机2转速（旧）rpm": {
+      "semanticType": "continuous_trend"
+    },
+    "电机2转矩N*M": {
+      "semanticType": "continuous_trend"
+    },
+    "电机2转矩（旧）n*m": {
+      "semanticType": "continuous_trend"
+    },
+    "电机2故障码": {
+      "semanticType": "fault_code"
+    },
+    "电机2故障等级": {
+      "semanticType": "definition_state"
+    },
+    "SOC 下限(%)": {
+      "semanticType": "definition_state"
+    },
+    "SOC 上限(%)": {
+      "semanticType": "definition_state"
+    },
+    "充电枪1温度": {
+      "semanticType": "continuous_trend"
+    },
+    "充电枪2温度": {
+      "semanticType": "continuous_trend"
+    },
+    "充电链接状态": {
+      "semanticType": "definition_state"
+    },
+    "充电剩余时间(m)": {
+      "semanticType": "continuous_trend"
+    },
+    "充电枪1 电压": {
+      "semanticType": "continuous_trend"
+    },
+    "充电枪2 电压": {
+      "semanticType": "continuous_trend"
+    },
+    "充电枪温度限值(℃)": {
+      "semanticType": "definition_state"
+    },
+    "充电桩绝缘监测状态": {
+      "semanticType": "definition_state"
+    },
+    "冷却方式": {
+      "semanticType": "definition_state",
+      "canId": "0x18E2EFF3",
+      "parseType": "等值",
+      "description": "0=其他冷却模式；1=织染冷却；2=风扇冷却；3=水冷冷却",
+      "valueMap": {
+        "0": "其他冷却模式",
+        "1": "织染冷却",
+        "2": "风扇冷却",
+        "3": "水冷冷却"
+      }
+    },
+    "单体2 电压": {
+      "semanticType": "continuous_trend",
+      "unit": "V",
+      "range": "0~65.535",
+      "canId": "0x18C1EFF3"
+    },
+    "单体电压下限(V)": {
+      "semanticType": "definition_state",
+      "unit": "V",
+      "canId": "0x18E4EFF3",
+      "parseType": "等值",
+      "description": "65535=无效",
+      "valueMap": {
+        "65535": "无效"
+      }
+    },
+    "单体电压上限(V)": {
+      "semanticType": "definition_state",
+      "unit": "V",
+      "canId": "0x18E4EFF3",
+      "parseType": "等值",
+      "description": "65535=无效",
+      "valueMap": {
+        "65535": "无效"
+      }
+    },
+    "单体最低电压(V)": {
+      "semanticType": "continuous_trend",
+      "unit": "V",
+      "range": "0~65.535",
+      "canId": "0x1887EFF3"
+    },
+    "单体1 电压": {
+      "semanticType": "continuous_trend",
+      "unit": "V",
+      "range": "0~65.535",
+      "canId": "0x18C1EFF3"
+    },
+    "单体最高电压(V)": {
+      "semanticType": "continuous_trend",
+      "unit": "V",
+      "range": "0~65.535",
+      "canId": "0x1887EFF3"
+    },
+    "单体3 电压": {
+      "semanticType": "continuous_trend",
+      "unit": "V",
+      "range": "0~65.535",
+      "canId": "0x18C1EFF3"
+    },
+    "单体最低电压的包编号": {
+      "semanticType": "definition_state",
+      "range": "0~255",
+      "canId": "0x1888EFF3"
+    },
+    "单体最低电压的单体编号": {
+      "semanticType": "definition_state",
+      "range": "0~255",
+      "canId": "0x1888EFF3"
+    },
+    "单体最高电压的包编号": {
+      "semanticType": "definition_state",
+      "range": "0~255",
+      "canId": "0x1888EFF3"
+    },
+    "单体最高电压的单体编号": {
+      "semanticType": "definition_state",
+      "range": "0~255",
+      "canId": "0x1888EFF3"
+    },
+    "单体电压的包编号": {
+      "semanticType": "definition_state"
+    },
+    "单次充电电量1(kw· h)": {
+      "semanticType": "cumulative_counter",
+      "unit": "kwh",
+      "canId": "0x18C3EFF3"
+    },
+    "当前最低允许放电电压(V)": {
+      "semanticType": "continuous_trend"
+    },
+    "当前最大允许充电电流(A)": {
+      "semanticType": "continuous_trend"
+    },
+    "当前最大允许放电电流(A)": {
+      "semanticType": "continuous_trend",
+      "unit": "A",
+      "canId": "0x18C4EFF3"
+    },
+    "当前最高允许充电电压(V)": {
+      "semanticType": "continuous_trend"
+    },
+    "数据(ASCII 码)1": {
+      "semanticType": "definition_state"
+    },
+    "数据(ASCII 码)2": {
+      "semanticType": "definition_state"
+    },
+    "数据(ASCII 码)3": {
+      "semanticType": "definition_state"
+    },
+    "数据(ASCII 码)4": {
+      "semanticType": "definition_state"
+    },
+    "数据(ASCII 码)5": {
+      "semanticType": "definition_state"
+    },
+    "数据(ASCII 码)0": {
+      "semanticType": "definition_state"
+    },
+    "数据编号": {
+      "semanticType": "definition_state"
+    },
+    "数据长度": {
+      "semanticType": "definition_state"
+    },
+    "最低温度监测点的包编号": {
+      "semanticType": "definition_state",
+      "canId": "0x1886EFF3"
+    },
+    "最低温度监测点的包内编号": {
+      "semanticType": "definition_state",
+      "canId": "0x1886EFF3"
+    },
+    "最高温度的极柱编号": {
+      "semanticType": "definition_state"
+    },
+    "最高温度监测点的包编号": {
+      "semanticType": "definition_state",
+      "canId": "0x1886EFF3"
+    },
+    "最高温度监测点的包内编号": {
+      "semanticType": "definition_state",
+      "canId": "0x1886EFF3"
+    },
+    "极柱最高温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~215",
+      "canId": "0x1886EFF3",
+      "parseType": "等值",
+      "description": "254=异常；255=信号无效",
+      "valueMap": {
+        "254": "异常",
+        "255": "信号无效"
+      }
+    },
+    "温度监测点4 温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~215",
+      "canId": "0x18C2EFF3"
+    },
+    "温度监测点的包编号": {
+      "semanticType": "definition_state"
+    },
+    "温度监测点6 温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~215",
+      "canId": "0x18C2EFF3"
+    },
+    "温度监测点5 温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~215",
+      "canId": "0x18C2EFF3"
+    },
+    "温度监测点3 温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~215",
+      "canId": "0x18C2EFF3"
+    },
+    "温度监测点2 温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~215",
+      "canId": "0x18C2EFF3"
+    },
+    "温度监测点1 温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~215",
+      "canId": "0x18C2EFF3"
+    },
+    "温度监测点的包内起始编号": {
+      "semanticType": "definition_state",
+      "range": "0~65535",
+      "canId": "0x18C2EFF3"
+    },
+    "火灾报警温度限值(℃)": {
+      "semanticType": "definition_state"
+    },
+    "电池流水号": {
+      "semanticType": "definition_state"
+    },
+    "电池故障码": {
+      "semanticType": "fault_code",
+      "range": "0-255",
+      "canId": "0x1884EFF3"
+    },
+    "电池包编号": {
+      "semanticType": "definition_state",
+      "canId": "0x18E1EFF3"
+    },
+    "电池软件版本": {
+      "semanticType": "definition_state"
+    },
+    "电池硬件版本": {
+      "semanticType": "definition_state"
+    },
+    "电池额定电压(V)": {
+      "semanticType": "continuous_trend",
+      "unit": "V",
+      "range": "0-6553",
+      "canId": "0x18E2EFF3"
+    },
+    "电池故障等级": {
+      "semanticType": "definition_state",
+      "canId": "0x1884EFF3",
+      "parseType": "等值",
+      "description": "0=正常；1=一级；2=二级；3=三级",
+      "valueMap": {
+        "0": "正常",
+        "1": "一级",
+        "2": "二级",
+        "3": "三级"
+      }
+    },
+    "电池健康状态(%)": {
+      "semanticType": "continuous_trend",
+      "unit": "%",
+      "range": "0-100",
+      "canId": "0x1884EFF3"
+    },
+    "电池生产日期": {
+      "semanticType": "definition_state"
+    },
+    "电池供应商代码": {
+      "semanticType": "definition_state",
+      "canId": "0x18E2EFF3"
+    },
+    "电池包内串联数量": {
+      "semanticType": "definition_state",
+      "canId": "0x18E3EFF3"
+    },
+    "电池包内温度探针数量": {
+      "semanticType": "definition_state",
+      "canId": "0x18E3EFF3"
+    },
+    "电池单体温差限值(℃)": {
+      "semanticType": "definition_state"
+    },
+    "电池单体压差限值(mv)": {
+      "semanticType": "definition_state"
+    },
+    "电池状态": {
+      "semanticType": "definition_state"
+    },
+    "电池监测点最高温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "电池监测点最低温度(℃)": {
+      "semanticType": "continuous_trend",
+      "unit": "℃",
+      "range": "-40~215",
+      "canId": "0x1886EFF3"
+    },
+    "电池类型": {
+      "semanticType": "definition_state",
+      "canId": "0x18E2EFF3"
+    },
+    "电池能量(kw· h)": {
+      "semanticType": "continuous_trend"
+    },
+    "监测点温度下限(℃)": {
+      "semanticType": "definition_state"
+    },
+    "监测点温度上限(℃)": {
+      "semanticType": "definition_state"
+    },
+    "箱内单体起始编号": {
+      "semanticType": "definition_state",
+      "range": "0~65535",
+      "canId": "0x18C1EFF3"
+    },
+    "累计充电电量(kw· h)": {
+      "semanticType": "cumulative_counter",
+      "unit": "kwh",
+      "canId": "0x18C3EFF3"
+    },
+    "单次充电电量2(kw· h)": {
+      "semanticType": "cumulative_counter"
+    },
+    "热管理配置1": {
+      "semanticType": "definition_state"
+    },
+    "热管理控制状态": {
+      "semanticType": "definition_state"
+    },
+    "充电枪配置": {
+      "semanticType": "definition_state"
+    },
+    "上高压状态": {
+      "semanticType": "definition_state"
+    },
+    "充电连接状态": {
+      "semanticType": "definition_state"
+    },
+    "集电弓连接状态": {
+      "semanticType": "definition_state"
+    },
+    "绝缘检测控制命令": {
+      "semanticType": "definition_state"
+    },
+    "热管理工作状态": {
+      "semanticType": "definition_state"
+    },
+    "RTC监控状态": {
+      "semanticType": "definition_state"
+    },
+    "允许持续充电电流": {
+      "semanticType": "definition_state"
+    },
+    "允许持续放电电流": {
+      "semanticType": "definition_state"
+    },
+    "最低单体温度": {
+      "semanticType": "continuous_trend"
+    },
+    "最低温箱体平均温度": {
+      "semanticType": "continuous_trend"
+    },
+    "累计充电容量": {
+      "semanticType": "cumulative_counter"
+    },
+    "累计放电容量": {
+      "semanticType": "cumulative_counter"
+    },
+    "单次能量回收": {
+      "semanticType": "cumulative_counter"
+    },
+    "充电次数": {
+      "semanticType": "cumulative_counter"
+    },
+    "充电阶段": {
+      "semanticType": "definition_state"
+    },
+    "交流充电座温度+": {
+      "semanticType": "continuous_trend"
+    },
+    "交流充电座温度-": {
+      "semanticType": "continuous_trend"
+    },
+    "直流充电座温度1+": {
+      "semanticType": "continuous_trend"
+    },
+    "直流充电座温度1-": {
+      "semanticType": "continuous_trend"
+    },
+    "直流充电座温度2+": {
+      "semanticType": "continuous_trend"
+    },
+    "直流充电座温度2-": {
+      "semanticType": "continuous_trend"
+    },
+    "电池系统额定容量": {
+      "semanticType": "definition_state"
+    },
+    "软件版本日期（年）": {
+      "semanticType": "definition_state"
+    },
+    "软件版本日期（月）": {
+      "semanticType": "definition_state"
+    },
+    "绝缘阻值/总正对地": {
+      "semanticType": "continuous_trend",
+      "unit": "kΩ",
+      "range": "0~60000",
+      "canId": "0x1885EFF3"
+    },
+    "绝缘阻值/总负对地": {
+      "semanticType": "continuous_trend",
+      "unit": "kΩ",
+      "range": "0~60000",
+      "canId": "0x1885EFF3"
+    },
+    "绝缘阻值/并联": {
+      "semanticType": "continuous_trend",
+      "unit": "kΩ",
+      "range": "0~60000",
+      "canId": "0x1885EFF3"
+    },
+    "集电弓温度+": {
+      "semanticType": "continuous_trend"
+    },
+    "集电弓温度-": {
+      "semanticType": "continuous_trend"
+    },
+    "电池系统编号": {
+      "semanticType": "definition_state"
+    },
+    "电池系统编号值": {
+      "semanticType": "definition_state"
+    },
+    "电池管理系统数": {
+      "semanticType": "definition_state"
+    },
+    "电池管理系统对应电池包数": {
+      "semanticType": "definition_state"
+    },
+    "整车继电器状态": {
+      "semanticType": "definition_state"
+    },
+    "正极继电器控制指令": {
+      "semanticType": "definition_state"
+    },
+    "负极继电器控制指令": {
+      "semanticType": "definition_state"
+    },
+    "充电允许控制指令": {
+      "semanticType": "definition_state"
+    },
+    "集电弓充电控制指令": {
+      "semanticType": "definition_state"
+    },
+    "监控功能": {
+      "semanticType": "definition_state"
+    },
+    "监控时间配置": {
+      "semanticType": "definition_state"
+    },
+    "停车发电功能": {
+      "semanticType": "definition_state"
+    },
+    "V2G功能配置": {
+      "semanticType": "definition_state"
+    },
+    "智能充电功": {
+      "semanticType": "definition_state"
+    },
+    "智能识别充": {
+      "semanticType": "definition_state"
+    },
+    "集电弓位置": {
+      "semanticType": "definition_state"
+    },
+    "集电弓充电状态": {
+      "semanticType": "definition_state"
+    },
+    "无线充电启动状态": {
+      "semanticType": "definition_state"
+    },
+    "无线充电需求": {
+      "semanticType": "definition_state"
+    },
+    "无线充电允许": {
+      "semanticType": "definition_state"
+    },
+    "无线充电位置": {
+      "semanticType": "definition_state"
+    },
+    "热管理配置2": {
+      "semanticType": "definition_state"
+    },
+    "子阀门控制指令": {
+      "semanticType": "definition_state"
+    },
+    "灭火器故障码": {
+      "semanticType": "fault_code"
+    },
+    "灭火器启动方式": {
+      "semanticType": "definition_state"
+    },
+    "灭火器火情级别": {
+      "semanticType": "definition_state"
+    },
+    "电池箱灭火器编号": {
+      "semanticType": "definition_state"
+    },
+    "灭火系统故障码": {
+      "semanticType": "fault_code"
+    },
+    "单片最低电压(V)": {
+      "semanticType": "continuous_trend"
+    },
+    "单片最高电压(V)": {
+      "semanticType": "continuous_trend"
+    },
+    "单片最低电压编号": {
+      "semanticType": "definition_state"
+    },
+    "单片最高电压编号": {
+      "semanticType": "definition_state"
+    },
+    "可加载功率": {
+      "semanticType": "continuous_trend"
+    },
+    "氢燃料电池工作状态": {
+      "semanticType": "definition_state"
+    },
+    "氢燃料故障等级": {
+      "semanticType": "definition_state"
+    },
+    "最高泄露传感器号": {
+      "semanticType": "definition_state"
+    },
+    "最高泄露(ppm)": {
+      "semanticType": "continuous_trend"
+    },
+    "最高温度传感器号": {
+      "semanticType": "definition_state"
+    },
+    "最高温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "最高瓶压传感器号": {
+      "semanticType": "continuous_trend"
+    },
+    "最高瓶压(Mpa)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢气消耗率(kg/100km)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢燃料故障码": {
+      "semanticType": "fault_code"
+    },
+    "氢燃料DCDC温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢燃料DCDC状态": {
+      "semanticType": "definition_state"
+    },
+    "氢燃料DCDC输出功率(kw)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢燃料DCDC输出电流(A)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢燃料DCDC输出电压(V)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢燃料电池SOC(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢燃料电池输出功率(kw)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢燃料电池电压(V)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢燃料电池放电电流(A)": {
+      "semanticType": "continuous_trend"
+    },
+    "温度探针数量": {
+      "semanticType": "definition_state"
+    },
+    "燃料电池急停指令": {
+      "semanticType": "definition_state"
+    },
+    "燃料电池液位低": {
+      "semanticType": "definition_state"
+    },
+    "燃料电池运行指令": {
+      "semanticType": "definition_state"
+    },
+    "燃料电池系统温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "电池组1 冷却水温(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "电池组2 冷却水温(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "目标功率(kw)": {
+      "semanticType": "continuous_trend"
+    },
+    "管压(bar)": {
+      "semanticType": "continuous_trend"
+    },
+    "氢系统氢气剩余质量": {
+      "semanticType": "continuous_trend"
+    },
+    "氢系统氢瓶最低温度": {
+      "semanticType": "continuous_trend"
+    },
+    "氢系统氢气总消耗量": {
+      "semanticType": "definition_state"
+    },
+    "燃料电池平均单片电压": {
+      "semanticType": "continuous_trend"
+    },
+    "氢系统故障码": {
+      "semanticType": "fault_code"
+    },
+    "氢系统故障等级": {
+      "semanticType": "definition_state"
+    },
+    "ATS传感器温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "ATS工作状态": {
+      "semanticType": "definition_state"
+    },
+    "ATS故障信息": {
+      "semanticType": "definition_state"
+    },
+    "充电模式": {
+      "semanticType": "definition_state"
+    },
+    "出水温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "压缩机负载率(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "热管理工作模式": {
+      "semanticType": "definition_state"
+    },
+    "热管理控制模式": {
+      "semanticType": "definition_state"
+    },
+    "热管理系统（VCU）故障码": {
+      "semanticType": "fault_code"
+    },
+    "热管理系统（VCU）故障等级": {
+      "semanticType": "definition_state"
+    },
+    "膨胀水箱液位（VCU）(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "设定目标温度（VCU）(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "进水温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "高压模式": {
+      "semanticType": "definition_state"
+    },
+    "TMS出水温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "TMS进水温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "压缩机负载比率(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "热管理反馈信号": {
+      "semanticType": "definition_state"
+    },
+    "热管理启动信号": {
+      "semanticType": "definition_state"
+    },
+    "热管理当前制冷量(W)": {
+      "semanticType": "continuous_trend"
+    },
+    "热管理当前功率(W)": {
+      "semanticType": "continuous_trend"
+    },
+    "热管理系统（TMS）故障码": {
+      "semanticType": "fault_code"
+    },
+    "热管理系统（TMS）故障等级": {
+      "semanticType": "definition_state"
+    },
+    "热管理累计功耗(KW)": {
+      "semanticType": "cumulative_counter"
+    },
+    "电池平均温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "膨胀水箱液位（TMS）(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "设定目标温度（TMS）(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "电池系统电压": {
+      "semanticType": "continuous_trend"
+    },
+    "单体最高温度": {
+      "semanticType": "continuous_trend"
+    },
+    "单体最低温度": {
+      "semanticType": "continuous_trend"
+    },
+    "高压控制": {
+      "semanticType": "definition_state"
+    },
+    "TMU加热功率": {
+      "semanticType": "continuous_trend"
+    },
+    "TMU单次累计能耗": {
+      "semanticType": "cumulative_counter"
+    },
+    "TMU开启状态": {
+      "semanticType": "definition_state"
+    },
+    "高压控制状态": {
+      "semanticType": "definition_state"
+    },
+    "TMU编号1": {
+      "semanticType": "definition_state"
+    },
+    "TMU编号2": {
+      "semanticType": "definition_state"
+    },
+    "TMU 加热功率": {
+      "semanticType": "continuous_trend"
+    },
+    "APU故障码": {
+      "semanticType": "fault_code"
+    },
+    "APU故障等级": {
+      "semanticType": "definition_state"
+    },
+    "APU状态": {
+      "semanticType": "definition_state"
+    },
+    "APU车速(km/h)": {
+      "semanticType": "continuous_trend"
+    },
+    "APU运行指令": {
+      "semanticType": "definition_state"
+    },
+    "实际功率(KW)": {
+      "semanticType": "continuous_trend",
+      "unit": "kw",
+      "canId": "0x18FFC019"
+    },
+    "最大可用发电功率(KW)": {
+      "semanticType": "continuous_trend"
+    },
+    "目标功率(KW)": {
+      "semanticType": "continuous_trend"
+    },
+    "开始SOC": {
+      "semanticType": "continuous_trend"
+    },
+    "VIN码": {
+      "semanticType": "definition_state"
+    },
+    "开始时间": {
+      "semanticType": "definition_state"
+    },
+    "总里程(KM)": {
+      "semanticType": "cumulative_counter"
+    },
+    "纬度": {
+      "semanticType": "definition_state"
+    },
+    "经度": {
+      "semanticType": "definition_state"
+    },
+    "结束SOC": {
+      "semanticType": "continuous_trend"
+    },
+    "结束时间": {
+      "semanticType": "definition_state"
+    },
+    "MIL故障灯": {
+      "semanticType": "definition_state"
+    },
+    "制动开关": {
+      "semanticType": "definition_state"
+    },
+    "发动机保护指示灯": {
+      "semanticType": "definition_state"
+    },
+    "发动机响应控制装置的地址": {
+      "semanticType": "definition_state"
+    },
+    "发动机琥珀灯": {
+      "semanticType": "definition_state"
+    },
+    "发动机红色指示灯": {
+      "semanticType": "definition_state"
+    },
+    "发动机进气压力": {
+      "semanticType": "continuous_trend"
+    },
+    "尿素浓度": {
+      "semanticType": "continuous_trend"
+    },
+    "尿素温度": {
+      "semanticType": "continuous_trend"
+    },
+    "巡航激活": {
+      "semanticType": "definition_state"
+    },
+    "巡航状态": {
+      "semanticType": "definition_state"
+    },
+    "巡航设置车速": {
+      "semanticType": "continuous_trend"
+    },
+    "手刹开关": {
+      "semanticType": "definition_state"
+    },
+    "控制模式1": {
+      "semanticType": "definition_state"
+    },
+    "控制模式2": {
+      "semanticType": "definition_state"
+    },
+    "机油压力": {
+      "semanticType": "continuous_trend"
+    },
+    "离合器开关": {
+      "semanticType": "definition_state"
+    },
+    "转速请求/转速限制1(rmp)": {
+      "semanticType": "continuous_trend"
+    },
+    "转速请求/转速限制2(rmp)": {
+      "semanticType": "continuous_trend"
+    },
+    "尿素浓度2": {
+      "semanticType": "continuous_trend"
+    },
+    "DPF压差（或DPF排气背压）(kg/h)": {
+      "semanticType": "continuous_trend"
+    },
+    "DPF排气温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "SCR上游NOx传感器输出值(ppm)": {
+      "semanticType": "definition_state"
+    },
+    "SCR下游NOx传感器输出值(ppm)": {
+      "semanticType": "definition_state"
+    },
+    "SCR入口温度（后处理上游排气温度）(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "SCR出口温度（后处理下游排气温度）(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "反应剂余量（尿素箱液位）(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "发动机冷却液温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "发动机净输出扭矩(％)": {
+      "semanticType": "continuous_trend"
+    },
+    "发动机总运行时长(hr)": {
+      "semanticType": "cumulative_counter"
+    },
+    "发动机扭矩模式": {
+      "semanticType": "definition_state"
+    },
+    "发动机最大基准扭矩（参考扭矩）": {
+      "semanticType": "continuous_trend"
+    },
+    "发动机燃料流量(L/h)": {
+      "semanticType": "continuous_trend"
+    },
+    "发动机转速(rpm)": {
+      "semanticType": "continuous_trend"
+    },
+    "大气压力(kPa)": {
+      "semanticType": "continuous_trend"
+    },
+    "实际尿素喷射量(g/h)": {
+      "semanticType": "continuous_trend"
+    },
+    "尿素箱温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "摩擦扭矩（摩擦扭矩百分比）(％)": {
+      "semanticType": "continuous_trend"
+    },
+    "油箱液位(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "油门踏板(%)": {
+      "semanticType": "continuous_trend"
+    },
+    "瞬时油耗(km/L)": {
+      "semanticType": "continuous_trend"
+    },
+    "累计尿素消耗（总尿素消耗）": {
+      "semanticType": "cumulative_counter"
+    },
+    "累计油耗( L)": {
+      "semanticType": "cumulative_counter"
+    },
+    "累计里程(km)": {
+      "semanticType": "cumulative_counter"
+    },
+    "进气量(kg/h)": {
+      "semanticType": "continuous_trend"
+    },
+    "SCR上游NOx传感器输出值2(ppm)": {
+      "semanticType": "definition_state"
+    },
+    "尿素箱温度2(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "累计尿素消耗（总尿素消耗）2": {
+      "semanticType": "cumulative_counter"
+    },
+    "SCR下游NOx传感器输出值2(ppm)": {
+      "semanticType": "definition_state"
+    },
+    "实际尿素喷射量2(g/h)": {
+      "semanticType": "continuous_trend"
+    },
+    "变速器油液温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "变速箱故障指示灯": {
+      "semanticType": "definition_state"
+    },
+    "变速箱档位抑制指示灯": {
+      "semanticType": "definition_state"
+    },
+    "变速箱油温报警灯": {
+      "semanticType": "definition_state"
+    },
+    "变速箱维护指示灯": {
+      "semanticType": "definition_state"
+    },
+    "变速箱输出转速(rpm)": {
+      "semanticType": "continuous_trend"
+    },
+    "当前挡位": {
+      "semanticType": "definition_state"
+    },
+    "反应剂余量%": {
+      "semanticType": "continuous_trend"
+    },
+    "SCR入口温度℃": {
+      "semanticType": "continuous_trend"
+    },
+    "SCR出口温度℃": {
+      "semanticType": "continuous_trend"
+    },
+    "侧跪指示": {
+      "semanticType": "definition_state"
+    },
+    "期望的前轴高度值": {
+      "semanticType": "continuous_trend"
+    },
+    "期望的后轴高度值": {
+      "semanticType": "continuous_trend"
+    },
+    "ECAS故障信号": {
+      "semanticType": "definition_state"
+    },
+    "右前轴高度值(mm)": {
+      "semanticType": "continuous_trend"
+    },
+    "右后轴高度值(mm)": {
+      "semanticType": "continuous_trend"
+    },
+    "左前轴高度值(mm)": {
+      "semanticType": "continuous_trend"
+    },
+    "左后轴高度值(mm)": {
+      "semanticType": "continuous_trend"
+    },
+    "LDWS故障": {
+      "semanticType": "definition_state"
+    },
+    "与物体碰撞的时间(s)": {
+      "semanticType": "continuous_trend"
+    },
+    "先进的紧急制动系统状态": {
+      "semanticType": "definition_state"
+    },
+    "右偏离报警": {
+      "semanticType": "definition_state"
+    },
+    "左偏离报警": {
+      "semanticType": "definition_state"
+    },
+    "控制系统源地址": {
+      "semanticType": "definition_state"
+    },
+    "相对车速(m/s)": {
+      "semanticType": "continuous_trend"
+    },
+    "绝对车速(km/h)": {
+      "semanticType": "continuous_trend"
+    },
+    "行人FCW预警": {
+      "semanticType": "definition_state"
+    },
+    "距离(m)": {
+      "semanticType": "continuous_trend"
+    },
+    "车辆制动": {
+      "semanticType": "definition_state"
+    },
+    "车辆制动激活": {
+      "semanticType": "definition_state"
+    },
+    "中乘客门打开状态": {
+      "semanticType": "definition_state"
+    },
+    "中泄气阀打开状态": {
+      "semanticType": "definition_state"
+    },
+    "位置灯工作状态": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE342"
+    },
+    "倒挡": {
+      "semanticType": "definition_state"
+    },
+    "充电指示灯1": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE942"
+    },
+    "充电指示灯2": {
+      "semanticType": "definition_state"
+    },
+    "制动开关状态": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE342"
+    },
+    "前乘客门打开状态": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE342"
+    },
+    "前气压值(Mpa)": {
+      "semanticType": "continuous_trend",
+      "canId": "0x18FEAE30"
+    },
+    "前泄气阀打开状态": {
+      "semanticType": "definition_state"
+    },
+    "前雾灯工作状态": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE342"
+    },
+    "加热器仓高温报警": {
+      "semanticType": "definition_state"
+    },
+    "卫生间高温报警": {
+      "semanticType": "definition_state"
+    },
+    "危险警告灯开关": {
+      "semanticType": "definition_state"
+    },
+    "发动机舱高温报警": {
+      "semanticType": "definition_state"
+    },
+    "右前制动蹄片磨损报警": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE542"
+    },
+    "右后制动蹄片磨损报警": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE542"
+    },
+    "后乘客门打开状态": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE342"
+    },
+    "后气压值(Mpa)": {
+      "semanticType": "continuous_trend",
+      "canId": "0x18FEAE30"
+    },
+    "后泄气阀打开状态": {
+      "semanticType": "definition_state"
+    },
+    "后舱门打开状态": {
+      "semanticType": "definition_state"
+    },
+    "后雾灯工作状态": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE342"
+    },
+    "喇叭工作状态": {
+      "semanticType": "definition_state"
+    },
+    "外推窗报警状态": {
+      "semanticType": "definition_state"
+    },
+    "安全门打开状态": {
+      "semanticType": "definition_state"
+    },
+    "左前制动蹄片磨损报警": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE542"
+    },
+    "左后制动蹄片磨损报警": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE542"
+    },
+    "仪表里程(KM)": {
+      "semanticType": "cumulative_counter"
+    },
+    "点火锁ACC开关状态": {
+      "semanticType": "definition_state"
+    },
+    "点火锁ON档开关状态": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE942"
+    },
+    "点火锁START档电源开关状态": {
+      "semanticType": "definition_state"
+    },
+    "烟雾报警": {
+      "semanticType": "definition_state"
+    },
+    "短里程(KM)": {
+      "semanticType": "cumulative_counter"
+    },
+    "空挡": {
+      "semanticType": "definition_state"
+    },
+    "空滤堵塞报警指示": {
+      "semanticType": "definition_state"
+    },
+    "缓速器高温报警": {
+      "semanticType": "definition_state"
+    },
+    "缓速器工作指示": {
+      "semanticType": "definition_state"
+    },
+    "膨胀水箱水位低报警": {
+      "semanticType": "definition_state"
+    },
+    "蓄电池电压(V)": {
+      "semanticType": "continuous_trend"
+    },
+    "蓄电池高温报警状态": {
+      "semanticType": "definition_state"
+    },
+    "转向灯": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE342"
+    },
+    "远近光灯": {
+      "semanticType": "definition_state",
+      "canId": "0x18FFE342"
+    },
+    "随动桥右侧制动蹄片报警": {
+      "semanticType": "definition_state"
+    },
+    "随动桥左侧制动蹄片报警": {
+      "semanticType": "definition_state"
+    },
+    "雨刮器": {
+      "semanticType": "definition_state"
+    },
+    "驻气压值(Mpa)": {
+      "semanticType": "continuous_trend"
+    },
+    "驻车制动开关": {
+      "semanticType": "definition_state",
+      "canId": "0x18FEF100"
+    },
+    "驾驶员离座报警": {
+      "semanticType": "definition_state"
+    },
+    "高压舱高温报警": {
+      "semanticType": "definition_state"
+    },
+    "总里程2(KM)": {
+      "semanticType": "cumulative_counter"
+    },
+    "短里程2(KM)": {
+      "semanticType": "cumulative_counter"
+    },
+    "驻气压值2(Mpa)": {
+      "semanticType": "continuous_trend"
+    },
+    "后气压值2(Mpa)": {
+      "semanticType": "continuous_trend"
+    },
+    "前气压值2(Mpa)": {
+      "semanticType": "continuous_trend"
+    },
+    "轮胎压力状态": {
+      "semanticType": "definition_state"
+    },
+    "轮胎高温报警": {
+      "semanticType": "definition_state"
+    },
+    "轮胎传感器状态": {
+      "semanticType": "definition_state"
+    },
+    "轮胎位置": {
+      "semanticType": "definition_state",
+      "canId": "0x18FEF433",
+      "parseType": "等值",
+      "description": "0=第一轴左轮胎；1=第一轴右轮胎；16=第二轴左轮胎；17=第二轴右轮胎；32=第三轴左轮胎；33=第三轴右轮胎",
+      "valueMap": {
+        "0": "第一轴左轮胎",
+        "1": "第一轴右轮胎",
+        "16": "第二轴左轮胎",
+        "17": "第二轴右轮胎",
+        "32": "第三轴左轮胎",
+        "33": "第三轴右轮胎"
+      }
+    },
+    "轮胎压力(Bar)": {
+      "semanticType": "continuous_trend",
+      "unit": "Kpa",
+      "canId": "0x18FEF433"
+    },
+    "轮胎温度(℃)": {
+      "semanticType": "continuous_trend"
+    },
+    "轮胎状态": {
+      "semanticType": "definition_state"
+    }
+  }
+}

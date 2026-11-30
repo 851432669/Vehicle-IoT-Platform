@@ -1,0 +1,1930 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  BookPlus,
+  Bot,
+  Check,
+  CheckCircle2,
+  Cpu,
+  Eraser,
+  FileBarChart2,
+  History,
+  KeyRound,
+  Loader2,
+  MessageSquarePlus,
+  Minimize2,
+  Pencil,
+  Pin,
+  Search,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+  Unplug,
+  Upload,
+  Wrench,
+  X,
+  XCircle,
+} from "lucide-react";
+import type { VehicleProfileReport } from "./VehicleVisualReportModal";
+import type {
+  AiSessionMeta,
+  SessionWorkingContext,
+  StoredChatMessage,
+  StoredTokenUsage,
+} from "@/server/ai/session-store";
+import type {
+  AgentInlineWidget,
+  AlarmTargetState,
+  AutoExecutedAction,
+  PendingConfirmation,
+} from "@/server/ai/tools";
+import type { MaskedLlmConfig } from "@/server/ai/llm-config";
+import type { KnowledgeDoc } from "@/server/ai/rag";
+import type { UiPageContext } from "@/server/ai/agent";
+
+interface AgentAction {
+  type: "navigate" | "open_report" | "focus_vehicle";
+  label: string;
+  path?: string;
+  vehicleId?: string;
+  plateNo?: string;
+  from?: string;
+  to?: string;
+}
+
+interface Citation {
+  title: string;
+  source: string;
+  category: string;
+  snippet: string;
+}
+
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt?: string;
+  mode?: "llm" | "local-rag";
+  model?: string;
+  routedTier?: "local" | "cloud";
+  toolTrace?: { tool: string; summary: string }[];
+  actions?: AgentAction[];
+  citations?: Citation[];
+  confirmations?: PendingConfirmation[];
+  autoExecutions?: AutoExecutedAction[];
+  widgets?: AgentInlineWidget[];
+  reportPayload?: VehicleProfileReport;
+  usage?: StoredTokenUsage;
+  feedback?: "up" | "down";
+}
+
+interface PresetItem {
+  id: string;
+  label: string;
+  baseUrl: string;
+  model: string;
+  fastModel: string;
+}
+
+interface LiveStreamState {
+  stage: string;
+  tools: { tool: string; status: "running" | "done"; summary?: string }[];
+  text: string;
+}
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  navigate: (path: string) => void;
+  pageContext?: UiPageContext;
+  autoAskRequest?: { id: number; text: string } | null;
+  onConsumeAutoAsk?: () => void;
+  onOpenReport: (params?: { vehicleId?: string; from?: string; to?: string; report?: VehicleProfileReport }) => void;
+}
+
+const QUICK_MODELS = [
+  { value: "deepseek-chat", label: "deepseek-chat (DeepSeek V3)" },
+  { value: "deepseek-reasoner", label: "deepseek-reasoner (DeepSeek R1)" },
+  { value: "qwen-plus", label: "qwen-plus (通义千问 Plus)" },
+  { value: "qwen-max", label: "qwen-max (通义千问 Max)" },
+  { value: "qwen-turbo", label: "qwen-turbo (通义千问 Turbo)" },
+  { value: "Qwen/Qwen3-32B", label: "Qwen/Qwen3-32B (SiliconFlow)" },
+  { value: "glm-4-plus", label: "glm-4-plus (智谱 GLM)" },
+  { value: "gpt-4o", label: "gpt-4o (OpenAI)" },
+  { value: "qwen2.5:3b", label: "qwen2.5:3b (本地 Ollama 3050 GPU)" },
+  { value: "qwen3:1.7b", label: "qwen3:1.7b (本地 Ollama 轻量)" },
+];
+
+const WELCOME_MESSAGE: ChatMessage = {
+  id: "welcome",
+  role: "assistant",
+  content:
+    "你好！我是 **G-BOS 交互式 AI Agent**（已启用你本人权限内的**两档可交互变更**）：\n- **第一档 · 免确认直改**：个人车辆收藏与分组（如“把 SIM-GLOBAL-047 收藏并分到华东组”）、监控刷新间隔/底图切换，说完即刻生效且支持一键撤销\n- **第二档 · 预览 Diff 后确认执行**：报警闭环处置、平台/报警/提醒规则调整、电子围栏编辑、车辆档案修正、维保登记、实车远程指令下发（先展示变更前后对比卡，你点确认才安全写库）\n- **全车队智能诊断**：风险巡检晨报、故障冻结帧跨子系统因果排查、图文体检报告及 Hybrid RAG 协议检索",
+};
+
+const QUICK_PROMPTS = [
+  "生成今日车队风险巡检晨报",
+  "把当前监控定位刷新改成15秒",
+  "查一下近期维保到期、百公里能耗与充电记录",
+  "分析当前车辆故障冻结帧（跨子系统因果排查）",
+];
+
+const ALARM_STATE_LABELS: Record<AlarmTargetState, string> = {
+  PROCESSING: "处理中",
+  HANDLED: "已处理",
+  IGNORED: "已忽略",
+  FALSE_POSITIVE: "误报",
+};
+
+function renderRichLine(line: string) {
+  if (!line) return "\u00a0";
+  const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return <code key={idx}>{part.slice(1, -1)}</code>;
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function splitTableRow(row: string): string[] {
+  const trimmed = row.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return trimmed.split("|").map(cell => cell.trim());
+}
+
+/** 轻量完整 Markdown 块渲染器：支持标题、表格、代码块、引用块、列表及加粗/行内代码。 */
+function renderMarkdown(content: string): ReactNode[] {
+  const lines = content.split(/\r?\n/);
+  const blocks: ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    // 1. 围栏代码块 ```
+    if (trimmed.startsWith("```")) {
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      blocks.push(
+        <pre key={`pre-${i}`} className="ai-md-pre">
+          <code>{codeLines.join("\n")}</code>
+        </pre>,
+      );
+      continue;
+    }
+
+    // 2. Markdown 表格
+    if (trimmed.includes("|") && i + 1 < lines.length && /^\s*\|?[\s:-]+\|/.test(lines[i + 1])) {
+      const headers = splitTableRow(lines[i]);
+      i += 2;
+      const bodyRows: string[][] = [];
+      while (i < lines.length && lines[i].trim().includes("|")) {
+        bodyRows.push(splitTableRow(lines[i]));
+        i++;
+      }
+      blocks.push(
+        <div key={`tbl-${i}`} className="ai-md-table-wrap">
+          <table className="ai-md-table">
+            <thead>
+              <tr>
+                {headers.map((h, idx) => (
+                  <th key={idx}>{renderRichLine(h)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {bodyRows.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {headers.map((_, cIdx) => (
+                    <td key={cIdx}>{renderRichLine(row[cIdx] || "")}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
+
+    // 3. 标题 # / ## / ###
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      blocks.push(
+        <h4 key={`h-${i}`} className="ai-md-h">
+          {renderRichLine(headingMatch[2])}
+        </h4>,
+      );
+      i++;
+      continue;
+    }
+
+    // 4. 引用块 >
+    if (trimmed.startsWith(">")) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ""));
+        i++;
+      }
+      blocks.push(
+        <blockquote key={`q-${i}`} className="ai-md-quote">
+          {quoteLines.map((ql, idx) => (
+            <p key={idx}>{renderRichLine(ql)}</p>
+          ))}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    // 5. 无序列表 - / *
+    if (/^[-*]\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*[-*]\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="ai-md-list">
+          {items.map((it, idx) => (
+            <li key={idx}>{renderRichLine(it)}</li>
+          ))}
+        </ul>,
+      );
+      continue;
+    }
+
+    // 6. 有序列表 1.
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ol key={`ol-${i}`} className="ai-md-list">
+          {items.map((it, idx) => (
+            <li key={idx}>{renderRichLine(it)}</li>
+          ))}
+        </ol>,
+      );
+      continue;
+    }
+
+    // 7. 普通段落
+    blocks.push(<p key={`p-${i}`}>{renderRichLine(line)}</p>);
+    i++;
+  }
+
+  return blocks;
+}
+
+function formatSessionTime(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+}
+
+/** [Tier 1 · 免确认直改] 展示已即时自动落库生效的操作凭证与一键撤销/跳转入口。 */
+function AutoExecutionCard({
+  item,
+  onUndo,
+  onNavigate,
+}: {
+  item: AutoExecutedAction;
+  onUndo: (prompt: string) => void;
+  onNavigate: (path: string) => void;
+}) {
+  return (
+    <div className="ai-auto-card">
+      <div className="ai-auto-head">
+        <Sparkles size={14} />
+        <strong>{item.title}</strong>
+        <span className="ai-auto-badge">第一档 · 免确认已生效</span>
+      </div>
+      <p className="ai-auto-summary">{item.summary}</p>
+      {item.diff && item.diff.length > 0 && (
+        <div className="ai-diff-list">
+          {item.diff.map((d, i) => (
+            <div key={i} className="ai-diff-row">
+              <span className="ai-diff-field">{d.field}</span>
+              <span className="ai-diff-before">{d.before}</span>
+              <ArrowRight size={11} />
+              <span className="ai-diff-after">{d.after}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {(item.undoPrompt || item.navigatePath) && (
+        <div className="ai-auto-ops">
+          {item.navigatePath && (
+            <button type="button" onClick={() => onNavigate(item.navigatePath!)}>
+              <ArrowRight size={12} />
+              <span>打开查看</span>
+            </button>
+          )}
+          {item.undoPrompt && (
+            <button type="button" className="is-undo" onClick={() => onUndo(item.undoPrompt!)}>
+              <span>撤销回退</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** [Tier 2 · 二次确认] 通用变更预览与 HITL 审批卡片（支持报警流转与规则/档案/围栏/维保/远程指令）。 */
+function ConfirmationCard({
+  item,
+  sessionId,
+  onResolved,
+}: {
+  item: PendingConfirmation;
+  sessionId: string | null;
+  onResolved: (id: string, status: "approved" | "rejected", resultMessage: string) => void;
+}) {
+  const isAlarmKind = item.kind === "alarm_handling" || item.kind === "batch_alarm_handling";
+  const [target, setTarget] = useState<AlarmTargetState>(item.target);
+  const [reason, setReason] = useState(item.reason);
+  const [saveToKnowledge, setSaveToKnowledge] = useState(true);
+  const [solutionNote, setSolutionNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function decide(decision: "approve" | "reject") {
+    if (submitting) return;
+    setSubmitting(true);
+    setErr("");
+    try {
+      const res = await fetch("/api/ai/actions/confirm", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          decision,
+          sessionId: sessionId || undefined,
+          confirmationId: item.id,
+          ...(isAlarmKind
+            ? {
+                alarmId: item.alarmId,
+                expectedVersion: item.expectedVersion,
+                items: item.items,
+                target,
+                reason,
+                vehicleName: item.vehicleName,
+                alarmType: item.alarmType,
+                saveToKnowledge: decision === "approve" ? saveToKnowledge : false,
+                solutionNote: solutionNote.trim() || reason.trim(),
+              }
+            : {}),
+        }),
+      });
+      const payload = (await res.json()) as { code?: number; message?: string; data?: { message?: string } };
+      if (!res.ok || payload.code !== 200) {
+        throw new Error(payload.message || "提交失败");
+      }
+      const nextStatus = decision === "approve" ? "approved" : "rejected";
+      onResolved(item.id, nextStatus, payload.data?.message || (decision === "approve" ? "已执行" : "已取消"));
+      if (decision === "approve") {
+        window.dispatchEvent(new Event("gbos2:datachange"));
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "操作失败");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className={`ai-confirm-card is-${item.status}${item.riskLevel === "high" ? " is-high-risk" : ""}`}>
+      <div className="ai-confirm-head">
+        <ShieldCheck size={14} />
+        <strong>{item.title}</strong>
+        <span className={`ai-confirm-badge is-${item.status}${item.riskLevel === "high" && item.status === "pending" ? " is-high-risk" : ""}`}>
+          {item.status === "pending"
+            ? item.riskLevel === "high"
+              ? "第二档 · 高风险待确认"
+              : "第二档 · 待确认执行"
+            : item.status === "approved"
+              ? "已确认生效"
+              : "已取消"}
+        </span>
+      </div>
+      <div className="ai-confirm-meta">
+        <span>{isAlarmKind ? `报警类型：${item.alarmType}` : `变更类型：${item.alarmType}`}</span>
+        <span>{item.impactScope || `当前状态：${ALARM_STATE_LABELS[item.currentStatus as AlarmTargetState] || item.currentStatus}`}</span>
+      </div>
+
+      {item.diff && item.diff.length > 0 && (
+        <div className="ai-diff-list">
+          {item.diff.map((d, idx) => (
+            <div key={idx} className="ai-diff-row">
+              <span className="ai-diff-field">{d.field}</span>
+              <span className="ai-diff-before">{d.before}</span>
+              <ArrowRight size={11} />
+              <span className="ai-diff-after">{d.after}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {item.items && item.items.length > 0 && (
+        <div className="ai-confirm-batch-list">
+          {item.items.slice(0, 8).map(sub => (
+            <span key={sub.alarmId}>
+              <b>{sub.vehicleName}</b> · {sub.alarmType} ({ALARM_STATE_LABELS[sub.currentStatus as AlarmTargetState] || sub.currentStatus})
+            </span>
+          ))}
+          {item.items.length > 8 && <em>另有 {item.items.length - 8} 条同批次报警</em>}
+        </div>
+      )}
+
+      {item.status === "pending" ? (
+        <div className="ai-confirm-form">
+          {isAlarmKind && (
+            <>
+              <label>
+                <span>目标状态</span>
+                <select
+                  value={target}
+                  onChange={e => setTarget(e.target.value as AlarmTargetState)}
+                  disabled={submitting || (item.kind === "alarm_handling" && item.currentStatus === "PROCESSING")}
+                >
+                  {item.kind === "alarm_handling" && item.currentStatus === "PROCESSING" ? (
+                    <option value="HANDLED">已处理 (HANDLED)</option>
+                  ) : (
+                    <>
+                      <option value="PROCESSING">处理中 (PROCESSING)</option>
+                      <option value="IGNORED">已忽略 (IGNORED)</option>
+                      <option value="FALSE_POSITIVE">误报 (FALSE_POSITIVE)</option>
+                    </>
+                  )}
+                </select>
+              </label>
+              <label>
+                <span>处置说明</span>
+                <input value={reason} onChange={e => setReason(e.target.value)} disabled={submitting} maxLength={300} />
+              </label>
+              <label>
+                <span>经验沉淀 / 根因备忘（可选，自动写入知识库）</span>
+                <input
+                  value={solutionNote}
+                  onChange={e => setSolutionNote(e.target.value)}
+                  disabled={submitting}
+                  maxLength={300}
+                  placeholder="例如：更换 BMS 温度线束插接件后故障消除"
+                />
+              </label>
+              <label className="ai-confirm-kb-check">
+                <input
+                  type="checkbox"
+                  checked={saveToKnowledge}
+                  onChange={e => setSaveToKnowledge(e.target.checked)}
+                  disabled={submitting}
+                />
+                <span>提交闭环后自动沉淀为维修案例（经验反哺 RAG 知识库）</span>
+              </label>
+            </>
+          )}
+          {err && <p className="ai-confirm-err">{err}</p>}
+          <div className="ai-confirm-btns">
+            <button
+              type="button"
+              className="is-approve"
+              onClick={() => void decide("approve")}
+              disabled={submitting || (isAlarmKind && !reason.trim())}
+            >
+              <CheckCircle2 size={13} />
+              <span>
+                {submitting
+                  ? "提交中…"
+                  : item.items?.length
+                    ? `确认批量处置 (${item.items.length}条)`
+                    : item.kind === "command_dispatch"
+                      ? "确认下发实车指令"
+                      : "确认执行更改"}
+              </span>
+            </button>
+            <button type="button" className="is-reject" onClick={() => void decide("reject")} disabled={submitting}>
+              <XCircle size={13} />
+              <span>取消</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="ai-confirm-done">{item.resultMessage || (item.status === "approved" ? "已完成处置" : "已取消执行")}</p>
+      )}
+    </div>
+  );
+}
+
+/** 右侧滑出式自带 API + 流式 ReAct + 页面上下文感知 + Hybrid RAG + 持久历史会话 AI 智能助手抽屉。 */
+export function AiAssistantDrawer({
+  open,
+  onClose,
+  navigate,
+  pageContext,
+  autoAskRequest,
+  onConsumeAutoAsk,
+  onOpenReport,
+}: Props) {
+  const [sessions, setSessions] = useState<AiSessionMeta[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [workingContext, setWorkingContext] = useState<SessionWorkingContext>({});
+  const [showHistory, setShowHistory] = useState(false);
+  const [showLlmPanel, setShowLlmPanel] = useState(false);
+  const [showKnowledgePanel, setShowKnowledgePanel] = useState(false);
+  const [historySearch, setHistorySearch] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [liveStream, setLiveStream] = useState<LiveStreamState | null>(null);
+  const [loadingSession, setLoadingSession] = useState(false);
+  const [meta, setMeta] = useState<{ mode: string; model?: string | null; knowledgeCount: number } | null>(null);
+
+  // 自带模型 API 配置状态
+  const [llmConfig, setLlmConfig] = useState<MaskedLlmConfig | null>(null);
+  const [presets, setPresets] = useState<PresetItem[]>([]);
+  const [configEditable, setConfigEditable] = useState(false);
+  const [cfgProvider, setCfgProvider] = useState("custom");
+  const [cfgBaseUrl, setCfgBaseUrl] = useState("");
+  const [cfgModel, setCfgModel] = useState("");
+  const [cfgFastModel, setCfgFastModel] = useState("");
+  const [cfgCustomModelMode, setCfgCustomModelMode] = useState(true);
+  const [cfgApiKey, setCfgApiKey] = useState("");
+  const [cfgHybridEnabled, setCfgHybridEnabled] = useState(false);
+  const [cfgLocalUrl, setCfgLocalUrl] = useState("http://127.0.0.1:11434/v1");
+  const [cfgLocalModel, setCfgLocalModel] = useState("qwen2.5:3b");
+  const [cfgBusy, setCfgBusy] = useState(false);
+  const [cfgNotice, setCfgNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // 自定义知识上传面板状态
+  const [customDocs, setCustomDocs] = useState<KnowledgeDoc[]>([]);
+  const [kbTitle, setKbTitle] = useState("");
+  const [kbContent, setKbContent] = useState("");
+  const [kbBusy, setKbBusy] = useState(false);
+  const [kbNotice, setKbNotice] = useState("");
+
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const streamAbortRef = useRef<AbortController | null>(null);
+
+  const refreshMetaAndConfig = useCallback(async (signal?: AbortSignal) => {
+    const [chatRes, cfgRes, kbRes] = await Promise.all([
+      fetch("/api/ai/chat", { credentials: "same-origin", signal }).catch(() => null),
+      fetch("/api/ai/config", { credentials: "same-origin", signal }).catch(() => null),
+      fetch("/api/ai/knowledge", { credentials: "same-origin", signal }).catch(() => null),
+    ]);
+    if (chatRes?.ok && !signal?.aborted) {
+      const payload = (await chatRes.json()) as {
+        data?: { mode?: string; model?: string | null; knowledgeStats?: { total?: number } };
+      };
+      if (payload?.data) {
+        setMeta({
+          mode: payload.data.mode === "llm" ? `自有 API (${payload.data.model || "已连接"})` : "本地 Hybrid RAG",
+          model: payload.data.model,
+          knowledgeCount: payload.data.knowledgeStats?.total || 0,
+        });
+      }
+    }
+    if (cfgRes?.ok && !signal?.aborted) {
+      const payload = (await cfgRes.json()) as {
+        data?: { config: MaskedLlmConfig; presets: PresetItem[]; editable: boolean };
+      };
+      if (payload?.data) {
+        const cfg = payload.data.config;
+        setLlmConfig(cfg);
+        setPresets(payload.data.presets || []);
+        setConfigEditable(Boolean(payload.data.editable));
+        setCfgHybridEnabled(Boolean(cfg.hybridEnabled));
+        setCfgLocalUrl(cfg.localTierUrl || "http://127.0.0.1:11434/v1");
+        setCfgLocalModel(cfg.localTierModel || "qwen2.5:3b");
+        if (cfg.configured || (cfg.disconnected && (cfg.baseUrl || cfg.model || cfg.maskedKey))) {
+          const loadedModel = cfg.model || "";
+          setCfgProvider(cfg.provider || "custom");
+          setCfgBaseUrl(cfg.baseUrl || "");
+          setCfgModel(loadedModel);
+          setCfgFastModel(cfg.fastModel || loadedModel);
+          setCfgCustomModelMode(cfg.provider === "custom" || !QUICK_MODELS.some(m => m.value === loadedModel));
+        } else {
+          setCfgProvider("custom");
+          setCfgBaseUrl("");
+          setCfgModel("");
+          setCfgFastModel("");
+          setCfgCustomModelMode(true);
+        }
+        // 打开抽屉时若使用本地 Ollama 或开启端云路由，后台静默预热显存
+        if (
+          cfg.configured &&
+          (cfg.hybridEnabled || /127\.0\.0\.1:11434|localhost:11434/i.test(cfg.baseUrl || ""))
+        ) {
+          void fetch("/api/ai/config", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "warmup",
+              localTierUrl: cfg.hybridEnabled ? cfg.localTierUrl : cfg.baseUrl,
+              localTierModel: cfg.hybridEnabled ? cfg.localTierModel : cfg.model,
+            }),
+            signal,
+          }).catch(() => {});
+        }
+      }
+    }
+    if (kbRes?.ok && !signal?.aborted) {
+      const payload = (await kbRes.json()) as {
+        data?: { customDocs?: KnowledgeDoc[]; stats?: { total?: number } };
+      };
+      if (payload?.data) {
+        setCustomDocs(payload.data.customDocs || []);
+      }
+    }
+  }, []);
+
+  const refreshSessions = useCallback(async (query?: string, signal?: AbortSignal) => {
+    const qs = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+    const res = await fetch(`/api/ai/sessions${qs}`, { credentials: "same-origin", signal });
+    if (!res.ok) return [];
+    const payload = (await res.json()) as { code?: number; data?: { sessions?: AiSessionMeta[] } };
+    const list = payload.data?.sessions || [];
+    if (!signal?.aborted) setSessions(list);
+    return list;
+  }, []);
+
+  const loadSession = useCallback(async (sessionId: string, signal?: AbortSignal) => {
+    setLoadingSession(true);
+    try {
+      const res = await fetch(`/api/ai/sessions/${encodeURIComponent(sessionId)}`, {
+        credentials: "same-origin",
+        signal,
+      });
+      if (!res.ok) return;
+      const payload = (await res.json()) as {
+        code?: number;
+        data?: { session: AiSessionMeta; messages: StoredChatMessage[] };
+      };
+      if (payload.code === 200 && payload.data && !signal?.aborted) {
+        setActiveSessionId(payload.data.session.id);
+        setWorkingContext(payload.data.session.workingContext || {});
+        const loaded: ChatMessage[] = payload.data.messages.map(m => ({
+          id: m.id,
+          role: m.role,
+          content: m.content,
+          createdAt: m.createdAt,
+          mode: m.mode,
+          model: m.model,
+          routedTier: m.routedTier,
+          toolTrace: m.toolTrace,
+          actions: m.actions as AgentAction[] | undefined,
+          citations: m.citations,
+          confirmations: m.confirmations,
+          autoExecutions: m.autoExecutions,
+          widgets: m.widgets,
+          reportPayload: m.reportPayload as VehicleProfileReport | undefined,
+          usage: m.usage,
+          feedback: m.feedback,
+        }));
+        setMessages(loaded.length ? [WELCOME_MESSAGE, ...loaded] : [WELCOME_MESSAGE]);
+      }
+    } finally {
+      if (!signal?.aborted) setLoadingSession(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setActiveSessionId(null);
+      setWorkingContext({});
+      setMessages([WELCOME_MESSAGE]);
+      setLiveStream(null);
+      setEditingId(null);
+    });
+    void refreshMetaAndConfig(controller.signal);
+    void refreshSessions(undefined, controller.signal);
+    return () => controller.abort();
+  }, [open, refreshMetaAndConfig, refreshSessions]);
+
+  useEffect(() => {
+    if (!open) return;
+    bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, liveStream, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onEsc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onEsc);
+    return () => document.removeEventListener("keydown", onEsc);
+  }, [open, onClose]);
+
+  function startNewSession() {
+    streamAbortRef.current?.abort();
+    setActiveSessionId(null);
+    setWorkingContext({});
+    setMessages([WELCOME_MESSAGE]);
+    setLiveStream(null);
+    setEditingId(null);
+  }
+
+  function stopStreaming() {
+    streamAbortRef.current?.abort();
+  }
+
+  async function togglePinSession(session: AiSessionMeta) {
+    const res = await fetch(`/api/ai/sessions/${encodeURIComponent(session.id)}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pinned: !session.pinned }),
+    });
+    if (res.ok) await refreshSessions(historySearch);
+  }
+
+  async function saveRenameSession(sessionId: string) {
+    const clean = editingTitle.trim();
+    setEditingId(null);
+    if (!clean) return;
+    const res = await fetch(`/api/ai/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: clean }),
+    });
+    if (res.ok) await refreshSessions(historySearch);
+  }
+
+  async function removeSession(sessionId: string) {
+    const res = await fetch(`/api/ai/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    });
+    if (res.ok) {
+      const next = await refreshSessions(historySearch);
+      if (activeSessionId === sessionId) {
+        if (next.length > 0) void loadSession(next[0].id);
+        else {
+          setActiveSessionId(null);
+          setWorkingContext({});
+          setMessages([WELCOME_MESSAGE]);
+        }
+      }
+    }
+  }
+
+  async function clearContextAnchor() {
+    setWorkingContext({});
+    if (!activeSessionId) return;
+    const res = await fetch(`/api/ai/sessions/${encodeURIComponent(activeSessionId)}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clearContext: true }),
+    });
+    if (res.ok) await refreshSessions(historySearch);
+  }
+
+  async function runCompactAction() {
+    if (!activeSessionId || sending) return;
+    await send("/compact");
+  }
+
+  async function submitFeedback(messageId: string, feedback: "up" | "down") {
+    setMessages(prev => prev.map(m => (m.id === messageId ? { ...m, feedback } : m)));
+    if (!activeSessionId) return;
+    await fetch(`/api/ai/sessions/${encodeURIComponent(activeSessionId)}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "feedback", messageId, feedback }),
+    }).catch(() => {});
+  }
+
+  async function handleUploadKnowledge() {
+    if (!kbContent.trim() || kbBusy) return;
+    setKbBusy(true);
+    setKbNotice("");
+    try {
+      const res = await fetch("/api/ai/knowledge", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: kbTitle.trim() || "维保/协议补充资料",
+          source: "用户上传知识",
+          category: "custom",
+          content: kbContent,
+        }),
+      });
+      const payload = (await res.json()) as {
+        code?: number;
+        message?: string;
+        data?: { addedCount?: number; customDocs?: KnowledgeDoc[]; stats?: { total?: number } };
+      };
+      if (!res.ok || payload.code !== 200) throw new Error(payload.message || "入库失败");
+      setCustomDocs(payload.data?.customDocs || []);
+      setKbTitle("");
+      setKbContent("");
+      setKbNotice(`已切片入库 ${payload.data?.addedCount ?? 1} 条知识！`);
+      void refreshMetaAndConfig();
+    } catch (err) {
+      setKbNotice(err instanceof Error ? err.message : "上传失败");
+    } finally {
+      setKbBusy(false);
+    }
+  }
+
+  async function handleDeleteKnowledge(id: string) {
+    const res = await fetch(`/api/ai/knowledge?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    });
+    if (res.ok) {
+      const payload = (await res.json()) as { data?: { customDocs?: KnowledgeDoc[] } };
+      setCustomDocs(payload.data?.customDocs || []);
+      void refreshMetaAndConfig();
+    }
+  }
+
+  async function handleConfigAction(action: "save" | "test" | "disconnect" | "clear" | "warmup") {
+    setCfgBusy(true);
+    setCfgNotice(null);
+    try {
+      const res = await fetch("/api/ai/config", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          provider: cfgProvider,
+          baseUrl: cfgBaseUrl,
+          model: cfgModel,
+          fastModel: cfgFastModel,
+          apiKey: cfgApiKey || undefined,
+          hybridEnabled: cfgHybridEnabled,
+          localTierUrl: cfgLocalUrl,
+          localTierModel: cfgLocalModel,
+        }),
+      });
+      const payload = (await res.json()) as {
+        code?: number;
+        message?: string;
+        data?: {
+          config?: MaskedLlmConfig;
+          warmup?: { ok: boolean; model: string; loadMs: number; error?: string };
+          testResult?: { ok: boolean; latencyMs: number; model: string; replyPreview?: string; error?: string };
+        };
+      };
+      if (!res.ok || payload.code !== 200) {
+        throw new Error(payload.message || "操作失败");
+      }
+      if (action === "warmup" && payload.data?.warmup) {
+        const w = payload.data.warmup;
+        setCfgNotice(
+          w.ok
+            ? { ok: true, text: `已将 ${w.model} 预热至本机显存（耗时 ${w.loadMs}ms，保活 10 分钟）` }
+            : { ok: false, text: `本机 Ollama 预热失败：${w.error || "请检查 11434 端口是否运行"}` },
+        );
+      } else if (action === "test" && payload.data?.testResult) {
+        const t = payload.data.testResult;
+        if (t.ok) {
+          setCfgApiKey("");
+          await refreshMetaAndConfig();
+          setCfgNotice({
+            ok: true,
+            text: `连通成功并已自动记忆配置！模型 ${t.model} 延迟 ${t.latencyMs}ms（回复：${t.replyPreview}）`,
+          });
+        } else {
+          setCfgNotice({ ok: false, text: `连通失败：${t.error}` });
+        }
+      } else {
+        setCfgApiKey("");
+        await refreshMetaAndConfig();
+        setCfgNotice({
+          ok: true,
+          text:
+            action === "disconnect"
+              ? "已断开云端大模型连接，已切回本地 Hybrid RAG 模式"
+              : action === "clear"
+                ? "已彻底清除保存的密钥并切回本地 Hybrid RAG 模式"
+                : "自带 API 配置已保存并立即生效！",
+        });
+      }
+    } catch (err) {
+      setCfgNotice({ ok: false, text: err instanceof Error ? err.message : "操作失败" });
+    } finally {
+      setCfgBusy(false);
+    }
+  }
+
+  async function send(text: string) {
+    const clean = text.trim();
+    if (!clean || sending) return;
+    const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: "user", content: clean };
+    setMessages(prev => [...prev, userMsg]);
+    setInput("");
+    setSending(true);
+    setLiveStream({ stage: "正在建立流式推理通道…", tools: [], text: "" });
+    const controller = new AbortController();
+    streamAbortRef.current = controller;
+    let partialAccum = "";
+
+    try {
+      const response = await fetch("/api/ai/chat", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
+        body: JSON.stringify({
+          sessionId: activeSessionId || undefined,
+          prompt: clean,
+          stream: true,
+          uiContext: pageContext,
+        }),
+        signal: controller.signal,
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok && !contentType.includes("text/event-stream")) {
+        const errBody = (await response.json().catch(() => ({}))) as { message?: string };
+        throw new Error(errBody.message || `请求失败 (${response.status})`);
+      }
+
+      if (!contentType.includes("text/event-stream") || !response.body) {
+        const payload = (await response.json()) as {
+          code?: number;
+          message?: string;
+          data?: {
+            mode?: "llm" | "local-rag";
+            model?: string;
+            routedTier?: "local" | "cloud";
+            reply: string;
+            toolTrace?: { tool: string; summary: string }[];
+            actions?: AgentAction[];
+            citations?: Citation[];
+            confirmations?: PendingConfirmation[];
+            autoExecutions?: AutoExecutedAction[];
+            widgets?: AgentInlineWidget[];
+            reportPayload?: VehicleProfileReport;
+            updatedContext?: SessionWorkingContext;
+            usage?: StoredTokenUsage;
+            session?: AiSessionMeta;
+            assistantMessage?: StoredChatMessage;
+          };
+        };
+        if (!response.ok || payload.code !== 200 || !payload.data) {
+          throw new Error(payload.message || "请求失败");
+        }
+        if (payload.data.session?.id) setActiveSessionId(payload.data.session.id);
+        if (payload.data.updatedContext) setWorkingContext(payload.data.updatedContext);
+        setMessages(prev => [
+          ...prev,
+          {
+            id: payload.data!.assistantMessage?.id || `${Date.now()}-bot`,
+            role: "assistant",
+            mode: payload.data!.mode,
+            model: payload.data!.model,
+            routedTier: payload.data!.routedTier,
+            content: payload.data!.reply,
+            createdAt: payload.data!.assistantMessage?.createdAt,
+            toolTrace: payload.data!.toolTrace,
+            actions: payload.data!.actions,
+            citations: payload.data!.citations,
+            confirmations: payload.data!.confirmations,
+            autoExecutions: payload.data!.autoExecutions,
+            widgets: payload.data!.widgets,
+            reportPayload: payload.data!.reportPayload,
+            usage: payload.data!.usage,
+          },
+        ]);
+        if (payload.data!.autoExecutions?.length) {
+          window.dispatchEvent(new Event("gbos2:datachange"));
+        }
+        void refreshSessions(historySearch);
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      const handleEventBlock = (block: string) => {
+        const lines = block.split(/\r?\n/);
+        let evtName = "message";
+        const dataLines: string[] = [];
+        for (const l of lines) {
+          if (l.startsWith("event:")) evtName = l.slice(6).trim();
+          else if (l.startsWith("data:")) dataLines.push(l.slice(5).trim());
+        }
+        if (!dataLines.length) return;
+        let data: Record<string, unknown>;
+        try {
+          data = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+
+        if (evtName === "meta") {
+          const s = data.session as AiSessionMeta | undefined;
+          if (s?.id) setActiveSessionId(s.id);
+        } else if (evtName === "stage") {
+          const msg = String(data.message || "");
+          setLiveStream(prev => (prev ? { ...prev, stage: msg } : { stage: msg, tools: [], text: "" }));
+        } else if (evtName === "tool_start") {
+          const tool = String(data.tool || "");
+          setLiveStream(prev =>
+            prev
+              ? { ...prev, tools: [...prev.tools, { tool, status: "running" }] }
+              : { stage: `调用 ${tool}…`, tools: [{ tool, status: "running" }], text: "" },
+          );
+        } else if (evtName === "tool_done") {
+          const tool = String(data.tool || "");
+          const summary = String(data.summary || "");
+          setLiveStream(prev => {
+            if (!prev) return { stage: summary, tools: [{ tool, status: "done", summary }], text: "" };
+            const idx = prev.tools.findLastIndex(t => t.tool === tool && t.status === "running");
+            const nextTools = [...prev.tools];
+            if (idx !== -1) nextTools[idx] = { tool, status: "done", summary };
+            else nextTools.push({ tool, status: "done", summary });
+            return { ...prev, tools: nextTools };
+          });
+        } else if (evtName === "delta") {
+          const chunk = String(data.text || "");
+          partialAccum += chunk;
+          setLiveStream(prev =>
+            prev
+              ? { ...prev, stage: "正在实时输出答复…", text: prev.text + chunk }
+              : { stage: "正在实时输出答复…", tools: [], text: chunk },
+          );
+        } else if (evtName === "error") {
+          throw new Error(String(data.message || "流式处理中断"));
+        } else if (evtName === "done") {
+          const doneSession = data.session as AiSessionMeta | undefined;
+          const doneCtx = data.updatedContext as SessionWorkingContext | undefined;
+          const assistantMessage = data.assistantMessage as StoredChatMessage | undefined;
+          if (doneSession?.id) setActiveSessionId(doneSession.id);
+          if (doneCtx) setWorkingContext(doneCtx);
+          setMessages(prev => [
+            ...prev,
+            {
+              id: assistantMessage?.id || `${Date.now()}-bot`,
+              role: "assistant",
+              mode: (data.mode as "llm" | "local-rag") || undefined,
+              model: (data.model as string | undefined) || assistantMessage?.model,
+              routedTier: (data.routedTier as "local" | "cloud" | undefined) || assistantMessage?.routedTier,
+              content: String(data.reply || ""),
+              createdAt: assistantMessage?.createdAt,
+              toolTrace: (data.toolTrace as { tool: string; summary: string }[]) || [],
+              actions: (data.actions as AgentAction[]) || [],
+              citations: (data.citations as Citation[]) || [],
+              confirmations: (data.confirmations as PendingConfirmation[]) || [],
+              autoExecutions: (data.autoExecutions as AutoExecutedAction[]) || [],
+              widgets: (data.widgets as AgentInlineWidget[] | undefined) || assistantMessage?.widgets,
+              reportPayload: data.reportPayload as VehicleProfileReport | undefined,
+              usage: (data.usage as StoredTokenUsage | undefined) || assistantMessage?.usage,
+            },
+          ]);
+          if (Array.isArray(data.autoExecutions) && data.autoExecutions.length > 0) {
+            window.dispatchEvent(new Event("gbos2:datachange"));
+          }
+          void refreshSessions(historySearch);
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const blocks = buffer.split(/\r?\n\r?\n/);
+        buffer = blocks.pop() || "";
+        for (const block of blocks) {
+          if (block.trim()) handleEventBlock(block);
+        }
+      }
+      if (buffer.trim()) handleEventBlock(buffer);
+    } catch (err) {
+      if (controller.signal.aborted) {
+        setMessages(prev => [
+          ...prev,
+          {
+            id: `${Date.now()}-stop`,
+            role: "assistant",
+            content: partialAccum ? `${partialAccum}\n\n*(已手动停止继续输出)*` : "*(已手动停止生成)*",
+          },
+        ]);
+      } else {
+        setMessages(prev => [
+          ...prev,
+          {
+            id: `${Date.now()}-err`,
+            role: "assistant",
+            content: `处理失败：${err instanceof Error ? err.message : "网络或权限异常"}`,
+          },
+        ]);
+      }
+    } finally {
+      streamAbortRef.current = null;
+      setLiveStream(null);
+      setSending(false);
+    }
+  }
+
+  const sendRef = useRef(send);
+  useEffect(() => {
+    sendRef.current = send;
+  });
+
+  useEffect(() => {
+    if (!open || !autoAskRequest?.text) return;
+    const reqText = autoAskRequest.text;
+    const timer = window.setTimeout(() => {
+      onConsumeAutoAsk?.();
+      void sendRef.current(reqText);
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [open, autoAskRequest, onConsumeAutoAsk]);
+
+  function handleAction(action: AgentAction, reportPayload?: VehicleProfileReport) {
+    if (action.type === "focus_vehicle" && action.vehicleId) {
+      window.dispatchEvent(
+        new CustomEvent("gbos2:focusvehicle", {
+          detail: { vehicleId: action.vehicleId, plateNo: action.plateNo || action.vehicleId },
+        }),
+      );
+      if (action.path) navigate(action.path);
+      onClose();
+    } else if (action.type === "navigate" && action.path) {
+      navigate(action.path);
+      onClose();
+    } else if (action.type === "open_report") {
+      onOpenReport({
+        vehicleId: action.vehicleId,
+        from: action.from,
+        to: action.to,
+        report: reportPayload,
+      });
+    }
+  }
+
+  function handleResolveConfirmation(confirmationId: string, status: "approved" | "rejected", resultMessage: string) {
+    setMessages(prev =>
+      prev.map(msg =>
+        msg.confirmations?.some(c => c.id === confirmationId)
+          ? {
+              ...msg,
+              confirmations: msg.confirmations.map(c =>
+                c.id === confirmationId ? { ...c, status, resultMessage } : c,
+              ),
+            }
+          : msg,
+      ),
+    );
+  }
+
+  const hasContextAnchors = Boolean(
+    pageContext?.plateNo ||
+      workingContext.lastVehicleName ||
+      workingContext.lastVehicleId ||
+      workingContext.lastSubsystem ||
+      workingContext.lastFaultCode ||
+      workingContext.rollingSummary ||
+      (workingContext.lastFrom && workingContext.lastTo),
+  );
+
+  if (!open) return null;
+
+  return (
+    <div className="ai-drawer-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <aside className={`ai-drawer${showHistory ? " is-wide" : ""}`} role="dialog" aria-label="AI 智能助手">
+        <header className="ai-drawer-header">
+          <div className="ai-drawer-head-top">
+            <div className="ai-drawer-title">
+              <Bot size={18} />
+              <div>
+                <h2>AI 智能助手</h2>
+                <small>
+                  <Cpu size={12} />
+                  <span>{meta ? `${meta.mode} · 知识库 ${meta.knowledgeCount} 条` : "自带 API + Hybrid RAG"}</span>
+                </small>
+              </div>
+            </div>
+            <button type="button" className="ai-head-close" aria-label="关闭助手" onClick={onClose}>
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="ai-drawer-head-actions">
+            <button
+              type="button"
+              className={`ai-head-btn${showLlmPanel ? " is-active" : ""}${llmConfig?.configured ? " is-connected" : ""}`}
+              onClick={() => {
+                setShowLlmPanel(v => !v);
+                setShowKnowledgePanel(false);
+              }}
+              title="填入或切换你自己的大模型 API Key"
+            >
+              <KeyRound size={13} />
+              <span>{llmConfig?.configured ? llmConfig.model : "模型接入"}</span>
+            </button>
+            {llmConfig?.configured && configEditable && (
+              <button
+                type="button"
+                className="ai-head-btn is-disconnect"
+                onClick={() => void handleConfigAction("disconnect")}
+                disabled={cfgBusy}
+                title="断开云端 API 连接，切回本地 Hybrid RAG"
+              >
+                <Unplug size={13} />
+                <span>断开</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className={`ai-head-btn${showKnowledgePanel ? " is-active" : ""}`}
+              onClick={() => {
+                setShowKnowledgePanel(v => !v);
+                setShowLlmPanel(false);
+              }}
+              title="上传自定义维修手册、协议或故障表到 RAG 知识库"
+            >
+              <BookPlus size={13} />
+              <span>知识库 ({customDocs.length})</span>
+            </button>
+            <button
+              type="button"
+              className={`ai-head-btn${showHistory ? " is-active" : ""}`}
+              onClick={() => {
+                const next = !showHistory;
+                setShowHistory(next);
+                if (next) void refreshSessions(historySearch);
+              }}
+              title="查看历史会话记录"
+            >
+              <History size={14} />
+              <span>历史 ({sessions.length})</span>
+            </button>
+            <button type="button" className="ai-head-btn" onClick={() => startNewSession()} title="开启新对话">
+              <MessageSquarePlus size={14} />
+              <span>新对话</span>
+            </button>
+          </div>
+        </header>
+
+        {/* 自带大模型 API 配置面板 */}
+        {showLlmPanel && (
+          <section className="ai-llm-panel">
+            <div className="ai-llm-panel-head">
+              <strong>自带大模型 API 接入（云平台不提供内置 API）</strong>
+              <small>
+                当前状态：
+                {llmConfig?.configured
+                  ? `已启用 (${llmConfig.model} · 密钥 ${llmConfig.maskedKey})`
+                  : llmConfig?.disconnected && (llmConfig.baseUrl || llmConfig.maskedKey)
+                    ? `已断开（已记忆 ${llmConfig.model || llmConfig.baseUrl}${llmConfig.maskedKey ? ` · 密钥 ${llmConfig.maskedKey}` : ""}，当前使用本地 Hybrid RAG）`
+                    : "未连接，当前使用本地 Hybrid RAG"}
+              </small>
+            </div>
+
+            {presets.length > 0 && (
+              <div className="ai-llm-presets">
+                {presets.map(p => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={cfgProvider === p.id ? "is-selected" : ""}
+                    disabled={!configEditable || cfgBusy}
+                    onClick={() => {
+                      setCfgProvider(p.id);
+                      if (p.id === "custom") {
+                        setCfgCustomModelMode(true);
+                        if (llmConfig?.provider === "custom" && llmConfig.baseUrl) {
+                          setCfgBaseUrl(llmConfig.baseUrl);
+                          setCfgModel(llmConfig.model);
+                          setCfgFastModel(llmConfig.fastModel);
+                        } else {
+                          setCfgBaseUrl("");
+                          setCfgModel("");
+                          setCfgFastModel("");
+                        }
+                        setCfgApiKey("");
+                      } else {
+                        setCfgBaseUrl(p.baseUrl);
+                        setCfgModel(p.model);
+                        setCfgFastModel(p.fastModel);
+                        setCfgCustomModelMode(!QUICK_MODELS.some(item => item.value === p.model));
+                        if (p.id === "ollama") {
+                          setCfgApiKey("ollama");
+                        }
+                      }
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="ai-llm-form">
+              <label>
+                <span>Base URL（填「OpenAI 兼容地址」，含 `/v1`）</span>
+                <input
+                  value={cfgBaseUrl}
+                  onChange={e => {
+                    setCfgBaseUrl(e.target.value);
+                    setCfgProvider("custom");
+                  }}
+                  disabled={!configEditable || cfgBusy}
+                  placeholder="https://ws-xxx.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+                />
+              </label>
+              <label>
+                <span>主推理模型（可选常用或自定义）</span>
+                <div className="ai-llm-model-select">
+                  <select
+                    value={cfgCustomModelMode || !QUICK_MODELS.some(m => m.value === cfgModel) ? "__custom__" : cfgModel}
+                    disabled={!configEditable || cfgBusy}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === "__custom__") {
+                        setCfgCustomModelMode(true);
+                        setCfgProvider("custom");
+                        if (QUICK_MODELS.some(m => m.value === cfgModel)) setCfgModel("");
+                      } else {
+                        setCfgCustomModelMode(false);
+                        setCfgModel(val);
+                        if (!cfgFastModel || QUICK_MODELS.some(m => m.value === cfgFastModel)) {
+                          setCfgFastModel(val);
+                        }
+                      }
+                    }}
+                  >
+                    {QUICK_MODELS.map(m => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                    <option value="__custom__">自定义模型名称…</option>
+                  </select>
+                  {(cfgCustomModelMode || !QUICK_MODELS.some(m => m.value === cfgModel)) && (
+                    <input
+                      value={cfgModel}
+                      onChange={e => {
+                        setCfgModel(e.target.value);
+                        setCfgProvider("custom");
+                      }}
+                      disabled={!configEditable || cfgBusy}
+                      placeholder="输入模型 ID，如 qwen3.8-flash"
+                    />
+                  )}
+                </div>
+              </label>
+              <label>
+                <span>轻量摘要模型（/compact 压缩）</span>
+                <input
+                  value={cfgFastModel}
+                  onChange={e => setCfgFastModel(e.target.value)}
+                  disabled={!configEditable || cfgBusy}
+                  placeholder="留空则与主模型相同"
+                />
+              </label>
+              <label>
+                <span>API Key（初始留空，测试成功自动记忆）</span>
+                <input
+                  type="password"
+                  value={cfgApiKey}
+                  onChange={e => setCfgApiKey(e.target.value)}
+                  disabled={!configEditable || cfgBusy}
+                  placeholder={
+                    cfgProvider === "ollama"
+                      ? "本地 Ollama 无需真实密钥（可填 ollama 或留空）"
+                      : cfgProvider === "custom" && !cfgApiKey && llmConfig?.provider !== "custom"
+                        ? "请输入自定义 API Key"
+                        : llmConfig?.maskedKey
+                          ? `已记忆密钥 ${llmConfig.maskedKey}（留空保持不变）`
+                          : "请输入 API Key"
+                  }
+                />
+              </label>
+            </div>
+
+            {!/127\.0\.0\.1:11434|localhost:11434/i.test(cfgBaseUrl) && (
+              <div className="ai-hybrid-row">
+                <label className="ai-hybrid-toggle">
+                  <input
+                    type="checkbox"
+                    checked={cfgHybridEnabled}
+                    onChange={e => setCfgHybridEnabled(e.target.checked)}
+                    disabled={!configEditable || cfgBusy}
+                  />
+                  <span>端云协同混合路由：简单查车/维保走本机 Ollama GPU，复杂冻结帧与报告自动交由云端</span>
+                </label>
+                {cfgHybridEnabled && (
+                  <div className="ai-hybrid-inputs">
+                    <input
+                      value={cfgLocalUrl}
+                      onChange={e => setCfgLocalUrl(e.target.value)}
+                      disabled={!configEditable || cfgBusy}
+                      placeholder="http://127.0.0.1:11434/v1"
+                    />
+                    <input
+                      value={cfgLocalModel}
+                      onChange={e => setCfgLocalModel(e.target.value)}
+                      disabled={!configEditable || cfgBusy}
+                      placeholder="qwen2.5:3b"
+                    />
+                    <button type="button" onClick={() => void handleConfigAction("warmup")} disabled={cfgBusy}>
+                      预热显存
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {cfgNotice && (
+              <p className={`ai-llm-notice ${cfgNotice.ok ? "is-ok" : "is-err"}`}>{cfgNotice.text}</p>
+            )}
+
+            <div className="ai-llm-actions">
+              {configEditable ? (
+                <>
+                  <button type="button" onClick={() => void handleConfigAction("test")} disabled={cfgBusy}>
+                    测试连通性
+                  </button>
+                  <button type="button" className="is-primary" onClick={() => void handleConfigAction("save")} disabled={cfgBusy}>
+                    {!llmConfig?.configured && llmConfig?.disconnected && llmConfig.maskedKey ? "重新连接并启用" : "保存并启用"}
+                  </button>
+                  {llmConfig?.configured && (
+                    <button type="button" className="is-danger" onClick={() => void handleConfigAction("disconnect")} disabled={cfgBusy}>
+                      断开连接
+                    </button>
+                  )}
+                  {(llmConfig?.source === "tenant-file" || llmConfig?.disconnected) && (
+                    <button type="button" className="is-danger" onClick={() => void handleConfigAction("clear")} disabled={cfgBusy}>
+                      清除密钥
+                    </button>
+                  )}
+                </>
+              ) : (
+                <small>请先登录平台账号后再配置你自己的 API 密钥。</small>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* 自定义知识库上传管理面板 */}
+        {showKnowledgePanel && (
+          <section className="ai-llm-panel">
+            <div className="ai-llm-panel-head">
+              <strong>上传自定义手册 / 协议补充（自动切片入 Hybrid RAG）</strong>
+              <small>支持 .txt / .md / .csv / .json 文件或直接粘贴内容</small>
+            </div>
+            <div className="ai-kb-upload-row">
+              <input
+                value={kbTitle}
+                onChange={e => setKbTitle(e.target.value)}
+                placeholder="文档标题（例如：高压急断排查 SOP）"
+              />
+              <label className="ai-kb-file-btn">
+                <Upload size={12} />
+                <span>导入文本文件</span>
+                <input
+                  type="file"
+                  accept=".txt,.md,.csv,.json"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (!kbTitle) setKbTitle(file.name.replace(/\.[^.]+$/, ""));
+                    void file.text().then(txt => setKbContent(txt.slice(0, 120_000)));
+                  }}
+                />
+              </label>
+            </div>
+            <textarea
+              className="ai-kb-textarea"
+              rows={3}
+              value={kbContent}
+              onChange={e => setKbContent(e.target.value)}
+              placeholder="在此粘贴维修案例、故障代码补充定义或操作流程…"
+            />
+            {kbNotice && <p className="ai-llm-notice is-ok">{kbNotice}</p>}
+            <div className="ai-llm-actions">
+              <button type="button" className="is-primary" onClick={() => void handleUploadKnowledge()} disabled={kbBusy || !kbContent.trim()}>
+                {kbBusy ? "入库中…" : "切片写入 RAG 知识库"}
+              </button>
+            </div>
+            {customDocs.length > 0 && (
+              <div className="ai-kb-list">
+                {customDocs.slice(0, 8).map(doc => (
+                  <div key={doc.id}>
+                    <span>{doc.title}</span>
+                    <button type="button" onClick={() => void handleDeleteKnowledge(doc.id)} title="删除该切片">
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        <div className="ai-drawer-workspace">
+          {showHistory && (
+            <aside className="ai-history-rail" aria-label="历史会话列表">
+              <div className="ai-history-search">
+                <Search size={13} />
+                <input
+                  value={historySearch}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setHistorySearch(val);
+                    void refreshSessions(val);
+                  }}
+                  placeholder="搜标题 / 车牌 / 故障码…"
+                />
+              </div>
+
+              <div className="ai-history-list">
+                {sessions.length === 0 ? (
+                  <p className="ai-history-empty">暂无保存的历史会话</p>
+                ) : (
+                  sessions.map(s => {
+                    const isActive = s.id === activeSessionId;
+                    const isEditing = editingId === s.id;
+                    return (
+                      <div key={s.id} className={`ai-history-item${isActive ? " is-active" : ""}`}>
+                        {isEditing ? (
+                          <div className="ai-history-edit">
+                            <input
+                              value={editingTitle}
+                              onChange={e => setEditingTitle(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === "Enter") void saveRenameSession(s.id);
+                                if (e.key === "Escape") setEditingId(null);
+                              }}
+                              autoFocus
+                            />
+                            <button type="button" onClick={() => void saveRenameSession(s.id)} title="保存标题">
+                              <Check size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="ai-history-select"
+                              onClick={() => void loadSession(s.id)}
+                            >
+                              <strong>
+                                {s.pinned && <Pin size={11} className="is-pin" />}
+                                {s.title}
+                              </strong>
+                              <span>{s.lastMessagePreview || "空白会话"}</span>
+                              <small>
+                                {formatSessionTime(s.updatedAt)} · {Math.ceil(s.messageCount / 2)} 轮
+                                {s.workingContext?.lastVehicleName ? ` · ${s.workingContext.lastVehicleName}` : ""}
+                              </small>
+                            </button>
+                            <div className="ai-history-ops">
+                              <button
+                                type="button"
+                                className={s.pinned ? "is-pinned" : ""}
+                                onClick={() => void togglePinSession(s)}
+                                title={s.pinned ? "取消置顶" : "置顶会话"}
+                              >
+                                <Pin size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingId(s.id);
+                                  setEditingTitle(s.title);
+                                }}
+                                title="重命名"
+                              >
+                                <Pencil size={12} />
+                              </button>
+                              <button type="button" onClick={() => void removeSession(s.id)} title="删除会话">
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          )}
+
+          <div className="ai-drawer-main">
+            {hasContextAnchors && (
+              <div className="ai-context-bar" title={workingContext.rollingSummary || "跨轮与当前页面自动继承的上下文锚点"}>
+                <span>记忆：</span>
+                {pageContext?.plateNo && !workingContext.lastVehicleName && (
+                  <em title={`当前所在页面：${pageContext.routeTitle || pageContext.route}`}>
+                    页面选中 {pageContext.plateNo}
+                  </em>
+                )}
+                {(workingContext.lastVehicleName || workingContext.lastVehicleId) && (
+                  <em>车辆 {workingContext.lastVehicleName || workingContext.lastVehicleId}</em>
+                )}
+                {workingContext.lastSubsystem && <em>{workingContext.lastSubsystem}</em>}
+                {workingContext.lastFrom && workingContext.lastTo && (
+                  <em>
+                    {workingContext.lastFrom} ~ {workingContext.lastTo}
+                  </em>
+                )}
+                {workingContext.lastFaultCode && <em>码 {workingContext.lastFaultCode}</em>}
+                {typeof workingContext.lastPromptChars === "number" && (
+                  <em title="超过 4500 字或未压缩超过 8 条时自动触发早期历史摘要压缩，保留最近 4 条原文">
+                    上下文 {workingContext.lastPromptChars}/4500字
+                  </em>
+                )}
+                {workingContext.rollingSummary && (
+                  <em title={workingContext.rollingSummary}>
+                    已压缩{workingContext.compactedUpToCount ? `前${workingContext.compactedUpToCount}条` : "摘要"}
+                  </em>
+                )}
+                <div className="ai-context-ops">
+                  {activeSessionId && (
+                    <button type="button" onClick={() => void runCompactAction()} disabled={sending} title="手动压缩当前长上下文 (/compact)">
+                      <Minimize2 size={11} />
+                      <span>压缩</span>
+                    </button>
+                  )}
+                  <button type="button" onClick={() => void clearContextAnchor()} disabled={sending} title="清空本会话上下文锚点">
+                    <Eraser size={11} />
+                    <span>重置</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="ai-drawer-prompts">
+              {QUICK_PROMPTS.map(prompt => (
+                <button key={prompt} type="button" onClick={() => void send(prompt)} disabled={sending}>
+                  <Sparkles size={12} />
+                  <span>{prompt}</span>
+                </button>
+              ))}
+            </div>
+
+            <div ref={bodyRef} className="ai-drawer-messages">
+              {loadingSession ? (
+                <div className="ai-msg is-assistant">
+                  <div className="ai-msg-bubble ai-thinking">正在恢复历史会话与上下文轨迹…</div>
+                </div>
+              ) : (
+                messages.map(msg => (
+                  <div key={msg.id} className={`ai-msg is-${msg.role}`}>
+                    {msg.toolTrace && msg.toolTrace.length > 0 && (
+                      <div className="ai-trace-list">
+                        {msg.toolTrace.map((t, i) => (
+                          <span key={i} title={t.summary}>
+                            <Wrench size={11} />
+                            {t.tool}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="ai-msg-bubble">{renderMarkdown(msg.content)}</div>
+
+                    {msg.role === "assistant" && msg.id !== "welcome" && (
+                      <div className="ai-msg-footer">
+                        <div className="ai-msg-meta-left">
+                          {msg.routedTier && (
+                            <span className={`ai-tier-pill is-${msg.routedTier}`}>
+                              {msg.routedTier === "local" ? `⚡ 本地 ${msg.model || "GPU"}` : `☁️ 云端 ${msg.model || ""}`}
+                            </span>
+                          )}
+                          {msg.usage?.totalTokens ? (
+                            <small title={`输入 ${msg.usage.promptTokens} + 输出 ${msg.usage.completionTokens}`}>
+                              消耗 {msg.usage.totalTokens} tokens
+                            </small>
+                          ) : null}
+                        </div>
+                        <div className="ai-msg-feedback">
+                          <button
+                            type="button"
+                            className={msg.feedback === "up" ? "is-picked" : ""}
+                            onClick={() => void submitFeedback(msg.id, "up")}
+                            title="回答有帮助"
+                          >
+                            <ThumbsUp size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className={msg.feedback === "down" ? "is-picked is-down" : ""}
+                            onClick={() => void submitFeedback(msg.id, "down")}
+                            title="回答不够准确"
+                          >
+                            <ThumbsDown size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {msg.widgets && msg.widgets.length > 0 && (
+                      <div className="ai-widgets-list">
+                        {msg.widgets.map((w, idx) => (
+                          <div key={idx} className="ai-widget-card">
+                            <div className="ai-widget-head">
+                              <strong>{w.title}</strong>
+                              {w.badge && <span>{w.badge}</span>}
+                            </div>
+                            {w.subtitle && <p className="ai-widget-sub">{w.subtitle}</p>}
+                            {w.metrics && w.metrics.length > 0 && (
+                              <div className="ai-widget-metrics">
+                                {w.metrics.map((m, mi) => (
+                                  <div key={mi}>
+                                    <small>{m.label}</small>
+                                    <strong>{m.value}</strong>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <div className="ai-widget-ops">
+                              {w.vehicleId && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleAction({
+                                      type: "focus_vehicle",
+                                      label: w.plateNo || w.vehicleId || "",
+                                      vehicleId: w.vehicleId,
+                                      plateNo: w.plateNo,
+                                      path: "/index",
+                                    })
+                                  }
+                                >
+                                  聚焦监控
+                                </button>
+                              )}
+                              {w.path && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAction({ type: "navigate", label: "打开模块", path: w.path })}
+                                >
+                                  跳转工作台
+                                </button>
+                              )}
+                              {w.askPrompt && (
+                                <button type="button" onClick={() => void send(w.askPrompt!)}>
+                                  继续深挖
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {msg.autoExecutions && msg.autoExecutions.length > 0 && (
+                      <div className="ai-auto-list">
+                        {msg.autoExecutions.map(ae => (
+                          <AutoExecutionCard
+                            key={ae.id}
+                            item={ae}
+                            onUndo={undoText => void send(undoText)}
+                            onNavigate={path => {
+                              navigate(path);
+                              onClose();
+                            }}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {msg.confirmations && msg.confirmations.length > 0 && (
+                      <div className="ai-confirm-list">
+                        {msg.confirmations.map(cf => (
+                          <ConfirmationCard
+                            key={cf.id}
+                            item={cf}
+                            sessionId={activeSessionId}
+                            onResolved={handleResolveConfirmation}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {msg.actions && msg.actions.length > 0 && (
+                      <div className="ai-msg-actions">
+                        {msg.actions.map((action, idx) => (
+                          <button key={idx} type="button" onClick={() => handleAction(action, msg.reportPayload)}>
+                            {action.type === "open_report" ? <FileBarChart2 size={14} /> : <ArrowRight size={14} />}
+                            <span>{action.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {msg.citations && msg.citations.length > 0 && (
+                      <details className="ai-msg-citations">
+                        <summary>
+                          <BookOpen size={13} />
+                          <span>协议与文档参考 ({msg.citations.length} 条)</span>
+                        </summary>
+                        <ul>
+                          {msg.citations.map((c, idx) => (
+                            <li key={idx}>
+                              <strong>{c.title}</strong>
+                              <small>{c.source}</small>
+                              <p>{c.snippet}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </div>
+                ))
+              )}
+
+              {/* 实时流式推送气泡 */}
+              {liveStream && (
+                <div className="ai-msg is-assistant">
+                  {liveStream.tools.length > 0 && (
+                    <div className="ai-trace-list">
+                      {liveStream.tools.map((t, i) => (
+                        <span key={i} className={t.status === "running" ? "is-running" : ""} title={t.summary || ""}>
+                          {t.status === "running" ? <Loader2 size={11} className="spin" /> : <Check size={11} />}
+                          {t.tool}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="ai-msg-bubble">
+                    {liveStream.text ? renderMarkdown(liveStream.text) : <p className="ai-thinking">{liveStream.stage}</p>}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <form
+              className="ai-drawer-input"
+              onSubmit={e => {
+                e.preventDefault();
+                if (sending) stopStreaming();
+                else void send(input);
+              }}
+            >
+              <input
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                placeholder="问车辆/冻结帧/维保/能耗，追问“这台车”，或输入 /compact 压缩…"
+                disabled={sending}
+              />
+              {sending ? (
+                <button type="button" className="ai-stop-btn" onClick={() => stopStreaming()} title="停止生成" aria-label="停止生成">
+                  <Square size={14} />
+                </button>
+              ) : (
+                <button type="submit" className="primary" disabled={!input.trim()} aria-label="发送">
+                  <Send size={15} />
+                </button>
+              )}
+            </form>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}

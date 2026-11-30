@@ -8,6 +8,7 @@ if(fs.existsSync(root+'/.env.local'))process.loadEnvFile(root+'/.env.local');
 // 从工作台直接启动时也沿用统一网站的数据目录，避免悄悄切换到另一套读模型。
 process.env.GBOS2_AVATAR_DIR ||= path.join(root,'../.local/avatars');
 process.env.GBOS2_SIMULATION_DIR ||= path.join(root,'../.local/simulation-v1');
+process.env.GBOS2_AI_DIR ||= path.join(root,'../.local/ai-sessions');
 for(const name of ['public','.next/static'])fs.cpSync(path.join(root,name),path.join(standalone,name),{recursive:true});
 process.env.PORT=process.env.PORT||'5175';process.env.HOSTNAME='127.0.0.1';
 await import(pathToFileURL(standalone+'/server.js').href);
