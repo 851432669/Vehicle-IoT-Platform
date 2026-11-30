@@ -31,3 +31,5 @@
 2026-11-18 复核 0.3.0 候选版本。后端 Maven 配置、SSE 实现和 MVC 视图配置与已审查版本一致。CAN 接口返回 JSON，异步提交使用 `DeferredResult<ResponseEntity<R<Integer>>>`，源码未出现 XSLT 视图或 SSE 视图片段。用户确认沿用这两项评估。发布配置绑定至后端树 `df46b02628e743e1f2f0ce302d24ec0ffeda68aa`，截止时间仍为 2026-12-10 00:00 UTC。
 
 2026-11-30 复核 0.6.1 候选版本。后端仅新增 `ReportController#vehicleProfile`（`POST /gbos2/reports/vehicle-profile/query`，受 `@SaCheckPermission("gbos2:report:read")` 保护，返回 `R<Map<String, Object>>` JSON）及相关聚合查询 `ReportService` / `AlarmEventMapper` / `TelemetryMapper`；后端依赖版本、SSE 实现与 MVC 视图配置均未变化，源码仍未引入 `XsltView`、通配视图映射或 SSE 视图片段。经用户确认沿用原两项限期评估（`2026-12-10T00:00:00Z` 到期），`approval.json` 绑定至后端树 `dbb795659b35df5a73bf06d9ae631ff027f147d0`。
+
+2026-11-30 复核 0.6.2 候选版本。后端仅优化 `TelemetryMapper#mileageTrend`（改用单趟区间读取并在应用侧按车分拣增量统计）及 `CanSecondPipeline#query`（并发预取 COS 秒级归档对象），未改动控制器路由、依赖版本、SSE 实现或 MVC 视图配置，源码仍未引入 `XsltView`、通配视图映射或 SSE 视图片段。经用户此前确认的同一两项限期评估继续沿用（`2026-12-10T00:00:00Z` 到期），`approval.json` 绑定至后端树 `ecde1f27a3daa1c395bcbf7b2209716e50cf1ffd`。

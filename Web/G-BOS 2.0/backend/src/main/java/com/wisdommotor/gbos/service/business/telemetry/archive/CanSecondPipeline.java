@@ -40,6 +40,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 
 @Service
 @EnableScheduling
@@ -171,6 +176,43 @@ public class CanSecondPipeline {
         });
     }
 
+    private Map<Segment, Map<Long, String>> prefetchSegments(List<Segment> segments) {
+        if (segments.isEmpty()) return Map.of();
+        if (segments.size() == 1) {
+            Segment only = segments.getFirst();
+            return Map.of(only, archive.read(only));
+        }
+        var loaded = new ConcurrentHashMap<Segment, Map<Long, String>>(segments.size());
+        var limiter = new Semaphore(16);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<?>> futures = new ArrayList<>(segments.size());
+            for (Segment segment : segments) {
+                futures.add(
+                        executor.submit(
+                                () -> {
+                                    limiter.acquire();
+                                    try {
+                                        loaded.put(segment, archive.read(segment));
+                                    } finally {
+                                        limiter.release();
+                                    }
+                                    return null;
+                                }));
+            }
+            for (Future<?> future : futures) {
+                future.get();
+            }
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("CAN 秒归档并发读取被中断", error);
+        } catch (ExecutionException error) {
+            if (error.getCause() instanceof RuntimeException runtime) throw runtime;
+            if (error.getCause() instanceof Error err) throw err;
+            throw new IllegalStateException("CAN 秒归档读取失败", error.getCause());
+        }
+        return loaded;
+    }
+
     private Sample legacySample(RequestIdentity who, Key key) {
         Sample sample = Sample.empty();
         Instant second = Instant.ofEpochSecond(key.second());
@@ -242,7 +284,7 @@ public class CanSecondPipeline {
 
         var hot = mapper.read(who, selected.stream().filter(Selected::hot).map(Selected::key).toList(), false);
         var metadata = mapper.vehicles(who, selected.stream().map(row -> row.key().vehicle()).distinct().toList());
-        var readObjects = new HashMap<Segment, Map<Long, String>>();
+        var readObjects = prefetchSegments(selected.stream().map(Selected::archive).filter(Objects::nonNull).distinct().toList());
         var rows = new ArrayList<Map<String, Object>>();
         for (var item : selected) {
             Key key = item.key();
@@ -250,7 +292,7 @@ public class CanSecondPipeline {
             if (item.hot()) {
                 sample = decode(CanSecondCompression.unpack(hot.get(key).payload()));
             } else if (item.archive() != null) {
-                sample = decode(readObjects.computeIfAbsent(item.archive(), archive::read).get(key.second()));
+                sample = decode(readObjects.get(item.archive()).get(key.second()));
             } else {
                 sample = legacySample(who, key);
             }
