@@ -147,7 +147,8 @@ public class TelemetryMapper {
 
     public record MileageTrendRow(
             String vehicleId, java.time.LocalDate businessDate,
-            java.math.BigDecimal dashboardMileage, java.math.BigDecimal gpsMileage) {}
+            java.math.BigDecimal dashboardMileage, java.math.BigDecimal gpsMileage,
+            boolean dashboardObserved, boolean gpsObserved) {}
     private record MileagePoint(
             LocalDate businessDate, Instant recordedAt, String eventKey,
             BigDecimal mileage, Double longitude, Double latitude) {}
@@ -155,6 +156,8 @@ public class TelemetryMapper {
     private static final class MileageAcc {
         BigDecimal dashboard = BigDecimal.ZERO;
         double gpsMeters = 0.0;
+        boolean dashboardObserved;
+        boolean gpsObserved;
     }
 
     /** 按租户与授权车辆单趟读取有效定位并在应用侧按车分拣计算仪表与GPS里程，避免数据库CTE窗口排序放大开销。 */
@@ -210,7 +213,8 @@ public class TelemetryMapper {
                         && current.recordedAt().isAfter(previous.recordedAt())) {
                     if (previous.mileage() != null
                             && current.mileage() != null
-                            && current.mileage().compareTo(previous.mileage()) > 0) {
+                            && current.mileage().compareTo(previous.mileage()) >= 0) {
+                        acc.dashboardObserved = true;
                         acc.dashboard = acc.dashboard.add(current.mileage().subtract(previous.mileage()));
                     }
                     if (previous.longitude() != null
@@ -218,6 +222,7 @@ public class TelemetryMapper {
                             && current.longitude() != null
                             && current.latitude() != null
                             && ChronoUnit.SECONDS.between(previous.recordedAt(), current.recordedAt()) <= 300) {
+                        acc.gpsObserved = true;
                         acc.gpsMeters +=
                                 haversineMeters(
                                         previous.latitude(),
@@ -239,7 +244,8 @@ public class TelemetryMapper {
                                 vehicleEntry.getKey(),
                                 businessDate,
                                 acc.dashboard,
-                                BigDecimal.valueOf(acc.gpsMeters / 1000.0)));
+                                BigDecimal.valueOf(acc.gpsMeters / 1000.0),
+                                acc.dashboardObserved, acc.gpsObserved));
             }
         }
         return rows;

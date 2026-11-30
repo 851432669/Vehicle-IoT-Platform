@@ -61,6 +61,7 @@ export function viewerRequest(method: string, endpoint: string): boolean {
     method === "POST" &&
     ([
       "/gbos2/monitor/query",
+      "/gbos2/monitor/vehicles/resolve",
       "/gbos2/assets/vehicles/query",
       "/gbos2/events/query",
       "/gbos2/telemetry/playback",

@@ -7,6 +7,7 @@ import com.wisdommotor.gbos.service.business.monitoring.MonitoringService;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 
 import jakarta.validation.Valid;
 
@@ -31,6 +32,15 @@ public class MonitoringController {
     public R<BusinessPageVo> query(@RequestBody BusinessQueryBo query) {
         return R.ok(service.query(RequestIdentity.current(), query));
     }
+
+    /** 按精确标识查找车辆，鉴权同时支持监控与资产查看角色。 */
+    @PostMapping("/vehicles/resolve")
+    @SaCheckPermission(value = {"gbos2:monitor:read", "gbos2:asset:read"}, mode = SaMode.OR)
+    public R<java.util.List<java.util.Map<String, String>>> resolveVehicle(@Valid @RequestBody VehicleIdentifier input) {
+        return R.ok(service.resolveVehicle(RequestIdentity.current(), input.identifier()));
+    }
+
+    public record VehicleIdentifier(@jakarta.validation.constraints.NotBlank String identifier) {}
 
     /** 读取个人使用习惯，普通监控用户即可管理自己的偏好。 */
     @GetMapping("/habit")

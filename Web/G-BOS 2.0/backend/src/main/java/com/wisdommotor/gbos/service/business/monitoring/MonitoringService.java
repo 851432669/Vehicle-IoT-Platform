@@ -51,6 +51,18 @@ public class MonitoringService {
         this.receptionProperties=receptionProperties;
     }
 
+    /** 只返回匹配车辆的标识和车牌，避免为精确查询生成实时监控快照。 */
+    @Transactional(readOnly = true)
+    public List<Map<String, String>> resolveVehicle(RequestIdentity who, String identifier) {
+        String key = identifier.trim().toLowerCase(Locale.ROOT);
+        if (key.isEmpty() || key.length() > 128) {
+            throw new BusinessFault("QUERY_INVALID", "请提供有效的车牌、VIN、车辆 ID 或终端号");
+        }
+        return fleet.resolveIdentifier(who.tenantId(), who.deptId(), key, Instant.now()).stream()
+                .map(vehicle -> Map.of("id", vehicle.id(), "name", vehicle.plateNo()))
+                .toList();
+    }
+
     /** 分页车辆树与监控表共用同一输出，在线状态以最近五分钟有效上报为准。 */
     public BusinessPageVo query(RequestIdentity who, BusinessQueryBo query) {
         Instant now=Instant.now(), cutoff=now.minus(receptionProperties.getOnlineTimeout());

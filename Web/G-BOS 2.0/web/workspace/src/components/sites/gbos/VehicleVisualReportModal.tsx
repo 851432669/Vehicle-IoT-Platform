@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   Bot,
   Brain,
-  Clock,
   Download,
   FileText,
   Gauge,
@@ -21,9 +20,12 @@ import {
   X,
 } from "lucide-react";
 import { api, type BusinessPage, useBackendMode } from "./business-api";
-import { beijingDate } from "./beijing-time";
+import { beijingDate, beijingTime } from "./beijing-time";
 import type { Vehicle } from "./data";
 import type { AiReportInsights } from "@/server/ai/report-analyzer";
+import { buildReportPdf } from "./report-pdf";
+import { ReportChartCard } from "./ReportChartCard";
+import { paintReportChart, reportCharts, REPORT_CHART_COLOR } from "./report-charts";
 import { VehicleFolderPicker } from "./VehicleFolderPicker";
 import { SubsystemSignalPanel } from "./SubsystemSignalPanel";
 import {
@@ -94,13 +96,18 @@ export interface VehicleProfileReport {
     healthScore: number;
     healthGrade: string;
   }[];
+  mileageCoverage?: { date: string; status: "observed" | "partial" | "missing" | "incomplete"; vehiclesWithMileage: number; vehiclesInScope: number }[];
   prediction?: {
+    status?: "available" | "insufficient";
+    reason?: string;
+    model?: string;
+    observedDays?: number;
+    nominalCoverage?: number;
+    minCalibrationSamples?: number;
+    holdoutMaeKm?: number;
     next7DaysMileage: { date: string; predictedMileage: number; lowerBound: number; upperBound: number }[];
-    projected7DayTotal: number;
-    projected30DayMileage: number;
+    projected7DayTotal?: number;
     dailyAvgMileage: number;
-    mileageSlopePerDay: number;
-    mileageTrendDirection: string;
     alarmTrendDeltaPct: number;
     peakRiskHour: string;
     peakRiskHourAlarms: number;
@@ -143,6 +150,7 @@ export interface FreezeFrameMicroChart {
   vehicleId: string;
   plateNo: string;
   faultTime: string;
+  eventId?: string;
   faultLabel: string;
   triggerIndex: number;
   points: { label: string; speed: number; soc: number | null }[];
@@ -203,56 +211,6 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-/** 模拟历史库未落入实时表时，在客户端补全预测序列避免曲线为空。 */
-function computeClientForecast(dailyMileage: { date: string; mileage: number }[], anchorTo: string) {
-  const n = dailyMileage.length;
-  const mean = n ? dailyMileage.reduce((s, d) => s + d.mileage, 0) / n : 0;
-  let slope = 0;
-  let intercept = mean;
-  if (n >= 2) {
-    let sx = 0, sy = 0, sxx = 0, sxy = 0;
-    dailyMileage.forEach((d, i) => {
-      sx += i;
-      sy += d.mileage;
-      sxx += i * i;
-      sxy += i * d.mileage;
-    });
-    const denom = n * sxx - sx * sx;
-    if (denom > 0) {
-      slope = (n * sxy - sx * sy) / denom;
-      intercept = (sy - slope * sx) / n;
-    }
-  }
-  const anchor = new Date(anchorTo + "T12:00:00+08:00");
-  const next7DaysMileage = Array.from({ length: 7 }, (_, idx) => {
-    const step = idx + 1;
-    const pred = Math.max(0, intercept + slope * (n - 1 + step));
-    const val = Number(pred.toFixed(2));
-    const band = Math.max(val * 0.14, 5);
-    const d = new Date(anchor.getTime() + step * 86_400_000);
-    return {
-      date: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(d),
-      predictedMileage: val,
-      lowerBound: Number(Math.max(0, val - band).toFixed(2)),
-      upperBound: Number((val + band).toFixed(2)),
-    };
-  });
-  const projected7DayTotal = Number(next7DaysMileage.reduce((s, d) => s + d.predictedMileage, 0).toFixed(2));
-  return {
-    next7DaysMileage,
-    projected7DayTotal,
-    projected30DayMileage: Number(((projected7DayTotal / 7) * 30).toFixed(1)),
-    dailyAvgMileage: Number(mean.toFixed(2)),
-    mileageSlopePerDay: Number(slope.toFixed(2)),
-    mileageTrendDirection: slope > 1 ? "上升" : slope < -1 ? "下降" : "平稳",
-    alarmTrendDeltaPct: 0,
-    peakRiskHour: "—",
-    peakRiskHourAlarms: 0,
-    riskLevel: "中风险",
-    highRiskVehicles: [],
-  };
-}
-
 /** 根据聚合数据、环比对比、冻结帧微图与 AI 诊断动态测高渲染全图表 PNG 长图。 */
 function exportReportPng(
   report: VehicleProfileReport,
@@ -267,7 +225,7 @@ function exportReportPng(
   if (!mCtx) return;
 
   const s = report.summary || {};
-  const p = report.prediction;
+  const p = report.prediction?.status === "available" ? report.prediction : undefined;
   const rawAiEntries = [
     { kind: "text", label: "总体评估：", text: insights?.executiveSummary || report.highlights[0] || "" },
     { kind: "text", label: "风险预测：", text: insights?.riskForecast || report.highlights[1] || "" },
@@ -291,7 +249,9 @@ function exportReportPng(
   const aiLineCount = wrappedBlocks.reduce((acc, b) => acc + b.lines.length, 0);
   const aiCardHeight = Math.max(220, 82 + aiLineCount * 22 + wrappedBlocks.length * 10);
   const extraRowHeight = comparison || freezeMicro ? 260 : 0;
-  const height = 874 + extraRowHeight + aiCardHeight + 48;
+  const signals = (report.subsystemAnalysis?.numericSignals || []).slice(0, 3);
+  const signalRowHeight = signals.length ? 74 + signals.length * 28 : 0;
+  const height = 874 + signalRowHeight + extraRowHeight + aiCardHeight + 48;
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -310,16 +270,16 @@ function exportReportPng(
   ctx.font = "15px 'Microsoft YaHei', sans-serif";
   ctx.fillStyle = "#d9efe8";
   ctx.fillText(
-    `区间：${report.from} 至 ${report.to}   车辆数：${report.vehicleCount}   综合健康分：${s.healthScore ?? 90} (${s.healthGrade ?? "A"}级)`,
+    `区间：${report.from} 至 ${report.to}   车辆数：${report.vehicleCount}   综合健康分：${s.totalPoints ? s.healthScore ?? "—" : "—"} (${s.healthGrade ?? "A"}级)`,
     44,
     88,
   );
 
   const cards = [
-    { label: "累计 / 预测7天里程", value: `${Number(s.totalMileage || 0).toFixed(1)} / ${Number(p?.projected7DayTotal || 0).toFixed(1)} km` },
+    { label: "累计 / 预测7天里程", value: `${Number(s.totalMileage || 0).toFixed(1)} / ${p?.projected7DayTotal?.toFixed(1) ?? "—"} km` },
     { label: "峰值 / 行驶均速", value: `${Number(s.maxSpeed || 0).toFixed(1)} / ${Number(s.movingAvgSpeed || s.avgSpeed || 0).toFixed(1)} km/h` },
     { label: "百公里报警 / MTBF", value: `${Number(s.alarmsPer100Km || 0).toFixed(1)}次 / ${Number(s.mtbfKm || 0).toFixed(0)} km` },
-    { label: "风险等级 / 高发时段", value: `${p?.riskLevel || "低风险"} · ${p?.peakRiskHour || "—"}` },
+    { label: "风险等级 / 高发时段", value: `${p?.riskLevel || "—"} · ${p?.peakRiskHour || "—"}` },
   ];
   cards.forEach((card, i) => {
     const x = 44 + i * 260;
@@ -339,111 +299,28 @@ function exportReportPng(
     ctx.fillText(card.value, x + 16, y + 68);
   });
 
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.roundRect(44, 268, 1032, 270, 12);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#17202a";
-  ctx.font = "bold 17px 'Microsoft YaHei', sans-serif";
-  ctx.fillText("里程趋势与未来 7 天预测 (实线历史 / 虚线预测)", 64, 304);
-
-  const hist = report.dailyMileage.slice(-10);
-  const pred = (p?.next7DaysMileage || []).slice(0, 7);
-  const combined = [
-    ...hist.map(d => ({ label: d.date.slice(5), val: d.mileage, isPred: false })),
-    ...pred.map(d => ({ label: d.date.slice(5), val: d.predictedMileage, isPred: true })),
-  ];
-  if (combined.length > 1) {
-    const maxV = Math.max(10, ...combined.map(c => c.val));
-    const slot = 940 / Math.max(1, combined.length - 1);
-    ctx.strokeStyle = "#176a56";
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    combined.forEach((pt, idx) => {
-      const x = 76 + idx * slot;
-      const y = 490 - (pt.val / maxV) * 145;
-      if (idx === 0) ctx.moveTo(x, y);
-      else if (!pt.isPred) ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-
-    const predStart = Math.max(0, hist.length - 1);
-    ctx.save();
-    ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = "#0ea5e9";
-    ctx.beginPath();
-    combined.slice(predStart).forEach((pt, i) => {
-      const idx = predStart + i;
-      const x = 76 + idx * slot;
-      const y = 490 - (pt.val / maxV) * 145;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.restore();
-
-    combined.forEach((pt, idx) => {
-      const x = 76 + idx * slot;
-      const y = 490 - (pt.val / maxV) * 145;
-      ctx.fillStyle = pt.isPred ? "#0284c7" : "#176a56";
-      ctx.beginPath();
-      ctx.arc(x, y, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#566370";
-      ctx.font = "11px 'Microsoft YaHei', sans-serif";
-      ctx.fillText(pt.label, x - 14, 514);
-    });
-  }
-
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.roundRect(44, 560, 504, 290, 12);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#17202a";
-  ctx.font = "bold 17px 'Microsoft YaHei', sans-serif";
-  ctx.fillText("24 小时工况与故障高发时段", 64, 594);
-  const hours = report.hourlyProfile || [];
-  const maxPts = Math.max(1, ...hours.map(h => h.points));
-  hours.forEach((h, i) => {
-    const x = 66 + i * 19;
-    const barH = Math.max(2, (h.points / maxPts) * 140);
-    ctx.fillStyle = h.alarms > 0 ? "#dc2626" : "#176a56";
-    ctx.fillRect(x, 780 - barH, 12, barH);
-    if (i % 4 === 0) {
-      ctx.fillStyle = "#65717e";
-      ctx.font = "10px 'Microsoft YaHei', sans-serif";
-      ctx.fillText(String(i).padStart(2, "0"), x, 800);
-    }
-  });
-
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.roundRect(572, 560, 504, 290, 12);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#17202a";
-  ctx.font = "bold 17px 'Microsoft YaHei', sans-serif";
-  ctx.fillText("子系统波动与高频故障码", 592, 594);
-  let ry = 630;
-  for (const sig of (report.subsystemAnalysis?.numericSignals || []).slice(0, 3)) {
-    ctx.fillStyle = "#176a56";
-    ctx.font = "bold 13px 'Microsoft YaHei', sans-serif";
-    ctx.fillText(`${sig.field}: ${sig.first} → ${sig.last} (Δ${sig.delta >= 0 ? "+" : ""}${sig.delta})`, 592, ry);
-    ry += 30;
-  }
-  for (const f of report.faultCodes.slice(0, 4)) {
-    ctx.fillStyle = "#b42318";
-    ctx.font = "bold 13px 'Microsoft YaHei', sans-serif";
-    ctx.fillText(`${f.faultCode} (${f.occurrences}次)`, 592, ry);
-    ctx.fillStyle = "#4b5563";
-    ctx.font = "12.5px 'Microsoft YaHei', sans-serif";
-    ctx.fillText(`${(f.eventType || "").slice(0, 18)} · ${f.durationSeconds ?? 0}s`, 725, ry);
-    ry += 30;
-  }
+  const charts = reportCharts(report);
+  paintReportChart(ctx, charts.mileage, 44, 268, 1032, 270);
+  paintReportChart(ctx, charts.hourlySamples, 44, 560, 332, 290);
+  paintReportChart(ctx, charts.hourlyAlarms, 394, 560, 332, 290);
+  paintReportChart(ctx, charts.faults, 744, 560, 332, 290);
 
   let nextY = 874;
+  if (signals.length) {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(44, nextY, 1032, signalRowHeight - 16, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#17202a";
+    ctx.font = "bold 17px 'Microsoft YaHei', sans-serif";
+    ctx.fillText("子系统信号范围", 64, nextY + 30);
+    ctx.font = "14px 'Microsoft YaHei', sans-serif";
+    signals.forEach((signal, index) => {
+      ctx.fillText(`${signal.field} · ${signal.min} 至 ${signal.max} ${signal.unit || ""} · 起止变化 ${signal.delta}`, 64, nextY + 56 + index * 28, 992);
+    });
+    nextY += signalRowHeight;
+  }
   if (extraRowHeight > 0) {
     if (comparison) {
       ctx.fillStyle = "#ffffff";
@@ -456,7 +333,7 @@ function exportReportPng(
       ctx.fillText(`环比上一周期 (${comparison.prevFrom} ~ ${comparison.prevTo})`, 64, nextY + 34);
       ctx.font = "13px 'Microsoft YaHei', sans-serif";
       ctx.fillStyle = "#26303c";
-      ctx.fillText(`健康评分：${s.healthScore ?? 90} 分（上期 ${comparison.prevHealthScore} 分，Δ ${comparison.healthScoreDelta >= 0 ? "+" : ""}${comparison.healthScoreDelta}）`, 64, nextY + 78);
+      ctx.fillText(`健康评分：${s.totalPoints ? s.healthScore ?? "—" : "—"} 分（上期 ${comparison.prevHealthScore} 分，Δ ${comparison.healthScoreDelta >= 0 ? "+" : ""}${comparison.healthScoreDelta}）`, 64, nextY + 78);
       ctx.fillText(`里程对比：本期 ${Number(s.totalMileage || 0).toFixed(1)} km / 上期 ${comparison.prevMileage.toFixed(1)} km`, 64, nextY + 114);
       ctx.fillText(`百公里报警：本期 ${Number(s.alarmsPer100Km || 0).toFixed(2)} / 上期 ${comparison.prevAlarmsPer100Km.toFixed(2)}`, 64, nextY + 150);
       if (comparison.fleetAvgScore != null) {
@@ -549,7 +426,10 @@ export function VehicleVisualReportModal({
   const [loading, setLoading] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [error, setError] = useState("");
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState("");
   const [report, setReport] = useState<VehicleProfileReport | null>(initialReport || null);
+  const charts = useMemo(() => report ? reportCharts(report) : null, [report]);
   const [insights, setInsights] = useState<AiReportInsights | null>(null);
   const [comparison, setComparison] = useState<PeriodComparison | null>(null);
   const [freezeMicro, setFreezeMicro] = useState<FreezeFrameMicroChart | null>(null);
@@ -570,6 +450,8 @@ export function VehicleVisualReportModal({
             forceRefresh,
             from: rep.from,
             to: rep.to,
+            dailyMileage: rep.dailyMileage,
+            recentEvents: rep.recentEvents.slice(0, 12),
             summary: rep.summary,
             prediction: rep.prediction,
             faultCodes: rep.faultCodes,
@@ -623,16 +505,13 @@ export function VehicleVisualReportModal({
       }
 
       const topEvt = rep.recentEvents?.[0];
-      const topFaultVid = String(
-        topEvt?.vehicleId ||
-          (targetIds.length === 1 ? targetIds[0] : rep.vehicleRanking?.[0]?.vehicleId) ||
-          "",
-      );
-      const topFaultTime = String(topEvt?.发生时间 || topEvt?.occurredAt || `${rep.to} 12:00:00`);
-      const faultDay = /^\d{4}-\d{2}-\d{2}/.test(topFaultTime) ? topFaultTime.slice(0, 10) : rep.to;
-      const faultLabel = String(
-        topEvt?.故障码 || topEvt?.报警类型 || rep.faultCodes?.[0]?.faultCode || "最近运行窗口",
-      );
+      const topFaultVid = String(topEvt?.vehicleId || "");
+      const rawTime = String(topEvt?.报警开始时间 || topEvt?.开始时间 || topEvt?.occurredAt || "").replace(" ", "T");
+      const targetTs = Date.parse(rawTime && !/(?:Z|[+-]\d{2}:\d{2})$/i.test(rawTime) ? rawTime + "+08:00" : rawTime);
+      const topFaultTime = Number.isFinite(targetTs) ? beijingTime(targetTs) : "";
+      const faultLabel = String(topEvt?.原始故障码 || topEvt?.故障码 || topEvt?.报警类型 || "报警");
+      const eventId = typeof topEvt?._id === "string" ? topEvt._id : undefined;
+      const halfWindow = 10 * 60_000;
 
       const [prevRes, fleetRes, pbRes] = await Promise.allSettled([
         api<VehicleProfileReport>("/gbos2/reports/vehicle-profile/query", "POST", { page: 1, pageSize: 5, filters: scopeFilters }, signal),
@@ -644,11 +523,15 @@ export function VehicleVisualReportModal({
               signal,
             )
           : Promise.resolve(null),
-        topFaultVid
+        topFaultVid && Number.isFinite(targetTs)
           ? api<{ points?: Record<string, unknown>[] }>(
               "/gbos2/telemetry/playback",
               "POST",
-              { page: 1, pageSize: 120, filters: { vehicleId: topFaultVid, from: faultDay, to: faultDay } },
+              { page: 1, pageSize: 120, filters: {
+                vehicleId: topFaultVid,
+                from: new Date(targetTs - halfWindow).toISOString(),
+                to: new Date(targetTs + halfWindow).toISOString(),
+              } },
               signal,
             )
           : Promise.resolve(null),
@@ -684,7 +567,6 @@ export function VehicleVisualReportModal({
 
       if (pbRes.status === "fulfilled" && pbRes.value?.points?.length) {
         const rawPts = pbRes.value.points;
-        const targetTs = new Date(topFaultTime.replace(" ", "T")).getTime();
         let centerIdx = Math.floor(rawPts.length / 2);
         if (Number.isFinite(targetTs)) {
           let bestDiff = Infinity;
@@ -708,10 +590,11 @@ export function VehicleVisualReportModal({
           vehicleId: topFaultVid,
           plateNo: plate,
           faultTime: topFaultTime,
+          eventId,
           faultLabel,
           triggerIndex: relTrigger,
           points: slice.map(pt => ({
-            label: String(pt.recordedAt || pt.gpsTime || "").slice(11, 16) || "—",
+            label: beijingTime(String(pt.recordedAt || pt.gpsTime || "")).slice(11, 16) || "—",
             speed: Number(pt.speed ?? pt.车速 ?? 0),
             soc: pt.soc != null ? Number(pt.soc) : pt.剩余电量 != null ? Number(pt.剩余电量) : null,
           })),
@@ -799,7 +682,7 @@ export function VehicleVisualReportModal({
               : 0;
             result.dailyMileage = dailyMileage;
             result.dailySpeed = dailySpeed;
-            result.prediction = computeClientForecast(dailyMileage, targetTo);
+            result.prediction = undefined;
             result.summary = {
               ...result.summary,
               totalMileage,
@@ -942,15 +825,11 @@ export function VehicleVisualReportModal({
         : "授权车队深度图文体检与预测报告";
 
   const summary = report?.summary || {};
+  const observedDays = report?.prediction?.observedDays ?? 0;
   const prediction = report?.prediction;
-  const healthScore = summary.healthScore ?? 90;
+  const forecastAvailable = prediction?.status === "available";
+  const healthScore = (summary.totalPoints ?? 0) > 0 || (summary.totalAlarms ?? 0) > 0 ? summary.healthScore ?? null : null;
   const healthGrade = summary.healthGrade || "A";
-  const maxBucket = Math.max(1, ...(report?.speedBuckets || []).map(b => b.count));
-  const maxSpeedTrend = Math.max(20, ...(report?.dailySpeed || []).map(d => d.maxSpeed));
-  const hourly = report?.hourlyProfile || [];
-  const maxHourPoints = Math.max(1, ...hourly.map(h => h.points));
-  const maxHourAlarms = Math.max(1, ...hourly.map(h => h.alarms));
-
   const currentSystemFields =
     report?.subsystemAnalysis?.availableFields?.length
       ? report.subsystemAnalysis.availableFields
@@ -978,19 +857,19 @@ export function VehicleVisualReportModal({
     }
   }
 
-  const historySeries = (report?.dailyMileage || []).slice(-14);
-  const forecastSeries = prediction?.next7DaysMileage || [];
-  const combinedSeries = [
-    ...historySeries.map(d => ({ date: d.date, val: d.mileage, low: d.mileage, high: d.mileage, isPred: false })),
-    ...forecastSeries.map(d => ({
-      date: d.date,
-      val: d.predictedMileage,
-      low: d.lowerBound,
-      high: d.upperBound,
-      isPred: true,
-    })),
-  ];
-  const maxForecastVal = Math.max(10, ...combinedSeries.map(c => c.high));
+  async function exportPdf() {
+    if (!report || exportingPdf) return;
+    setExportingPdf(true);
+    setPdfError("");
+    try {
+      const blob = await buildReportPdf(report, title, insights);
+      downloadBlob(blob, `G-BOS-车辆报告-${report.from}-${report.to}.pdf`);
+    } catch {
+      setPdfError("PDF 生成失败，请重试。");
+    } finally {
+      setExportingPdf(false);
+    }
+  }
 
   function exportMarkdown() {
     if (!report) return;
@@ -1022,8 +901,8 @@ export function VehicleVisualReportModal({
     const lines = [
       `# ${title}`,
       `- 统计范围：${report.from} 至 ${report.to}（共 ${report.vehicleCount} 辆车）`,
-      `- 综合健康评分：**${healthScore} 分（${healthGrade} 级）**`,
-      `- 累计里程：${summary.totalMileage ?? 0} km | 预计未来 7 天：${prediction?.projected7DayTotal ?? 0} km | 30 天推算：${prediction?.projected30DayMileage ?? 0} km`,
+      `- 综合健康评分：**${healthScore ?? "—"} 分（${healthGrade} 级）**`,
+      `- 累计里程：${summary.totalMileage ?? 0} km | 预计未来 7 天：${prediction?.projected7DayTotal ?? "数据不足"} km`,
       `- 最高 / 行驶均速：${summary.maxSpeed ?? 0} / ${summary.movingAvgSpeed ?? summary.avgSpeed ?? 0} km/h | 怠速占比：${summary.idleRate ?? 0}%`,
       `- 百公里报警率：${summary.alarmsPer100Km ?? 0} 次/100km | 平均故障间隔里程 (MTBF)：${summary.mtbfKm ?? 0} km`,
       "",
@@ -1048,7 +927,7 @@ export function VehicleVisualReportModal({
           <div>
             <h2>{title}</h2>
             <p>
-              分文件夹多选车辆 · 子系统全信号/单信号变化透视 · 24h 工况 · 趋势预测 · RAG 专家诊断
+              分文件夹多选车辆 · 子系统全信号/单信号变化透视 · 24h 工况 · 趋势与故障分析
               {report?.dataSourceNote ? ` · ${report.dataSourceNote}` : ""}
             </p>
           </div>
@@ -1065,9 +944,9 @@ export function VehicleVisualReportModal({
               <FileText size={15} />
               <span>导出 MD</span>
             </button>
-            <button type="button" onClick={() => window.print()} disabled={!report}>
+            <button type="button" onClick={() => void exportPdf()} disabled={!report || exportingPdf || loading}>
               <Printer size={15} />
-              <span>打印 / PDF</span>
+              <span>{exportingPdf ? "正在生成 PDF…" : "下载 PDF"}</span>
             </button>
             <button type="button" className="ai-report-close" aria-label="关闭报告" onClick={onClose}>
               <X size={18} />
@@ -1191,8 +1070,20 @@ export function VehicleVisualReportModal({
 
         <div className="ai-report-body">
           {error && <div className="ai-report-error">{error}</div>}
+          {pdfError && <div role="alert" className="ai-report-error">{pdfError}</div>}
           {report && (
             <>
+              <section className="ai-report-findings" aria-label="报告重点">
+                <div>
+                  <h3>优先关注</h3>
+                  <p>{insights?.executiveSummary || (aiLoading ? "正在提炼报警与故障重点…" : report.highlights[0] || "当前暂无分析结论。")}</p>
+                </div>
+                <dl>
+                  <div><dt>有效定位</dt><dd>{(summary.totalPoints ?? 0).toLocaleString()} 点</dd></div>
+                  <div><dt>可比完整日期</dt><dd>{observedDays} 天</dd></div>
+                  <div><dt>待处置报警</dt><dd>{summary.unprocessedAlarms ?? 0} 条</dd></div>
+                </dl>
+              </section>
               <section className="ai-report-hero">
                 <div className="ai-health-gauge">
                   <svg viewBox="0 0 120 120">
@@ -1202,17 +1093,17 @@ export function VehicleVisualReportModal({
                       cy="60"
                       r="48"
                       fill="none"
-                      stroke={healthScore >= 85 ? "#176a56" : healthScore >= 70 ? "#d97706" : "#dc2626"}
+                      stroke={(healthScore ?? 0) >= 85 ? "#176a56" : (healthScore ?? 0) >= 70 ? "#d97706" : "#dc2626"}
                       strokeWidth="10"
                       strokeLinecap="round"
-                      strokeDasharray={`${(healthScore / 100) * 301.6} 301.6`}
+                      strokeDasharray={`${((healthScore ?? 0) / 100) * 301.6} 301.6`}
                       transform="rotate(-90 60 60)"
                     />
                     <text x="60" y="56" textAnchor="middle" fontSize="26" fontWeight="700" fill="#17202a">
-                      {healthScore}
+                      {healthScore ?? "—"}
                     </text>
                     <text x="60" y="76" textAnchor="middle" fontSize="11" fill="#65717e">
-                      健康评分 · {healthGrade}级
+                      健康评分 · {healthScore == null ? "数据不足" : healthGrade + "级"}
                     </text>
                   </svg>
                 </div>
@@ -1222,14 +1113,14 @@ export function VehicleVisualReportModal({
                     <Route size={18} />
                     <div>
                       <span>累计 / 日均里程</span>
-                      <strong>{Number(summary.totalMileage || 0).toLocaleString()} <small>km (日均 {prediction?.dailyAvgMileage ?? 0})</small></strong>
+                      <strong>{Number(summary.totalMileage || 0).toLocaleString()} <small>km (日均 {observedDays ? prediction?.dailyAvgMileage ?? "—" : "—"})</small></strong>
                     </div>
                   </article>
                   <article>
                     <TrendingUp size={18} />
                     <div>
                       <span>未来 7 天预测里程</span>
-                      <strong>{prediction?.projected7DayTotal ?? 0} <small>km · 趋势{prediction?.mileageTrendDirection || "平稳"}</small></strong>
+                      <strong>{forecastAvailable ? <>{prediction.projected7DayTotal} <small>km</small></> : "数据不足"}</strong>
                     </div>
                   </article>
                   <article>
@@ -1257,7 +1148,7 @@ export function VehicleVisualReportModal({
                     <ShieldAlert size={18} />
                     <div>
                       <span>MTBF / 风险研判</span>
-                      <strong>{summary.mtbfKm ?? 0} <small>km · {prediction?.riskLevel || "低风险"} (峰值 {prediction?.peakRiskHour || "—"})</small></strong>
+                      <strong>{summary.mtbfKm ?? 0} <small>km · {prediction?.riskLevel || "—"} (峰值 {prediction?.peakRiskHour || "—"})</small></strong>
                     </div>
                   </article>
                 </div>
@@ -1276,7 +1167,7 @@ export function VehicleVisualReportModal({
                         <article>
                           <span>健康评分 Δ</span>
                           <strong className={comparison.healthScoreDelta >= 0 ? "is-good" : "is-warn"}>
-                            {healthScore} ({comparison.healthScoreDelta >= 0 ? "+" : ""}{comparison.healthScoreDelta})
+                            {healthScore ?? "—"} ({comparison.healthScoreDelta >= 0 ? "+" : ""}{comparison.healthScoreDelta})
                           </strong>
                           <small>上期 {comparison.prevHealthScore} 分{comparison.fleetAvgScore != null ? ` · 车队均值 ${comparison.fleetAvgScore}` : ""}</small>
                         </article>
@@ -1311,39 +1202,41 @@ export function VehicleVisualReportModal({
                             type="button"
                             className="ai-drill-btn no-print"
                             onClick={() =>
-                              onAskAi(`请调用故障冻结帧工具排查 ${freezeMicro.plateNo} 在 ${freezeMicro.faultTime} 触发「${freezeMicro.faultLabel}」前后的跨子系统因果根因。`)
+                              onAskAi(freezeMicro.eventId
+                                ? `读取报警事件 ID ${freezeMicro.eventId} 的冻结帧，给出有数据支持的核查措施`
+                                : `查 ${freezeMicro.plateNo} 在 ${freezeMicro.faultTime} 前后的冻结帧，列出观察到的证据`)
                             }
                           >
                             <Bot size={12} /> 问 AI 冻结帧
                           </button>
                         )}
                       </div>
-                      <svg className="ai-speed-svg" viewBox="0 0 480 120" preserveAspectRatio="none">
-                        <line x1="20" y1="100" x2="465" y2="100" stroke="#dde4e1" strokeWidth="1" />
+                      <svg className="ai-speed-svg ai-report-mini-plot" viewBox="0 0 480 120" preserveAspectRatio="none">
+                        <line x1="20" y1="100" x2="465" y2="100" stroke={REPORT_CHART_COLOR.grid} strokeWidth="1" />
                         {(() => {
                           const maxSp = Math.max(20, ...freezeMicro.points.map(pt => pt.speed));
                           const ptsSpeed = freezeMicro.points
-                            .map((pt, i) => `${24 + (i / (freezeMicro.points.length - 1)) * 435},${98 - (pt.speed / maxSp) * 82}`)
+                            .map((pt, i) => `${24 + (i / Math.max(1, freezeMicro.points.length - 1)) * 435},${98 - (pt.speed / maxSp) * 82}`)
                             .join(" ");
                           const socPts = freezeMicro.points.some(p => p.soc != null)
                             ? freezeMicro.points
-                                .map((pt, i) => `${24 + (i / (freezeMicro.points.length - 1)) * 435},${98 - ((pt.soc ?? 0) / 100) * 82}`)
+                                .map((pt, i) => `${24 + (i / Math.max(1, freezeMicro.points.length - 1)) * 435},${98 - ((pt.soc ?? 0) / 100) * 82}`)
                                 .join(" ")
                             : "";
                           const tx = 24 + (freezeMicro.triggerIndex / Math.max(1, freezeMicro.points.length - 1)) * 435;
                           return (
                             <>
-                              <polyline fill="none" stroke="#176a56" strokeWidth="2.2" points={ptsSpeed} />
-                              {socPts && <polyline fill="none" stroke="#0284c7" strokeWidth="1.8" strokeDasharray="4 3" points={socPts} />}
-                              <line x1={tx} y1="12" x2={tx} y2="102" stroke="#dc2626" strokeWidth="1.8" strokeDasharray="3 3" />
-                              <text x={Math.min(410, Math.max(24, tx + 4))} y="20" fontSize="9.5" fill="#dc2626">触发时刻</text>
+                              <polyline fill="none" stroke={REPORT_CHART_COLOR.teal} strokeWidth="2.2" points={ptsSpeed} />
+                              {socPts && <polyline fill="none" stroke={REPORT_CHART_COLOR.violet} strokeWidth="1.8" strokeDasharray="4 3" points={socPts} />}
+                              <line x1={tx} y1="12" x2={tx} y2="102" stroke={REPORT_CHART_COLOR.coral} strokeWidth="1.8" strokeDasharray="3 3" />
+                              <text x={Math.min(410, Math.max(24, tx + 4))} y="20" fontSize="9.5" fill={REPORT_CHART_COLOR.coral}>触发时刻</text>
                             </>
                           );
                         })()}
                       </svg>
                       <div className="ai-series-legend">
-                        <span><i style={{ background: "#176a56" }} />车速(km/h)</span>
-                        <span><i style={{ background: "#0284c7" }} />SOC(%)</span>
+                        <span><i style={{ background: REPORT_CHART_COLOR.teal }} />车速(km/h)</span>
+                        <span><i style={{ background: REPORT_CHART_COLOR.violet }} />SOC(%)</span>
                         <span><i style={{ background: "#dc2626" }} />故障时间 ({freezeMicro.faultTime.slice(5, 19)})</span>
                       </div>
                     </div>
@@ -1359,18 +1252,18 @@ export function VehicleVisualReportModal({
                 onSelectField={handleSelectSignalField}
               />
 
-              {/* AI 深度诊断与预测建议 */}
+              {/* 诊断与处理建议 */}
               <section className="ai-expert-card">
                 <header>
                   <div>
                     <Brain size={17} />
-                    <h3>AI 深度诊断与预测建议</h3>
+                    <h3>诊断与处理建议</h3>
                     <span className="ai-mode-pill">
                       {aiLoading
                         ? "正在结合 RAG 协议推理…"
                         : insights?.mode === "llm-rag"
                           ? `LLM (${insights.modelUsed || "云端"}) + RAG${insights.cached ? " · 缓存" : ""}`
-                          : "预测模型 + Hybrid RAG"}
+                          : "数据规则与协议参考"}
                     </span>
                   </div>
                   <button
@@ -1387,27 +1280,32 @@ export function VehicleVisualReportModal({
                 {insights ? (
                   <div className="ai-expert-grid">
                     <div className="ai-expert-block">
-                      <h4>总体运行评估</h4>
-                      <p>{insights.executiveSummary}</p>
-                      <h4>未来 7 天预测与风险研判</h4>
+                      <h4>趋势判断</h4>
+                      {!forecastAvailable && prediction?.reason && <small>{prediction.reason}</small>}
                       <p>{insights.riskForecast}</p>
+                      {forecastAvailable && (
+                        <small>留出回测平均误差 {prediction.holdoutMaeKm} km · 每个预测跨度至少 {prediction.minCalibrationSamples} 个样本 · 区间目标覆盖 {(prediction.nominalCoverage ?? 0) * 100}%</small>
+                      )}
                     </div>
 
                     <div className="ai-expert-block">
-                      <h4>分级行动清单（P0 / P1 / P2 · 可直接联动）</h4>
+                      <h4>处理顺序</h4>
+                      {!insights.actionPlan.length && <p>当前没有待处置项。</p>}
                       <ul className="ai-action-plan">
                         {insights.actionPlan.map((item, idx) => (
                           <li key={idx}>
                             <span className={`ai-prio is-${item.priority.toLowerCase()}`}>{item.priority}</span>
                             <div className="ai-action-plan-main">
                               <strong>{item.target}：{item.action}</strong>
-                              <small>预期收益：{item.expectedImpact}</small>
+                              <small>核查目标：{item.expectedImpact}</small>
                               <div className="ai-inline-ops no-print">
                                 {onAskAi && (
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      onAskAi(`针对「${item.target}」的[${item.priority}]行动建议（${item.action}），请核查明细数据并按需要生成报警确认卡或排查方案。`)
+                                      onAskAi(item.eventId
+                                        ? `读取报警事件 ID ${item.eventId} 的冻结帧，给出有数据支持的核查措施`
+                                        : `针对「${item.target}」的[${item.priority}]行动建议（${item.action}），请核查明细数据。`)
                                     }
                                   >
                                     <Bot size={11} /> 问 AI 联动
@@ -1477,165 +1375,20 @@ export function VehicleVisualReportModal({
                 )}
               </section>
 
-              {/* 历史里程 + 未来 7 天预测复合曲线 & 24 小时分布 */}
-              <section className="ai-report-charts">
-                <div className="ai-chart-card">
-                  <h4>
-                    <TrendingUp size={15} />
-                    <span>历史里程与未来 7 天预测曲线（实线历史 / 虚线预测 / 阴影置信带）</span>
-                  </h4>
-                  {combinedSeries.length > 1 ? (
-                    <svg className="ai-speed-svg is-tall" viewBox="0 0 540 180" preserveAspectRatio="none">
-                      <line x1="28" y1="150" x2="520" y2="150" stroke="#dde4e1" strokeWidth="1" />
-                      {historySeries.length > 0 && forecastSeries.length > 0 && (
-                        <polygon
-                          fill="#0ea5e922"
-                          points={[
-                            ...combinedSeries.slice(Math.max(0, historySeries.length - 1)).map((pt, i) => {
-                              const idx = Math.max(0, historySeries.length - 1) + i;
-                              const x = 32 + (idx / Math.max(1, combinedSeries.length - 1)) * 480;
-                              const y = 146 - (pt.high / maxForecastVal) * 124;
-                              return `${x},${y}`;
-                            }),
-                            ...combinedSeries
-                              .slice(Math.max(0, historySeries.length - 1))
-                              .reverse()
-                              .map((pt, i, arr) => {
-                                const idx = Math.max(0, historySeries.length - 1) + (arr.length - 1 - i);
-                                const x = 32 + (idx / Math.max(1, combinedSeries.length - 1)) * 480;
-                                const y = 146 - (pt.low / maxForecastVal) * 124;
-                                return `${x},${y}`;
-                              }),
-                          ].join(" ")}
-                        />
-                      )}
-                      {historySeries.length > 1 && (
-                        <polyline
-                          fill="none"
-                          stroke="#176a56"
-                          strokeWidth="2.5"
-                          points={historySeries
-                            .map((pt, idx) => {
-                              const x = 32 + (idx / Math.max(1, combinedSeries.length - 1)) * 480;
-                              const y = 146 - (pt.mileage / maxForecastVal) * 124;
-                              return `${x},${y}`;
-                            })
-                            .join(" ")}
-                        />
-                      )}
-                      {forecastSeries.length > 0 && (
-                        <polyline
-                          fill="none"
-                          stroke="#0284c7"
-                          strokeWidth="2.2"
-                          strokeDasharray="5 4"
-                          points={combinedSeries
-                            .slice(Math.max(0, historySeries.length - 1))
-                            .map((pt, i) => {
-                              const idx = Math.max(0, historySeries.length - 1) + i;
-                              const x = 32 + (idx / Math.max(1, combinedSeries.length - 1)) * 480;
-                              const y = 146 - (pt.val / maxForecastVal) * 124;
-                              return `${x},${y}`;
-                            })
-                            .join(" ")}
-                        />
-                      )}
-                      {combinedSeries.map((pt, idx) => {
-                        const x = 32 + (idx / Math.max(1, combinedSeries.length - 1)) * 480;
-                        const y = 146 - (pt.val / maxForecastVal) * 124;
-                        return (
-                          <g key={pt.date + idx}>
-                            <circle cx={x} cy={y} r="3" fill={pt.isPred ? "#0284c7" : "#176a56"}>
-                              <title>{`${pt.date}${pt.isPred ? " (预测)" : ""}: ${pt.val} km`}</title>
-                            </circle>
-                            {(idx === 0 || idx === historySeries.length - 1 || idx === combinedSeries.length - 1 || idx % 4 === 0) && (
-                              <text x={x} y="168" fontSize="9.5" textAnchor="middle" fill="#65717e">
-                                {pt.date.slice(5)}
-                              </text>
-                            )}
-                          </g>
-                        );
-                      })}
-                    </svg>
-                  ) : (
-                    <p className="ai-chart-empty">当前窗口采样日期不足，请扩大日期范围（如近 7/30 天）以显示预测曲线</p>
-                  )}
-                </div>
+              {charts && (
+                <section className="ai-report-charts ai-report-plot-grid" aria-label="运营与报警图表">
+                  <ReportChartCard chart={charts.mileage} />
+                  <ReportChartCard chart={charts.speed} />
+                  <ReportChartCard chart={charts.hourlySamples} />
+                  <ReportChartCard chart={charts.hourlyAlarms} />
+                  <ReportChartCard chart={charts.dailyAlarms} />
+                  <ReportChartCard chart={charts.faults} />
+                  <ReportChartCard chart={charts.speedBuckets} />
+                  <ReportChartCard chart={charts.vehicleAlarms} />
+                </section>
+              )}
 
-                <div className="ai-chart-card">
-                  <h4>
-                    <Clock size={15} />
-                    <span>24 小时全天活跃度与报警分布（绿：车队采样 / 红：报警高发）</span>
-                  </h4>
-                  {hourly.length ? (
-                    <div className="ai-hourly-chart">
-                      {hourly.map(h => (
-                        <div
-                          key={h.hour}
-                          className="ai-hour-col"
-                          title={`${h.label} · 采样 ${h.points} 点 · 均速 ${h.avgSpeed} km/h · 报警 ${h.alarms} 次`}
-                        >
-                          <div className="ai-hour-bars">
-                            <span
-                              className="is-tele"
-                              style={{ height: `${h.points > 0 ? Math.max(6, (h.points / maxHourPoints) * 100) : 2}%` }}
-                            />
-                            {h.alarms > 0 && (
-                              <span
-                                className="is-alarm"
-                                style={{ height: `${Math.max(12, (h.alarms / maxHourAlarms) * 100)}%` }}
-                              />
-                            )}
-                          </div>
-                          <em>{h.hour % 3 === 0 ? String(h.hour).padStart(2, "0") : ""}</em>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="ai-chart-empty">当前时段暂无 24 小时分时采样分布</p>
-                  )}
-                </div>
-              </section>
-
-              {/* 速度分布 + 单车健康排行 */}
-              <section className="ai-report-charts">
-                <div className="ai-chart-card">
-                  <h4>速度区间分布 & 每日车速趋势</h4>
-                  <div className="ai-bucket-list">
-                    {report.speedBuckets.map(b => (
-                      <div key={b.label} className="ai-bucket-row">
-                        <span>{b.label}</span>
-                        <div>
-                          <i style={{ width: `${b.count > 0 ? Math.max(4, (b.count / maxBucket) * 100) : 0}%` }} />
-                        </div>
-                        <strong>{b.count}</strong>
-                      </div>
-                    ))}
-                  </div>
-                  {report.dailySpeed.length > 1 && (
-                    <svg className="ai-speed-svg" viewBox="0 0 480 120" preserveAspectRatio="none">
-                      <line x1="20" y1="100" x2="465" y2="100" stroke="#d5dde2" strokeWidth="1" />
-                      <polyline
-                        fill="none"
-                        stroke="#176a56"
-                        strokeWidth="2.2"
-                        points={report.dailySpeed
-                          .map((d, i) => `${24 + (i / (report.dailySpeed.length - 1)) * 435},${98 - (d.maxSpeed / maxSpeedTrend) * 84}`)
-                          .join(" ")}
-                      />
-                      <polyline
-                        fill="none"
-                        stroke="#3b82f6"
-                        strokeWidth="1.8"
-                        strokeDasharray="4 3"
-                        points={report.dailySpeed
-                          .map((d, i) => `${24 + (i / (report.dailySpeed.length - 1)) * 435},${98 - (d.avgSpeed / maxSpeedTrend) * 84}`)
-                          .join(" ")}
-                      />
-                    </svg>
-                  )}
-                </div>
-
+              <section>
                 <div className="ai-chart-card">
                   <h4>单车健康度评分排行（点击可单车透视）</h4>
                   {report.vehicleRanking && report.vehicleRanking.length > 0 ? (

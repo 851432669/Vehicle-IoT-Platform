@@ -9,7 +9,7 @@ import {
   type ToolPolicyMeta,
 } from "@/lib/ai-action-policy";
 import { SUBSYSTEM_OPTIONS, analyzeSubsystemRows } from "@/components/sites/gbos/subsystem-analyzer";
-import { searchKnowledge, searchKnowledgeHybrid, type KnowledgeCategory, type KnowledgeHit } from "./rag";
+import { findMaintenanceSop, type MaintenanceSopScope, searchKnowledge, searchKnowledgeHybrid, type KnowledgeCategory, type KnowledgeHit } from "./rag";
 
 export { TOOL_POLICY_META, canUseTool, hasPermission, isSelfMonitorPreferenceWrite };
 export type { ActionPermissionTier, ToolPolicyMeta };
@@ -39,6 +39,7 @@ export interface AgentInlineWidget {
   path?: string;
   from?: string;
   to?: string;
+  eventId?: string;
   metrics?: { label: string; value: string }[];
   askPrompt?: string;
 }
@@ -240,16 +241,28 @@ export async function toolSearchVehicles(
   };
 }
 
+/** 单车问题按授权目录中的完整标识匹配，自动联想仅用于展示候选。 */
+export async function resolveVehicleIdentifier(ctx: ToolContext, value: string) {
+  if (!hasPermission(ctx.identity, "gbos2:monitor:read") && !hasPermission(ctx.identity, "gbos2:asset:read")) {
+    return { error: "当前账号无车辆目录查看权限。" };
+  }
+  const matches = await callGbosBackend<{ id: string; name: string }[]>(
+    ctx, "POST", "/gbos2/monitor/vehicles/resolve", { identifier: value },
+  );
+  if (matches.length > 1) return { error: `「${value}」匹配到多辆车，请用 VIN、终端号或唯一车辆 ID 指定。` };
+  return matches[0] || { error: `未在当前授权车辆中精确匹配「${value}」，请核对车牌、VIN 或终端号。` };
+}
+
 /** 生成单车或车队图文体检报告数据（聚合里程、速度分布与高频故障码）。 */
 export async function toolGetVehicleProfileReport(
   ctx: ToolContext,
   args: { vehicleId?: string; vehicleName?: string; from?: string; to?: string },
 ): Promise<ToolExecutionResult> {
   let vehicleId = (args.vehicleId || "").trim();
-  if (!vehicleId && args.vehicleName) {
-    const found = await toolSearchVehicles(ctx, { keyword: args.vehicleName, limit: 1 });
-    const rows = (found.data as { vehicles: { id: string }[] }).vehicles;
-    if (rows.length > 0) vehicleId = rows[0].id;
+  if (!vehicleId && args.vehicleName?.trim()) {
+    const resolved = await resolveVehicleIdentifier(ctx, args.vehicleName);
+    if ("error" in resolved) return { tool: "get_vehicle_profile_report", summary: resolved.error, data: {} };
+    vehicleId = resolved.id;
   }
 
   const from = args.from || beijingDate(-6);
@@ -294,16 +307,52 @@ export async function toolGetVehicleProfileReport(
   };
 }
 
+/** 无时区的业务时间统一按北京时间解释。 */
+export function parseBeijingTimestamp(value: string) {
+  const time = value.trim().replace(" ", "T");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time)) return NaN;
+  return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(time) ? time : time + "+08:00");
+}
+
+function displayBeijingTimestamp(epoch: number) {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "medium",
+  }).format(epoch);
+}
+
+export function faultEventEvidence(row: Record<string, unknown>) {
+  const time = parseBeijingTimestamp(String(row.报警开始时间 || row.startedAt || ""));
+  return {
+    eventId: String(row._id || row.id || ""),
+    vehicleId: String(row.vehicleId || ""),
+    plateNo: String(row.车辆 || row.vehicleId || ""),
+    code: String(row.原始故障码 || row.故障码 || ""),
+    type: String(row.报警类型 || ""),
+    level: row.报警等级 ?? null,
+    status: String(row.处理状态 || "未记录"),
+    occurredAt: Number.isFinite(time) ? displayBeijingTimestamp(time) : "",
+  };
+}
+
 /** 查询报警与故障码记录明细。 */
 export async function toolQueryFaultAlarms(
   ctx: ToolContext,
-  args: { vehicleId?: string; faultOnly?: boolean; from?: string; to?: string; limit?: number },
+  args: { vehicleId?: string; vehicleName?: string; faultOnly?: boolean; faultCode?: string; level?: number; unprocessed?: boolean; includeRepeatGroups?: boolean; from?: string; to?: string; limit?: number },
 ): Promise<ToolExecutionResult> {
   const from = args.from || beijingDate(-6);
   const to = args.to || beijingDate(0);
   const filters: Record<string, string> = { from, to };
   if (args.vehicleId) filters.vehicleId = args.vehicleId;
+  else if (args.vehicleName?.trim()) {
+    const resolved = await resolveVehicleIdentifier(ctx, args.vehicleName);
+    if ("error" in resolved) return { tool: "query_fault_alarms", summary: resolved.error, data: { rows: [], evidence: [] } };
+    filters.vehicleId = resolved.id;
+  }
   if (args.faultOnly) filters.faultOnly = "true";
+  if (args.faultCode?.trim()) filters.faultCode = args.faultCode.trim();
+  if (args.level != null && [0, 1, 2, 3].includes(args.level)) filters.报警等级 = String(args.level);
+  if (args.unprocessed) filters.处理状态 = "未处理";
+  if (args.includeRepeatGroups) filters.includeRepeatGroups = "true";
 
   const page = await callGbosBackend<{
     total: number;
@@ -318,11 +367,33 @@ export async function toolQueryFaultAlarms(
   const targetPath = args.faultOnly ? "/base/fault/FaultQuery" : "/base/Irregular";
   const targetLabel = args.faultOnly ? "打开新能源故障查询" : "打开报警管理";
 
+  const rows = (page.rows || []).slice(0, 10);
+  const evidence = rows.map(faultEventEvidence);
+  const groups = page.summary?.repeatGroups;
+  const repeatNote = Array.isArray(groups) ? groups.length
+    ? ` 按车辆和故障码统计，以下为重复报码最多的 ${groups.length} 组。`
+    : " 同一车辆同一故障码未达到重复两次。" : "";
   return {
     tool: "query_fault_alarms",
-    summary: `${from} 至 ${to} 共检索到 ${page.total} 条${args.faultOnly ? "故障" : "报警/故障"}记录。`,
-    data: { total: page.total, summary: page.summary || {}, rows: (page.rows || []).slice(0, 10) },
+    summary: `${from} 至 ${to} 共检索到 ${page.total} 条${args.faultOnly ? "故障" : "报警/故障"}记录。${repeatNote}`,
+    data: { total: page.total, summary: page.summary || {}, rows, evidence, filters, timeZone: "Asia/Shanghai" },
     actions: [{ type: "navigate", label: targetLabel, path: targetPath }],
+    widgets: evidence.slice(0, 3).map(event => ({
+      kind: "risk_strip",
+      title: `${event.plateNo} · ${event.type || "报警"}`,
+      subtitle: event.occurredAt ? `${event.occurredAt}（北京时间）` : undefined,
+      badge: event.status,
+      vehicleId: event.vehicleId,
+      plateNo: event.plateNo,
+      path: targetPath,
+      eventId: event.eventId,
+      metrics: [
+        { label: "等级", value: event.level == null ? "未记录" : String(event.level) },
+        { label: "故障码", value: event.code || "无报码" },
+        { label: "事件 ID", value: event.eventId },
+      ],
+      askPrompt: event.eventId ? `读取报警事件 ID ${event.eventId} 的冻结帧，给出有数据支持的核查措施` : undefined,
+    })),
   };
 }
 
@@ -361,8 +432,23 @@ export async function toolGetTelemetryPlayback(
 /** 检索 Hybrid RAG 知识库（结合 BM25 + 语义扩展 + 可选云端 Embedding 向量重排 + 用户上传文档）。 */
 export async function toolSearchKnowledge(
   ctx: ToolContext,
-  args: { query: string; category?: KnowledgeCategory | "all"; limit?: number },
+  args: { query: string; category?: KnowledgeCategory | "all"; limit?: number; sopScope?: MaintenanceSopScope },
 ): Promise<ToolExecutionResult> {
+  if (args.sopScope) {
+    const scope = args.sopScope;
+    const complete = [scope.vehicleModel, scope.protocolVersion, scope.subsystem, scope.faultCode]
+      .every(value => typeof value === "string" && value.trim());
+    const hits = complete ? findMaintenanceSop(String(ctx.identity.user.tenantId), scope).slice(0, 8) : [];
+    return {
+      tool: "search_knowledge",
+      summary: !complete ? "查维修 SOP 需要完整车型、协议版本、子系统和故障码。"
+        : hits.length ? "已找到当前租户内适用范围完全匹配的维修 SOP，请核对引用来源和版本。"
+        : "当前知识库没有完全匹配的维修 SOP。可以先查看原始报警和触发窗口，有对应手册后再确认维修措施。",
+      data: hits.map(hit => ({ title: hit.doc.title, source: hit.doc.source, content: hit.doc.content })),
+      citations: hits,
+    };
+  }
+
   const hits = await searchKnowledgeHybrid(args.query, {
     category: args.category || "all",
     limit: args.limit ?? 5,
@@ -411,7 +497,9 @@ export function toolNavigateWorkspace(ctx: ToolContext, args: { query: string })
     tenantId: String(ctx.identity.user.tenantId),
   }).filter(hit => hit.doc.path && canOpenPage(level, hit.doc.path));
 
-  const actions: AgentAction[] = hits.slice(0, 3).map(hit => ({
+  const exact = hits.find(hit => args.query.includes(hit.doc.title.replace(/^功能页面：/, "")));
+  const references = exact ? [exact] : hits.slice(0, 3);
+  const actions: AgentAction[] = references.map(hit => ({
     type: "navigate",
     label: hit.doc.title.replace(/^功能页面：/, "打开 "),
     path: hit.doc.path,
@@ -420,10 +508,11 @@ export function toolNavigateWorkspace(ctx: ToolContext, args: { query: string })
   return {
     tool: "navigate_workspace",
     summary: actions.length
-      ? `已匹配到 ${actions.length} 个有权限的功能页面：${actions.map(a => a.label).join("、")}。`
+      ? `可从以下入口查看：${references.map(hit => hit.doc.title.replace(/^功能页面：/, "")).join("、")}。打开后按车辆和时间筛选。`
       : "未找到你有权限打开的匹配菜单页面。",
     data: { matched: actions },
     actions,
+    citations: references,
   };
 }
 
@@ -460,10 +549,10 @@ export async function toolInspectSubsystemSignals(
   },
 ): Promise<ToolExecutionResult> {
   let vehicleId = (args.vehicleId || "").trim();
-  if (!vehicleId && args.vehicleName) {
-    const found = await toolSearchVehicles(ctx, { keyword: args.vehicleName, limit: 1 });
-    const rows = (found.data as { vehicles: { id: string }[] }).vehicles;
-    if (rows.length > 0) vehicleId = rows[0].id;
+  if (!vehicleId && args.vehicleName?.trim()) {
+    const resolved = await resolveVehicleIdentifier(ctx, args.vehicleName);
+    if ("error" in resolved) return { tool: "inspect_subsystem_signals", summary: resolved.error, data: {} };
+    vehicleId = resolved.id;
   }
 
   const sub = resolveSubsystemPath(args.subsystem);
@@ -538,10 +627,10 @@ export async function toolProposeAlarmHandling(
   }
 
   let vehicleId = (args.vehicleId || "").trim();
-  if (!vehicleId && args.vehicleName) {
-    const found = await toolSearchVehicles(ctx, { keyword: args.vehicleName, limit: 1 });
-    const rows = (found.data as { vehicles: { id: string }[] }).vehicles;
-    if (rows.length > 0) vehicleId = rows[0].id;
+  if (!vehicleId && args.vehicleName?.trim()) {
+    const resolved = await resolveVehicleIdentifier(ctx, args.vehicleName);
+    if ("error" in resolved) return { tool: "propose_alarm_handling", summary: resolved.error, data: {} };
+    vehicleId = resolved.id;
   }
 
   const page = await callGbosBackend<{ rows: Record<string, unknown>[] }>(ctx, "POST", "/gbos2/events/query", {
@@ -644,10 +733,10 @@ export async function toolProposeBatchAlarmHandling(
   }
 
   let vehicleId = (args.vehicleId || "").trim();
-  if (!vehicleId && args.vehicleName) {
-    const found = await toolSearchVehicles(ctx, { keyword: args.vehicleName, limit: 1 });
-    const rows = (found.data as { vehicles: { id: string }[] }).vehicles;
-    if (rows.length > 0) vehicleId = rows[0].id;
+  if (!vehicleId && args.vehicleName?.trim()) {
+    const resolved = await resolveVehicleIdentifier(ctx, args.vehicleName);
+    if ("error" in resolved) return { tool: "propose_batch_alarm_handling", summary: resolved.error, data: {} };
+    vehicleId = resolved.id;
   }
 
   const page = await callGbosBackend<{ rows: Record<string, unknown>[] }>(ctx, "POST", "/gbos2/events/query", {
@@ -742,50 +831,54 @@ export async function toolProposeBatchAlarmHandling(
 /** 故障冻结帧（Freeze Frame）跨子系统关联：同步拉取故障时间前后 VCU + 动力电池 + 驱动电机 + 热管理 采样对齐排查根因。 */
 export async function toolCorrelateFaultFreezeFrame(
   ctx: ToolContext,
-  args: { vehicleId?: string; vehicleName?: string; faultTime?: string; windowMinutes?: number },
+  args: { eventId?: string; vehicleId?: string; vehicleName?: string; faultTime?: string; windowMinutes?: number },
 ): Promise<ToolExecutionResult> {
+  const tool = "correlate_fault_freeze_frame";
   let vehicleId = (args.vehicleId || "").trim();
   let plateNo = (args.vehicleName || "").trim();
   if (!vehicleId && plateNo) {
-    const found = await toolSearchVehicles(ctx, { keyword: plateNo, limit: 1 });
-    const rows = (found.data as { vehicles: { id: string; name: string }[] }).vehicles;
-    if (rows.length > 0) {
-      vehicleId = rows[0].id;
-      plateNo = rows[0].name;
-    }
-  }
-  if (!vehicleId) {
-    const fleet = await toolSearchVehicles(ctx, { limit: 1 });
-    const rows = (fleet.data as { vehicles: { id: string; name: string }[] }).vehicles;
-    if (rows.length > 0) {
-      vehicleId = rows[0].id;
-      plateNo = rows[0].name;
-    }
-  }
-  if (!vehicleId) {
-    return { tool: "correlate_fault_freeze_frame", summary: "当前权限内无可用车辆", data: {} };
+    const resolved = await resolveVehicleIdentifier(ctx, plateNo);
+    if ("error" in resolved) return { tool, summary: resolved.error, data: {} };
+    vehicleId = resolved.id;
+    plateNo = resolved.name;
   }
 
+  let event: Record<string, unknown> | undefined;
   let targetTime = (args.faultTime || "").trim();
-  let triggerFaultInfo = "";
-  if (!targetTime) {
-    const ev = await callGbosBackend<{ rows: Record<string, unknown>[] }>(ctx, "POST", "/gbos2/events/query", {
-      page: 1,
-      pageSize: 5,
-      filters: { vehicleId, faultOnly: "true", from: beijingDate(-29), to: beijingDate(0) },
-    }).catch(() => ({ rows: [] as Record<string, unknown>[] }));
-    const first = ev.rows?.[0];
-    if (first) {
-      targetTime = String(first.报警开始时间 || first.startedAt || first.数据时间 || "");
-      triggerFaultInfo = `${String(first.报警类型 || "故障")} ${first.故障码 ? `(${first.故障码})` : ""}`;
+  if (args.eventId?.trim()) {
+    event = await callGbosBackend<Record<string, unknown>>(
+      ctx, "GET", `/gbos2/events/${encodeURIComponent(args.eventId.trim())}`,
+    );
+    const eventVehicleId = String(event.vehicleId || "");
+    if (!eventVehicleId || (vehicleId && eventVehicleId !== vehicleId)) {
+      return { tool, summary: "报警事件与指定车辆不一致。请核对报警事件 ID 和车辆。", data: {} };
     }
+    vehicleId = eventVehicleId;
   }
-
-  const targetDate = /^\d{4}-\d{2}-\d{2}/.test(targetTime) ? targetTime.slice(0, 10) : beijingDate(-6);
-  const from = /^\d{4}-\d{2}-\d{2}/.test(targetTime) ? targetDate : beijingDate(-29);
-  const to = /^\d{4}-\d{2}-\d{2}/.test(targetTime) ? targetDate : beijingDate(0);
-  const windowMs = Math.min(Math.max(args.windowMinutes ?? 10, 2), 60) * 60_000;
-  const targetTs = targetTime ? Date.parse(targetTime.replace(" ", "T")) : NaN;
+  if (!vehicleId) return { tool, summary: "请指定车辆、报警事件 ID，或先在监控页选择车辆。", data: {} };
+  if (!event && !targetTime) {
+    const page = await callGbosBackend<{ rows: Record<string, unknown>[] }>(ctx, "POST", "/gbos2/events/query", {
+      page: 1, pageSize: 1,
+      filters: { vehicleId, faultOnly: "true", from: beijingDate(-29), to: beijingDate(0) },
+    });
+    event = page.rows?.[0];
+    if (!event) return { tool, summary: "指定车辆近 30 天未查到带报码的事件，请指定实际触发时间或报警事件 ID。", data: {} };
+  }
+  if (event) {
+    targetTime = String(event.报警开始时间 || event.startedAt || "");
+    plateNo = String(event.车辆 || plateNo);
+  }
+  const targetTs = parseBeijingTimestamp(targetTime);
+  if (!Number.isFinite(targetTs)) {
+    return { tool, summary: "缺少可定位的触发时刻，请提供北京时间到分钟或报警事件 ID。", data: {} };
+  }
+  const requestedMinutes = Number(args.windowMinutes ?? 10);
+  const windowMs = Math.min(Math.max(Number.isFinite(requestedMinutes) ? requestedMinutes : 10, 2), 60) * 60_000;
+  const from = new Date(targetTs - windowMs).toISOString();
+  const to = new Date(targetTs + windowMs).toISOString();
+  const evidence = event ? faultEventEvidence(event) : undefined;
+  const triggerFaultInfo = evidence ? [evidence.type, evidence.code].filter(Boolean).join(" · ") : "";
+  const displayTime = displayBeijingTimestamp(targetTs);
 
   const subsystems = [
     { path: "vehicleControlUnit", label: "整车控制器(VCU)" },
@@ -796,26 +889,30 @@ export async function toolCorrelateFaultFreezeFrame(
 
   const snapshots = await Promise.all(
     subsystems.map(async sub => {
-      const page = await callGbosBackend<{ rows: Record<string, unknown>[] }>(
-        ctx,
-        "POST",
-        `/gbos2/telemetry/signals/${sub.path}/query`,
-        { page: 1, pageSize: 80, filters: { vehicleId, from, to } },
-      ).catch(() => ({ rows: [] as Record<string, unknown>[] }));
-
-      let rows = page.rows || [];
-      if (Number.isFinite(targetTs) && rows.length > 0) {
-        const near = rows.filter(r => {
-          const ts = Date.parse(String(r.数据时间 || "").replace(" ", "T"));
-          return Number.isFinite(ts) && Math.abs(ts - targetTs) <= windowMs;
-        });
-        if (near.length > 0) rows = near;
+      let page;
+      try {
+        page = await callGbosBackend<{ total?: number; rows: Record<string, unknown>[] }>(
+          ctx, "POST", `/gbos2/telemetry/signals/${sub.path}/query`,
+          { page: 1, pageSize: 200, filters: { vehicleId, from, to } },
+        );
+      } catch (error) {
+        return {
+          subsystem: sub.label, sampleCount: 0, state: "unavailable",
+          error: error instanceof Error ? error.message : "查询失败",
+          activeFaults: [], topTrends: [], topStates: [],
+        };
       }
+      const rows = (page.rows || []).filter(row => {
+        const stamp = parseBeijingTimestamp(String(row.数据时间 || ""));
+        return stamp >= targetTs - windowMs && stamp < targetTs + windowMs;
+      });
 
       const analyzed = analyzeSubsystemRows(rows, sub.path);
       return {
         subsystem: sub.label,
         sampleCount: analyzed.sampleCount,
+        state: !rows.length ? "empty" : Number(page.total || 0) > rows.length ? "partial" : "available",
+        total: page.total ?? rows.length,
         activeFaults: (analyzed.faultCodeSignals || [])
           .filter(f => f.faultSamples > 0)
           .slice(0, 4)
@@ -842,19 +939,23 @@ export async function toolCorrelateFaultFreezeFrame(
   );
 
   const hitSystems = snapshots.filter(s => s.sampleCount > 0);
+  const sourceCoverage = snapshots.map(sub => `${sub.subsystem} ${sub.state === "unavailable"
+    ? "查询失败" : sub.state === "empty" ? "窗口无采样" : `${sub.sampleCount} 点${sub.state === "partial" ? "（部分）" : ""}`}`).join("，");
   const allFaults = hitSystems.flatMap(s => s.activeFaults).slice(0, 3);
   const freezeWidget: AgentInlineWidget = {
     kind: "freeze_strip",
     title: `冻结帧关联：${plateNo || vehicleId}`,
-    subtitle: `${targetTime || `${from}~${to}`}${triggerFaultInfo ? ` · ${triggerFaultInfo}` : ""}`,
+    subtitle: `${displayTime}（北京时间）${triggerFaultInfo ? ` · ${triggerFaultInfo}` : ""}`,
     badge: `${hitSystems.length}/4 子系统命中`,
     vehicleId,
     plateNo: plateNo || vehicleId,
     from,
     to,
     path: "/history/playline",
+    eventId: evidence?.eventId,
     metrics: [
-      { label: "异常故障码", value: allFaults.length ? allFaults.map(f => f.code || f.field).join(", ") : "无异常码" },
+      { label: "窗口报码", value: allFaults.length ? allFaults.map(f => f.code || f.field).join(", ") : hitSystems.length ? "已查样本未见异常码" : "窗口无可用证据" },
+      ...(evidence?.eventId ? [{ label: "事件 ID", value: evidence.eventId }] : []),
       ...hitSystems.slice(0, 2).map(s => ({
         label: s.subsystem,
         value: s.topTrends[0] ? `${s.topTrends[0].field} ${s.topTrends[0].first}→${s.topTrends[0].last}` : `${s.sampleCount} 采样`,
@@ -864,17 +965,19 @@ export async function toolCorrelateFaultFreezeFrame(
   };
   return {
     tool: "correlate_fault_freeze_frame",
-    summary: `已为「${plateNo || vehicleId}」关联冻结帧（参考时间：${targetTime || `${from}~${to}`}${triggerFaultInfo ? `，触发：${triggerFaultInfo}` : ""}），命中 ${hitSystems.length}/4 个核心子系统。`,
+    summary: `「${plateNo || vehicleId}」在北京时间 ${displayTime} 前后各 ${windowMs / 60_000} 分钟，${sourceCoverage}。`,
     data: {
       vehicleId,
       plateNo: plateNo || vehicleId,
-      referenceTime: targetTime || `${from}~${to}`,
-      triggerFault: triggerFaultInfo || "自动对齐最近采样窗口",
+      referenceTime: displayTime,
+      triggerFault: triggerFaultInfo || "用户指定触发时间",
+      evidence,
+      window: { from, to, timeZone: "Asia/Shanghai" },
       subsystems: snapshots,
     },
     widgets: [freezeWidget],
     actions: [
-      { type: "open_report", label: "打开多车/子系统深度图文报告", vehicleId, from, to },
+      { type: "open_report", label: "打开该车图文报告", vehicleId, from: displayBeijingTimestamp(Date.parse(from)).slice(0, 10), to: displayBeijingTimestamp(Date.parse(to)).slice(0, 10) },
       { type: "focus_vehicle", label: `定位车辆 ${plateNo || vehicleId}`, vehicleId, plateNo: plateNo || vehicleId, path: "/index" },
       { type: "navigate", label: "前往历史轨迹回放", path: "/history/playline" },
     ],
@@ -1111,15 +1214,10 @@ async function resolveTargetVehicle(
 ): Promise<{ id: string; name: string; raw?: Record<string, unknown> } | null> {
   const cleanId = (vehicleId || "").trim();
   const cleanName = (vehicleName || "").trim();
-  const res = await toolSearchVehicles(ctx, { keyword: cleanId || cleanName, limit: 8 });
-  const rows = ((res.data as { vehicles?: { id: string; name: string }[] })?.vehicles || []);
-  if (cleanId) {
-    const exact = rows.find(v => v.id === cleanId) || rows[0];
-    if (exact) return { id: exact.id, name: exact.name };
-    return { id: cleanId, name: cleanName || cleanId };
-  }
-  if (rows.length > 0) return { id: rows[0].id, name: rows[0].name };
-  return null;
+  if (cleanId) return { id: cleanId, name: cleanName || cleanId };
+  if (!cleanName) return null;
+  const target = await resolveVehicleIdentifier(ctx, cleanName);
+  return "error" in target ? null : target;
 }
 
 function makeDiff(field: string, beforeVal: unknown, afterVal: unknown): ActionDiffItem {

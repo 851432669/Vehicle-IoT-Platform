@@ -1,5 +1,7 @@
 "use client";
 
+import { REPORT_CHART_COLOR } from "./report-charts";
+
 import { AlertTriangle, BookOpen, Cpu, TrendingUp } from "lucide-react";
 import {
   SUBSYSTEM_OPTIONS,
@@ -19,7 +21,7 @@ interface Props {
   onSelectField: (field: string) => void;
 }
 
-const SERIES_COLORS = ["#176a56", "#0284c7", "#d97706", "#7c3aed", "#dc2626", "#0f766e"];
+const SERIES_COLORS = [REPORT_CHART_COLOR.teal, REPORT_CHART_COLOR.violet, REPORT_CHART_COLOR.coral, "#f3cc78", "#7dbbfb", "#f49bc9"];
 
 function formatValueMapHint(valueMap?: Record<string, string>, maxItems = 4): string {
   if (!valueMap) return "";
@@ -200,12 +202,12 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
                   </span>
                 ))}
               </div>
-              <svg className="ai-speed-svg is-tall" viewBox="0 0 680 170" preserveAspectRatio="none">
-                <line x1="38" y1="145" x2="660" y2="145" stroke="#dde4e1" strokeWidth="1" />
-                <text x="4" y="24" fontSize="10" fill="#65717e">
+              <svg className="ai-speed-svg is-tall ai-report-mini-plot" viewBox="0 0 680 170" preserveAspectRatio="none">
+                <line x1="38" y1="145" x2="660" y2="145" stroke={REPORT_CHART_COLOR.grid} strokeWidth="1" />
+                <text x="4" y="24" fontSize="10" fill={REPORT_CHART_COLOR.muted}>
                   {maxVal.toFixed(1)}
                 </text>
-                <text x="4" y="146" fontSize="10" fill="#65717e">
+                <text x="4" y="146" fontSize="10" fill={REPORT_CHART_COLOR.muted}>
                   {minVal.toFixed(1)}
                 </text>
                 {vehicleSeries.map(([vid, s], idx) => {

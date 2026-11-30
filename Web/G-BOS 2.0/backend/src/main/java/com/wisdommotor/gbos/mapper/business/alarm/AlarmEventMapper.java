@@ -93,14 +93,26 @@ public class AlarmEventMapper {
                         .addValue("limit", limit)
                         .addValue("offset", offset);
         return jdbc.queryForList(
-                "SELECT"
-                    + " a.*,d.event_type,d.event_level,d.speed,d.description,d.source,d.risk,d.fault_code,v.plate_no"
-                    + " FROM gb2_alarm a LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND"
-                    + " d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id LEFT JOIN gb2_vehicle v ON"
-                    + " v.id=a.vehicle_id AND v.tenant_id=a.tenant_id AND v.dept_id=a.dept_id"
+                eventColumns()
                         + where()
                         + " ORDER BY a.started_at DESC,a.id LIMIT :limit OFFSET :offset",
                 args);
+    }
+
+    /** 直接定位归属当前租户和组织的报警，避免按日期分页猜测事件。 */
+    public Map<String, Object> detail(String tenant, Long dept, String id) {
+        return jdbc.queryForList(
+                        eventColumns() + " WHERE a.tenant_id=:tenant AND a.dept_id=:dept AND a.id=:id",
+                        new MapSqlParameterSource("tenant", tenant).addValue("dept", dept).addValue("id", id))
+                .stream().findFirst().orElse(null);
+    }
+
+    private String eventColumns() {
+        return "SELECT"
+                    + " a.*,d.event_type,d.event_level,d.speed,d.description,d.source,d.risk,d.fault_code,v.plate_no"
+                    + " FROM gb2_alarm a LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND"
+                    + " d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id LEFT JOIN gb2_vehicle v ON"
+                    + " v.id=a.vehicle_id AND v.tenant_id=a.tenant_id AND v.dept_id=a.dept_id";
     }
 
     /** 总数与数据共用条件，缺扩展资料的历史报警仍可查询。 */
@@ -127,6 +139,21 @@ public class AlarmEventMapper {
     }
 
     /** 筛选语义集中定义，不能把五种处置状态压成两种。 */
+    /** 按车辆和原始故障码汇总重复事件，使用与报警页相同的权限及筛选条件。 */
+    public List<Map<String, Object>> repeatedFaults(String tenant, Long dept, Map<String, String> filters,
+                                                     Instant from, Instant to) {
+        return jdbc.queryForList(
+                "SELECT a.vehicle_id,v.plate_no,d.fault_code,count(*) AS occurrences,MAX(a.started_at) AS latest_at"
+                        + " FROM gb2_alarm a JOIN gb2_alarm_detail d ON d.id=a.id AND"
+                        + " d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id LEFT JOIN gb2_vehicle v ON"
+                        + " v.id=a.vehicle_id AND v.tenant_id=a.tenant_id AND v.dept_id=a.dept_id"
+                        + where()
+                        + " AND d.fault_code IS NOT NULL AND d.fault_code<>''"
+                        + " GROUP BY a.vehicle_id,v.plate_no,d.fault_code HAVING COUNT(*)>=2"
+                        + " ORDER BY occurrences DESC,latest_at DESC,a.vehicle_id,d.fault_code LIMIT 10",
+                args(tenant, dept, filters, from, to));
+    }
+
     private String where() {
         return " WHERE a.tenant_id=:tenant AND a.dept_id=:dept AND a.started_at>=:from AND"
                 + " a.started_at<:to AND (:vehicle='' OR a.vehicle_id=:vehicle) AND (:type='' OR"
@@ -134,6 +161,7 @@ public class AlarmEventMapper {
                 + " AND (:handle='' OR a.handle_state=:handle) AND (:source='' OR"
                 + " d.source=:source) AND (:method='' OR a.handling_method=:method) AND"
                 + " TIMESTAMPDIFF(SECOND,a.started_at,COALESCE(a.ended_at,:now))>=:minSeconds"
+                + " AND (:faultCode='' OR d.fault_code=:faultCode)"
                 + " AND (:faultOnly=false OR (d.fault_code IS NOT NULL AND d.fault_code<>''))";
     }
 
@@ -181,6 +209,7 @@ public class AlarmEventMapper {
                 .addValue("handle", handle)
                 .addValue("level", level)
                 .addValue("source", filters.getOrDefault("报警来源", ""))
+                .addValue("faultCode", filters.getOrDefault("faultCode", ""))
                 .addValue("faultOnly", filters.getOrDefault("faultOnly", "false").equals("true"));
     }
     /** 汇总授权车辆区间内的故障码频次排行与累计持续时长。 */

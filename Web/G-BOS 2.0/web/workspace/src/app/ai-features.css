@@ -123,12 +123,6 @@ tr.is-focused-row { background: var(--v-selected); }
 .ai-diag-list article p { margin: 0; font-size: 12px; color: var(--v-text); }
 .ai-diag-list article em { font-style: normal; font-size: 11px; color: var(--v-accent); }
 
-.ai-hourly-chart { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; height: 165px; padding-top: 10px; align-items: end; }
-.ai-hour-col { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.ai-hour-bars { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 1px; }
-.ai-hour-bars span.is-tele { width: 55%; background: var(--v-accent); border-radius: 2px 2px 0 0; opacity: 0.85; }
-.ai-hour-bars span.is-alarm { width: 45%; background: #dc2626; border-radius: 2px 2px 0 0; }
-.ai-hour-col em { font-style: normal; font-size: 9.5px; color: var(--v-muted); height: 12px; }
 .ai-speed-svg.is-tall { height: 175px; }
 .ai-score-pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; }
 .ai-score-pill.grade-a { background: #e8f3ee; color: #176a56; }
@@ -339,7 +333,7 @@ tr.is-focused-row { background: var(--v-selected); }
 .ai-msg-citations li p { margin: 3px 0 0; color: var(--v-muted); font-size: 11px; line-height: 1.45; }
 
 .ai-drawer-input { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--v-line); background: var(--v-surface); }
-.ai-drawer-input input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--v-line); border-radius: 8px; font-size: 13px; background: var(--v-surface); color: var(--v-text); }
+.ai-drawer-input textarea { flex: 1; min-width: 0; min-height: 48px; resize: vertical; max-height: 130px; padding: 8px 12px; font-family: inherit; line-height: 1.4; border: 1px solid var(--v-line); border-radius: 8px; font-size: 13px; background: var(--v-surface); color: var(--v-text); }
 .ai-drawer-input button.primary { width: 42px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 
 .spin { animation: ai-spin 1s linear infinite; }
@@ -478,3 +472,43 @@ tr.is-focused-row { background: var(--v-selected); }
   .vd-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vd-two-col { grid-template-columns: 1fr; }
 }
+
+
+.ai-report-findings { display: flex; align-items: start; flex-wrap: wrap; justify-content: space-between; gap: 16px; margin-bottom: 14px; padding: 18px 20px; border: 1px solid #b9d8ce; border-left: 4px solid #176a56; border-radius: 10px; background: #edf7f3; color: #163a32; }
+.ai-report-findings > div { flex: 1 1 340px; }
+.ai-report-findings h3 { margin: 0 0 6px; font-size: 16px; }
+.ai-report-findings p { margin: 0; line-height: 1.55; }
+.ai-report-findings dl { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.ai-report-findings dl div { min-width: 85px; padding: 6px 10px; background: #fff; border-radius: 6px; }
+.ai-report-findings dt { font-size: 12px; color: #4a655d; }
+.ai-report-findings dd { margin: 3px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ai-drawer-input { align-items: end; }
+.ai-drawer-prompts:empty { display: none; }
+
+
+.ai-report-plot-grid { margin-bottom: 14px; }
+.ai-report-plot {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  background: #201e28;
+  border-radius: 11px;
+}
+.ai-report-plot canvas { display: block; width: 100%; height: 250px; }
+.ai-report-plot canvas:focus-visible { outline: 2px solid #bca8ff; outline-offset: -3px; border-radius: 11px; }
+.ai-report-plot-readout {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 4px 14px 9px;
+  color: #c5bfd1;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ai-report-plot-readout strong { color: #f1edf6; }
+.ai-report-plot-readout span { display: inline-flex; align-items: center; gap: 5px; }
+.ai-report-plot-readout i { width: 7px; height: 7px; border-radius: 50%; }
+.ai-report-mini-plot { background: #201e28; border: 1px solid #3c3748; border-radius: 11px; }

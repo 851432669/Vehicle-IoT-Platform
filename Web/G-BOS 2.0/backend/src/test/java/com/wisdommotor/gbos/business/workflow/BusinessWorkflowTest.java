@@ -129,6 +129,7 @@ public class BusinessWorkflowTest {
     @Autowired AlarmEventService events;
     @Autowired AlarmService alarm;
     @Autowired FleetService fleet;
+    @Autowired FleetMapper fleetMapper;
     @Autowired SignalService signals;
     private final RequestIdentity a = new RequestIdentity("a", 1L, 11L),
             b = new RequestIdentity("b", 1L, 22L);
@@ -781,6 +782,22 @@ public class BusinessWorkflowTest {
                         .get("_id"));
     }
 
+    /** 精确标识解析按组织查询，终端必须与车辆存在有效绑定。 */
+    @Test
+    void resolvesOnlyExactAuthorizedVehicleIdentifiers() {
+        String id = vehicle();
+        String plate = fleet.detail(a, id).plateNo();
+        String terminalNo = "EXACT-" + UUID.randomUUID();
+        String terminal = fleet.createTerminal(a, new CreateTerminalBo(terminalNo, "DBC")).id();
+        fleet.bind(a, new BindTerminalBo(id, terminal, START));
+        assertEquals(id, fleetMapper.resolveIdentifier(a.tenantId(), a.deptId(),
+                plate.toLowerCase(java.util.Locale.ROOT), START.plusSeconds(1)).getFirst().id());
+        assertEquals(id, fleetMapper.resolveIdentifier(a.tenantId(), a.deptId(),
+                terminalNo.toLowerCase(java.util.Locale.ROOT), START.plusSeconds(1)).getFirst().id());
+        assertTrue(fleetMapper.resolveIdentifier(a.tenantId(), a.deptId(), "exact-", START.plusSeconds(1)).isEmpty());
+        assertTrue(fleetMapper.resolveIdentifier(b.tenantId(), b.deptId(), id, START.plusSeconds(1)).isEmpty());
+    }
+
     /** 命令目标必须有实际生效的终端绑定。 */
     private String boundVehicle() {
         String vehicle = vehicle();
@@ -930,7 +947,7 @@ public class BusinessWorkflowTest {
                                 false,
                                 "SIMULATION",
                                 Map.of())));
-        events.ingest(
+        var profileAlarmId = events.ingest(
                 a,
                 new AlarmEventBo(
                         "vp-fault-1",
@@ -944,6 +961,12 @@ public class BusinessWorkflowTest {
                         "SIMULATION",
                         "高",
                         "00044"));
+        assertEquals(vehicle, events.detail(a, profileAlarmId).get("vehicleId"));
+        assertThrows(BusinessFault.class, () -> events.detail(b, profileAlarmId));
+        assertEquals(1, events.query(a, query(Map.of("vehicleId", vehicle, "faultCode", "00044"))).rows().size());
+        assertTrue(events.query(a, query(Map.of("vehicleId", vehicle, "faultCode", "00045"))).rows().isEmpty());
+        var repeats = query(Map.of("vehicleId", vehicle, "includeRepeatGroups", "true"));
+        assertEquals(List.of(), events.query(a, repeats).summary().get("repeatGroups"));
 
         var profile = reports.vehicleProfile(a, query(Map.of("vehicleId", vehicle)));
         var summary = (Map<String, Object>) profile.get("summary");
@@ -958,7 +981,8 @@ public class BusinessWorkflowTest {
         assertEquals(24, ((List<?>) profile.get("hourlyProfile")).size());
         assertEquals(1, ((List<?>) profile.get("vehicleRanking")).size());
         var prediction = (Map<String, Object>) profile.get("prediction");
-        assertEquals(7, ((List<?>) prediction.get("next7DaysMileage")).size());
+        assertEquals("insufficient", prediction.get("status"));
+        assertEquals(0, ((List<?>) prediction.get("next7DaysMileage")).size());
         assertTrue(((Number) summary.get("healthScore")).intValue() > 0);
 
         String secondVehicle = vehicle();
@@ -1026,5 +1050,12 @@ public class BusinessWorkflowTest {
         assertEquals(0, ((Number) isolated.get("vehicleCount")).intValue());
         var isolatedSummary = (Map<String, Object>) isolated.get("summary");
         assertEquals(0L, ((Number) isolatedSummary.get("totalPoints")).longValue());
+        events.ingest(a, new AlarmEventBo("vp-fault-2", vehicle, START.plusSeconds(120), START.plusSeconds(150),
+                "驱动电机故障", 2, 0.0, "同码再次触发", "SIMULATION", "高", "00044"));
+        var repeated = (List<Map<String, Object>>) events.query(a, repeats).summary().get("repeatGroups");
+        assertEquals(1, repeated.size());
+        assertEquals("00044", repeated.getFirst().get("faultCode"));
+        assertEquals(2L, ((Number) repeated.getFirst().get("occurrences")).longValue());
+        assertEquals(List.of(), events.query(b, repeats).summary().get("repeatGroups"));
     }
 }

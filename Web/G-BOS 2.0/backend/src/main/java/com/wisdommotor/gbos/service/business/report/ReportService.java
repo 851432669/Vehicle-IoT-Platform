@@ -229,6 +229,8 @@ public class ReportService {
         }
         List<String> ids = List.copyOf(vehicles.keySet());
         var dailyMileage = new TreeMap<LocalDate, BigDecimal>();
+        var observedVehicles = new TreeMap<LocalDate, Integer>();
+        var receivedVehicles = new TreeMap<LocalDate, Integer>();
         var mileageRows = telemetryMapper.mileageTrend(who.tenantId(), who.deptId(), ids, window.from(), window.to());
         for (var row : mileageRows) {
             var asset = vehicles.get(row.vehicleId());
@@ -238,6 +240,11 @@ public class ReportService {
                             ? row.gpsMileage()
                             : row.dashboardMileage();
             dailyMileage.merge(row.businessDate(), delta == null ? BigDecimal.ZERO : delta, BigDecimal::add);
+            receivedVehicles.merge(row.businessDate(), 1, Integer::sum);
+            boolean gps = "GPS里程".equals(asset.get("里程方案"));
+            if (gps ? row.gpsObserved() : row.dashboardObserved()) {
+                observedVehicles.merge(row.businessDate(), 1, Integer::sum);
+            }
         }
         double totalMileage =
                 dailyMileage.values().stream()
@@ -378,14 +385,30 @@ public class ReportService {
                                                 "alarms", asLong(row.get("alarms")),
                                                 "faults", asLong(row.get("faults"))))
                         .toList();
-        var prediction =
-                buildForecast(
-                        dailyMileageList,
-                        dailyAlarmsList,
-                        hourlyProfile,
-                        vehicleRanking,
-                        summary,
-                        window.to().minusSeconds(1).atZone(ZONE).toLocalDate());
+        LocalDate firstDate = window.from().atZone(ZONE).toLocalDate();
+        LocalDate anchor = window.to().minusNanos(1).atZone(ZONE).toLocalDate();
+        LocalDate today = LocalDate.now(ZONE);
+        LocalDate completedThrough = anchor;
+        if (!anchor.isBefore(today)) completedThrough = today.minusDays(1);
+        else if (window.to().isBefore(anchor.plusDays(1).atStartOfDay(ZONE).toInstant()))
+            completedThrough = anchor.minusDays(1);
+
+        var comparableDays = new TreeMap<LocalDate, Double>();
+        var mileageCoverage = new ArrayList<Map<String, Object>>();
+        for (LocalDate day = firstDate; !day.isAfter(anchor); day = day.plusDays(1)) {
+            int observed = observedVehicles.getOrDefault(day, 0);
+            boolean fullDate = !day.isAfter(completedThrough)
+                    && !day.atStartOfDay(ZONE).toInstant().isBefore(window.from());
+            String status = !fullDate ? "incomplete" : observed == 0 ? "missing"
+                    : observed < ids.size() ? "partial" : "observed";
+            mileageCoverage.add(Map.of("date", day.toString(), "status", status,
+                    "vehiclesWithMileage", observed, "vehiclesWithTelemetry", receivedVehicles.getOrDefault(day, 0),
+                    "vehiclesInScope", ids.size()));
+            if (status.equals("observed")) comparableDays.put(day, dailyMileage.get(day).doubleValue());
+        }
+        var prediction = buildForecast(comparableDays, completedThrough, anchor,
+                dailyAlarmsList, hourlyProfile, vehicleRanking, summary);
+        profile.put("mileageCoverage", mileageCoverage);
 
         profile.put("summary", summary);
         profile.put("dailyMileage", dailyMileageList);
@@ -711,58 +734,13 @@ public class ReportService {
     }
 
     private Map<String, Object> buildForecast(
-            List<Map<String, Object>> dailyMileage,
+            NavigableMap<LocalDate, Double> comparableDays,
+            LocalDate completedThrough,
+            LocalDate anchorDate,
             List<Map<String, Object>> dailyAlarms,
             List<Map<String, Object>> hourlyProfile,
             List<Map<String, Object>> vehicleRanking,
-            Map<String, Object> summary,
-            LocalDate anchorDate) {
-        int n = dailyMileage.size();
-        double[] values = new double[n];
-        for (int i = 0; i < n; i++) values[i] = asDouble(dailyMileage.get(i).get("mileage"));
-
-        double mean = 0;
-        for (double v : values) mean += v;
-        mean = n > 0 ? mean / n : 0.0;
-
-        double slope = 0.0;
-        double intercept = mean;
-        if (n >= 2) {
-            double sumX = 0, sumY = 0, sumXX = 0, sumXY = 0;
-            for (int i = 0; i < n; i++) {
-                sumX += i;
-                sumY += values[i];
-                sumXX += i * (double) i;
-                sumXY += i * values[i];
-            }
-            double denom = n * sumXX - sumX * sumX;
-            if (denom > 0) {
-                slope = (n * sumXY - sumX * sumY) / denom;
-                intercept = (sumY - slope * sumX) / n;
-            }
-        }
-        double variance = 0;
-        for (double v : values) variance += (v - mean) * (v - mean);
-        double stdDev = n > 1 ? Math.sqrt(variance / (n - 1)) : mean * 0.15;
-
-        List<Map<String, Object>> next7 = new ArrayList<>(7);
-        double projected7 = 0.0;
-        for (int step = 1; step <= 7; step++) {
-            double pred = Math.max(0.0, intercept + slope * (n - 1 + step));
-            double band = Math.max(pred * 0.12, stdDev * (1.0 + step * 0.08));
-            double val = round2(pred);
-            projected7 += val;
-            next7.add(
-                    Map.of(
-                            "date", anchorDate.plusDays(step).toString(),
-                            "predictedMileage", val,
-                            "lowerBound", round2(Math.max(0.0, val - band)),
-                            "upperBound", round2(val + band)));
-        }
-
-        double projected30 = round2((projected7 / 7.0) * 30.0);
-        String trendDirection = slope > Math.max(1.0, mean * 0.04) ? "上升" : slope < -Math.max(1.0, mean * 0.04) ? "下降" : "平稳";
-
+            Map<String, Object> summary) {
         double alarmTrendDeltaPct = 0.0;
         if (dailyAlarms.size() >= 2) {
             int mid = dailyAlarms.size() / 2;
@@ -788,14 +766,11 @@ public class ReportService {
                         .toList();
 
         Map<String, Object> forecast = new LinkedHashMap<>();
-        forecast.put("next7DaysMileage", next7);
-        forecast.put("projected7DayTotal", round2(projected7));
-        forecast.put("projected30DayMileage", projected30);
-        forecast.put("dailyAvgMileage", round2(mean));
-        forecast.put("mileageSlopePerDay", round2(slope));
-        forecast.put("mileageTrendDirection", trendDirection);
+        forecast.putAll(MileageForecast.evaluate(comparableDays, completedThrough, anchorDate));
+        forecast.put("dailyAvgMileage", round2(comparableDays.values().stream()
+                .mapToDouble(Double::doubleValue).average().orElse(0)));
         forecast.put("alarmTrendDeltaPct", alarmTrendDeltaPct);
-        forecast.put("peakRiskHour", String.valueOf(peakHourRow.get("label")));
+        forecast.put("peakRiskHour", asLong(peakHourRow.get("alarms")) > 0 ? peakHourRow.get("label") : "—");
         forecast.put("peakRiskHourAlarms", asLong(peakHourRow.get("alarms")));
         forecast.put("riskLevel", riskLevel);
         forecast.put("highRiskVehicles", highRiskVehicles);

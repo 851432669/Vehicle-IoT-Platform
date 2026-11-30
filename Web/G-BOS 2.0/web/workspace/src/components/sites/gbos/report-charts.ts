@@ -1,0 +1,237 @@
+import type { VehicleProfileReport } from "./VehicleVisualReportModal";
+
+export const REPORT_CHART_COLOR = {
+  coral: "#ff826e",
+  violet: "#bca8ff",
+  teal: "#70d6c3",
+  text: "#f1edf6",
+  muted: "#aaa4b7",
+  panel: "#201e28",
+  border: "#3c3748",
+  grid: "#393443",
+};
+
+const C = REPORT_CHART_COLOR;
+const FONT = "system-ui, 'Microsoft YaHei', 'PingFang SC', sans-serif";
+const fmt = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
+
+export interface ReportChart {
+  title: string;
+  unit: string;
+  labels: string[];
+  kind: "line" | "bar";
+  series: {
+    name: string;
+    color: string;
+    values: (number | null)[];
+    dashed?: boolean;
+    range?: (readonly [number, number] | null)[];
+  }[];
+}
+
+const DAYS_MS = 86_400_000;
+
+/** 日轴保留空缺日期，连续曲线只连接实际相邻的观测点。 */
+function calendarLabels(from: string, to: string, includeForecast = false) {
+  const start = Date.parse(from);
+  const end = Date.parse(to);
+  const count = Math.round((end - start) / DAYS_MS) + 1;
+  return Array.from({ length: count > 0 && count <= 31 ? count + (includeForecast ? 7 : 0) : 0 },
+    (_, index) => new Date(start + index * DAYS_MS).toISOString().slice(0, 10));
+}
+
+export function reportCharts(report: VehicleProfileReport) {
+  const forecast = report.prediction?.status === "available" ? report.prediction.next7DaysMileage || [] : [];
+  const dayLabels = calendarLabels(report.from, report.to);
+  const trendLabels = calendarLabels(report.from, report.to, forecast.length > 0);
+  const coverage = new Map((report.mileageCoverage || []).map(day => [day.date, day.vehiclesWithMileage]));
+  const history = new Map(report.dailyMileage.filter(day => coverage.get(day.date) !== 0)
+    .map(day => [day.date, day.mileage]));
+  const predicted = new Map(forecast.map(day => [day.date, day]));
+  const speeds = new Map(report.dailySpeed.map(day => [day.date, day]));
+  const alarms = new Map((report.dailyAlarms || []).map(day => [day.date, day]));
+  const hours = report.hourlyProfile || [];
+  const vehicles = [...(report.vehicleRanking || [])].filter(vehicle => vehicle.alarms > 0)
+    .sort((a, b) => b.alarms - a.alarms).slice(0, 8);
+  const faults = report.faultCodes.slice(0, 8);
+  return {
+    mileage: {
+      title: "每日里程", unit: "km", kind: "line", labels: trendLabels,
+      series: [
+        { name: "实测", color: C.coral, values: trendLabels.map(day => history.get(day) ?? null) },
+        ...(forecast.length ? [{
+          name: "预测及区间", color: C.violet, dashed: true,
+          values: trendLabels.map(day => predicted.get(day)?.predictedMileage ?? (day === report.to ? history.get(day) ?? null : null)),
+          range: trendLabels.map(day => {
+            const point = predicted.get(day);
+            return point ? [point.lowerBound, point.upperBound] as const : null;
+          }),
+        }] : []),
+      ],
+    },
+    speed: {
+      title: "每日车速", unit: "km/h", kind: "line", labels: dayLabels,
+      series: [
+        { name: "最高车速", color: C.coral, values: dayLabels.map(day => speeds.get(day)?.maxSpeed ?? null) },
+        { name: "平均车速", color: C.teal, values: dayLabels.map(day => speeds.get(day)?.avgSpeed ?? null) },
+      ],
+    },
+    dailyAlarms: {
+      title: "每日报警与故障", unit: "条", kind: "bar", labels: alarms.size ? dayLabels : [],
+      series: [
+        { name: "报警", color: C.coral, values: dayLabels.map(day => alarms.get(day)?.alarms ?? 0) },
+        { name: "故障", color: C.violet, values: dayLabels.map(day => alarms.get(day)?.faults ?? 0) },
+      ],
+    },
+    hourlySamples: {
+      title: "分时定位采样", unit: "点", kind: "bar", labels: hours.map(hour => hour.label),
+      series: [{ name: "定位", color: C.teal, values: hours.map(hour => hour.points) }],
+    },
+    hourlyAlarms: {
+      title: "分时报警", unit: "条", kind: "bar", labels: hours.map(hour => hour.label),
+      series: [{ name: "报警", color: C.coral, values: hours.map(hour => hour.alarms) }],
+    },
+    speedBuckets: {
+      title: "车速区间", unit: "点", kind: "bar", labels: report.speedBuckets.map(bucket => bucket.label),
+      series: [{ name: "定位", color: C.violet, values: report.speedBuckets.map(bucket => bucket.count) }],
+    },
+    vehicleAlarms: {
+      title: "报警最多的车辆", unit: "条", kind: "bar", labels: vehicles.map(vehicle => vehicle.plateNo),
+      series: [{ name: "报警", color: C.coral, values: vehicles.map(vehicle => vehicle.alarms) }],
+    },
+    faults: {
+      title: "高频故障码", unit: "次", kind: "bar", labels: faults.map(fault => fault.faultCode),
+      series: [{ name: "故障", color: C.coral, values: faults.map(fault => fault.occurrences) }],
+    },
+  } satisfies Record<string, ReportChart>;
+}
+
+function paintText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, maxWidth?: number) {
+  ctx.font = `${size}px ${FONT}`;
+  ctx.fillStyle = color;
+  if (maxWidth == null) ctx.fillText(text, x, y);
+  else ctx.fillText(text, x, y, maxWidth);
+}
+
+/** 网页与导出共用刻度、线型、颜色和数值语义。 */
+export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportChart, x: number, y: number, w: number, h: number, active = -1, zoom = 1) {
+  const left = 56 * zoom;
+  const right = w - 20 * zoom;
+  const top = 72 * zoom;
+  const bottom = h - 34 * zoom;
+  const length = chart.labels.length;
+  const slot = (right - left) / Math.max(1, length);
+  const center = (index: number) => left + (index + 0.5) * slot;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = C.panel;
+  ctx.strokeStyle = C.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(0.5, 0.5, w - 1, h - 1, 11 * zoom);
+  ctx.fill();
+  ctx.stroke();
+  paintText(ctx, chart.title, 16 * zoom, 26 * zoom, 16 * zoom, C.text, w - 32 * zoom);
+  let legendX = 16 * zoom;
+  for (const series of chart.series) {
+    ctx.fillStyle = series.color;
+    ctx.beginPath();
+    ctx.roundRect(legendX, 43 * zoom, 11 * zoom, 3 * zoom, 1.5 * zoom);
+    ctx.fill();
+    paintText(ctx, series.name, legendX + 16 * zoom, 48 * zoom, 11 * zoom, C.muted);
+    legendX += 27 * zoom + ctx.measureText(series.name).width;
+  }
+  ctx.textAlign = "right";
+  paintText(ctx, chart.unit, right, 48 * zoom, 11 * zoom, C.muted);
+  ctx.textAlign = "left";
+  const values = chart.series.flatMap(series => [...series.values, ...(series.range || []).flatMap(band => band || [])])
+    .filter((value): value is number => value != null && Number.isFinite(value));
+  if (!length || !values.length) {
+    paintText(ctx, "当前范围暂无记录", 16 * zoom, (top + bottom) / 2, 13 * zoom, C.muted);
+    ctx.restore();
+    return;
+  }
+  const min = Math.min(0, ...values);
+  const max = Math.max(0, ...values);
+  const targetStep = Math.max((max - min) / 3, values.every(Number.isInteger) ? 1 : 0.01);
+  const magnitude = 10 ** Math.floor(Math.log10(targetStep));
+  const step = ([1, 2, 2.5, 5, 10].find(n => n * magnitude >= targetStep) ?? 10) * magnitude;
+  const floor = Math.floor(min / step) * step;
+  const ceiling = Math.max(Math.ceil(max / step) * step, floor + 3 * step);
+  const yPos = (value: number) => bottom - (value - floor) / (ceiling - floor) * (bottom - top);
+  for (let i = 0; i <= Math.round((ceiling - floor) / step); i++) {
+    const value = floor + i * step;
+    const tick = yPos(value);
+    ctx.strokeStyle = C.grid;
+    ctx.beginPath();
+    ctx.moveTo(left, tick);
+    ctx.lineTo(right, tick);
+    ctx.stroke();
+    ctx.textAlign = "right";
+    paintText(ctx, fmt.format(value), left - 8 * zoom, tick + 4 * zoom, 10 * zoom, C.muted, left - 12 * zoom);
+  }
+  ctx.textAlign = "center";
+  const labelEvery = Math.ceil(length / Math.max(2, Math.floor((right - left) / (62 * zoom))));
+  chart.labels.forEach((label, index) => {
+    if (index % labelEvery !== 0 && (index !== length - 1 || (index - 1) % labelEvery === 0)) return;
+    const short = /^\d{4}-\d{2}-\d{2}$/.test(label) ? label.slice(5) : label;
+    paintText(ctx, short, center(index), bottom + 18 * zoom, 10 * zoom, C.muted, Math.max(slot, 45 * zoom) * labelEvery - 5 * zoom);
+  });
+  if (active >= 0 && active < length) {
+    ctx.fillStyle = "#ffffff0e";
+    ctx.fillRect(left + active * slot, top, slot, bottom - top);
+  }
+  for (const [seriesIndex, series] of chart.series.entries()) {
+    const valid = (value: number | null): value is number => value != null && Number.isFinite(value);
+    if (chart.kind === "bar") {
+      const width = Math.min(34 * zoom, slot * 0.68 / chart.series.length);
+      for (const [index, value] of series.values.entries()) {
+        if (!valid(value) || value === 0) continue;
+        const leftBar = center(index) + (seriesIndex - chart.series.length / 2) * width;
+        const height = Math.abs(yPos(0) - yPos(value));
+        const barTop = Math.min(yPos(0), yPos(value));
+        const radius = Math.min(4 * zoom, width * 0.36, height);
+        const fill = ctx.createLinearGradient(0, barTop, 0, barTop + height);
+        fill.addColorStop(0, series.color);
+        fill.addColorStop(1, `${series.color}82`);
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.roundRect(leftBar, barTop, width * 0.84, height, [radius, radius, 0, 0]);
+        ctx.fill();
+      }
+      continue;
+    }
+    const band = (series.range || []).flatMap((value, index) => value?.every(Number.isFinite) ? [{ value, index }] : []);
+    if (band.length > 1) {
+      ctx.fillStyle = `${series.color}2c`;
+      ctx.beginPath();
+      for (const point of band) ctx.lineTo(center(point.index), yPos(point.value[1]));
+      for (const point of band.toReversed()) ctx.lineTo(center(point.index), yPos(point.value[0]));
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = series.color;
+    ctx.lineWidth = 2 * zoom;
+    ctx.lineJoin = "round";
+    ctx.setLineDash(series.dashed ? [5 * zoom, 4 * zoom] : []);
+    ctx.beginPath();
+    let previous = false;
+    for (const [index, value] of series.values.entries()) {
+      if (valid(value)) {
+        if (previous) ctx.lineTo(center(index), yPos(value));
+        else ctx.moveTo(center(index), yPos(value));
+      }
+      previous = valid(value);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = series.color;
+    for (const [index, value] of series.values.entries()) {
+      if (!valid(value)) continue;
+      ctx.beginPath();
+      ctx.arc(center(index), yPos(value), (index === active ? 4.5 : 2.4) * zoom, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}

@@ -33,6 +33,8 @@ import {
   XCircle,
 } from "lucide-react";
 import type { VehicleProfileReport } from "./VehicleVisualReportModal";
+import { api } from "./business-api";
+import { beijingTime } from "./beijing-time";
 import type {
   AiSessionMeta,
   SessionWorkingContext,
@@ -126,15 +128,61 @@ const WELCOME_MESSAGE: ChatMessage = {
   id: "welcome",
   role: "assistant",
   content:
-    "你好！我是 **G-BOS 交互式 AI Agent**（已启用你本人权限内的**两档可交互变更**）：\n- **第一档 · 免确认直改**：个人车辆收藏与分组（如“把 SIM-GLOBAL-047 收藏并分到华东组”）、监控刷新间隔/底图切换，说完即刻生效且支持一键撤销\n- **第二档 · 预览 Diff 后确认执行**：报警闭环处置、平台/报警/提醒规则调整、电子围栏编辑、车辆档案修正、维保登记、实车远程指令下发（先展示变更前后对比卡，你点确认才安全写库）\n- **全车队智能诊断**：风险巡检晨报、故障冻结帧跨子系统因果排查、图文体检报告及 Hybrid RAG 协议检索",
+    "可以查车辆、报警和协议。先说车辆或时间范围，也可以直接问某个页面怎么找。",
 };
 
 const QUICK_PROMPTS = [
-  "生成今日车队风险巡检晨报",
-  "把当前监控定位刷新改成15秒",
-  "查一下近期维保到期、百公里能耗与充电记录",
-  "分析当前车辆故障冻结帧（跨子系统因果排查）",
+  { label: "今日车队风险", prompt: "生成今日车队风险巡检晨报，先列需处理项" },
+  { label: "查询待处置报警", prompt: "查询近7天待处理报警，说明时间范围和涉及车辆" },
+  { label: "车辆维保到期", prompt: "查询近期维保到期车辆，按到期时间排序" },
+  { label: "找整车控制器历史", prompt: "如何查看整车控制器历史数据？请给出入口和来源" },
 ];
+
+const TOOL_LABELS: Record<string, string> = {
+  navigate_workspace: "匹配页面入口",
+  search_vehicles: "查找车辆",
+  search_knowledge: "检索知识库",
+  inspect_subsystem_signals: "读取子系统信号",
+  query_fault_alarms: "查询报警",
+  correlate_fault_freeze_frame: "核查故障冻结帧",
+  get_vehicle_profile_report: "读取车辆报告",
+  get_telemetry_playback: "查询历史轨迹",
+  generate_daily_risk_brief: "汇总车队风险",
+  context_memory: "加载会话范围",
+  auto_compact: "整理会话",
+};
+
+function AlarmEvidenceDetails({ eventId }: { eventId: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!expanded) return;
+    const abort = new AbortController();
+    api<Record<string, unknown>>(`/gbos2/events/${encodeURIComponent(eventId)}`, "GET", undefined, abort.signal)
+      .then(row => setDetail(row))
+      .catch(error => {
+        if (!abort.signal.aborted) setError(error instanceof Error ? error.message : "读取原始报警失败");
+      });
+    return () => abort.abort();
+  }, [expanded, eventId]);
+  return (
+    <details className="ai-msg-citations" onToggle={event => {
+      if (event.currentTarget.open && !expanded) setExpanded(true);
+    }}>
+      <summary><BookOpen size={13} /><span>查看原始报警</span></summary>
+      {detail ? (
+        <ul>
+          <li>
+            <strong>{String(detail.车辆 || detail.vehicleId || "车辆")} · {String(detail.报警类型 || "报警")}</strong>
+            <small>{beijingTime(String(detail.报警开始时间 || ""))} · {String(detail.报警来源 || "来源未记录")}</small>
+            <p>{String(detail.报警描述 || detail.故障描述 || "暂无报警描述")}</p>
+          </li>
+        </ul>
+      ) : <ul><li>{error || "读取报警记录中…"}</li></ul>}
+    </details>
+  );
+}
 
 const ALARM_STATE_LABELS: Record<AlarmTargetState, string> = {
   PROCESSING: "处理中",
@@ -1239,7 +1287,7 @@ export function AiAssistantDrawer({
                 <h2>AI 智能助手</h2>
                 <small>
                   <Cpu size={12} />
-                  <span>{meta ? `${meta.mode} · 知识库 ${meta.knowledgeCount} 条` : "自带 API + Hybrid RAG"}</span>
+                  <span>{meta ? `知识库 ${meta.knowledgeCount} 条` : "车辆查询与知识库"}</span>
                 </small>
               </div>
             </div>
@@ -1517,7 +1565,7 @@ export function AiAssistantDrawer({
               <input
                 value={kbTitle}
                 onChange={e => setKbTitle(e.target.value)}
-                placeholder="文档标题（例如：高压急断排查 SOP）"
+                placeholder="文档标题（SOP｜车型｜协议版本｜子系统｜故障码）"
               />
               <label className="ai-kb-file-btn">
                 <Upload size={12} />
@@ -1697,15 +1745,15 @@ export function AiAssistantDrawer({
             )}
 
             <div className="ai-drawer-prompts">
-              {QUICK_PROMPTS.map(prompt => (
+              {messages.length <= 1 && !liveStream && QUICK_PROMPTS.map(({ label, prompt }) => (
                 <button key={prompt} type="button" onClick={() => void send(prompt)} disabled={sending}>
                   <Sparkles size={12} />
-                  <span>{prompt}</span>
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
 
-            <div ref={bodyRef} className="ai-drawer-messages">
+            <div ref={bodyRef} className="ai-drawer-messages" aria-busy={sending}>
               {loadingSession ? (
                 <div className="ai-msg is-assistant">
                   <div className="ai-msg-bubble ai-thinking">正在恢复历史会话与上下文轨迹…</div>
@@ -1718,7 +1766,7 @@ export function AiAssistantDrawer({
                         {msg.toolTrace.map((t, i) => (
                           <span key={i} title={t.summary}>
                             <Wrench size={11} />
-                            {t.tool}
+                            {TOOL_LABELS[t.tool] || "查询记录"}
                           </span>
                         ))}
                       </div>
@@ -1731,7 +1779,7 @@ export function AiAssistantDrawer({
                         <div className="ai-msg-meta-left">
                           {msg.routedTier && (
                             <span className={`ai-tier-pill is-${msg.routedTier}`}>
-                              {msg.routedTier === "local" ? `⚡ 本地 ${msg.model || "GPU"}` : `☁️ 云端 ${msg.model || ""}`}
+                              {msg.routedTier === "local" ? `本地模型 ${msg.model || ""}` : `云端模型 ${msg.model || ""}`}
                             </span>
                           )}
                           {msg.usage?.totalTokens ? (
@@ -1780,6 +1828,7 @@ export function AiAssistantDrawer({
                                 ))}
                               </div>
                             )}
+                            {w.eventId && <AlarmEvidenceDetails eventId={w.eventId} />}
                             <div className="ai-widget-ops">
                               {w.vehicleId && (
                                 <button
@@ -1866,7 +1915,7 @@ export function AiAssistantDrawer({
                           {msg.citations.map((c, idx) => (
                             <li key={idx}>
                               <strong>{c.title}</strong>
-                              <small>{c.source}</small>
+                              <small>{c.source} · {c.category === "navigation" ? "平台指引" : "知识库"}</small>
                               <p>{c.snippet}</p>
                             </li>
                           ))}
@@ -1885,7 +1934,7 @@ export function AiAssistantDrawer({
                       {liveStream.tools.map((t, i) => (
                         <span key={i} className={t.status === "running" ? "is-running" : ""} title={t.summary || ""}>
                           {t.status === "running" ? <Loader2 size={11} className="spin" /> : <Check size={11} />}
-                          {t.tool}
+                        {TOOL_LABELS[t.tool] || "正在处理"}
                         </span>
                       ))}
                     </div>
@@ -1905,10 +1954,18 @@ export function AiAssistantDrawer({
                 else void send(input);
               }}
             >
-              <input
+              <textarea
+                rows={2}
+                aria-label="向助手提问"
                 value={input}
                 onChange={e => setInput(e.target.value)}
-                placeholder="问车辆/冻结帧/维保/能耗，追问“这台车”，或输入 /compact 压缩…"
+                placeholder="输入问题，例如“查这辆车近 7 天的待处置报警”"
+                onKeyDown={event => {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    void send(input);
+                  }
+                }}
                 disabled={sending}
               />
               {sending ? (
