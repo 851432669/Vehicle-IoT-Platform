@@ -237,16 +237,15 @@ public class CanSecondPipeline {
     }
 
     private record Selected(Key key, boolean hot, Segment archive) {}
-    private record ReportBucket(String vehicle, long start) {}
 
     /** 每辆车独立取各时间切片中最新的一秒，读取时沿用热数据、归档、旧明细的优先顺序。 */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> reportSamples(RequestIdentity who, String system, List<String> vehicles,
                                                     SignalSampleWindow sampling) {
         if (vehicles.isEmpty()) return List.of();
-        var selected = new HashMap<ReportBucket, Selected>();
-        for (var key : legacy.reportSampleKeys(who.tenantId(), who.deptId(), system, vehicles, sampling)) {
-            selectReportSample(selected, sampling, new Selected(key, false, null));
+        var selected = new SignalSampleWindow.Selector<Selected>(sampling, Selected::key);
+        for (var key : legacy.reportSampleCandidates(who.tenantId(), who.deptId(), system, vehicles, sampling)) {
+            selected.add(new Selected(key, false, null));
         }
 
         long from = sampling.fromSecond(), to = sampling.toSecond();
@@ -258,20 +257,22 @@ public class CanSecondPipeline {
                 long remaining = segment.mask() & mask(minute, from, to);
                 while (remaining != 0) {
                     long second = minute + (Long.SIZE - 1 - Long.numberOfLeadingZeros(remaining));
-                    var key = new Key(segment.bucket().vehicle(), system, second);
-                    selectReportSample(selected, sampling, new Selected(key, false, segment));
-                    remaining &= ~mask(minute, sampling.bucketStart(second), second + 1);
+                    String vehicle = segment.bucket().vehicle();
+                    long included = remaining & mask(minute, sampling.bucketStart(second), second + 1);
+                    long firstInSlot = minute + Long.numberOfTrailingZeros(included);
+                    if (firstInSlot < second) {
+                        selected.add(new Selected(new Key(vehicle, system, firstInSlot), false, segment));
+                    }
+                    selected.add(new Selected(new Key(vehicle, system, second), false, segment));
+                    remaining &= ~included;
                 }
             }
         }
 
-        for (var key : mapper.reportHotKeys(who, system, vehicles, sampling)) {
-            selectReportSample(selected, sampling, new Selected(key, true, null));
+        for (var key : mapper.reportHotCandidates(who, system, vehicles, sampling)) {
+            selected.add(new Selected(key, true, null));
         }
-        var samples = selected.values().stream()
-                .sorted(Comparator.comparingLong((Selected item) -> item.key().second())
-                        .thenComparing(item -> item.key().vehicle()))
-                .toList();
+        var samples = selected.samples();
 
         var window = sampling.window();
         var legacyKeys = samples.stream()
@@ -284,13 +285,6 @@ public class CanSecondPipeline {
             legacyFacts.computeIfAbsent(key, unused -> new ArrayList<>()).add(row);
         }
         return readSelected(who, samples, legacyFacts);
-    }
-
-    private void selectReportSample(Map<ReportBucket, Selected> selected, SignalSampleWindow sampling, Selected item) {
-        var key = item.key();
-        var bucket = new ReportBucket(key.vehicle(), sampling.bucketStart(key.second()));
-        var current = selected.get(bucket);
-        if (current == null || key.second() >= current.key().second()) selected.put(bucket, item);
     }
 
     @Transactional(readOnly = true)

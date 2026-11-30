@@ -326,8 +326,11 @@ public class SignalService {
         system = DbcSystem.resolve(system).path();
         var sampling = SignalSampleWindow.forReport(window, vehicles.size());
         if (seconds != null) return seconds.reportSamples(who, system, vehicles, sampling);
-        var keys = mapper.reportSampleKeys(who.tenantId(), who.deptId(), system, vehicles, sampling);
-        return legacyRows(mapper.readSamples(who.tenantId(), who.deptId(), system, window.from(), window.to(), keys));
+        var selected = new SignalSampleWindow.Selector<Key>(sampling, key -> key);
+        mapper.reportSampleCandidates(who.tenantId(), who.deptId(), system, vehicles, sampling)
+                .forEach(selected::add);
+        return legacyRows(mapper.readSamples(who.tenantId(), who.deptId(), system,
+                window.from(), window.to(), selected.samples()));
     }
 
     private List<Map<String, Object>> legacyRows(List<Map<String, Object>> rows) {

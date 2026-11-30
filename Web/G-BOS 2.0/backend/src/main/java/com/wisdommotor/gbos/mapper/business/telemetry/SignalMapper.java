@@ -197,15 +197,16 @@ public class SignalMapper {
                 Long.class);
     }
 
-    /** 报表按所选车辆和时间切片取最近的旧格式采集秒。 */
-    public List<Key> reportSampleKeys(String tenant, Long dept, String system, List<String> vehicles,
+    /** 报表按所选车辆和时间切片读取旧明细的首尾采集秒。 */
+    public List<Key> reportSampleCandidates(String tenant, Long dept, String system, List<String> vehicles,
                                       SignalSampleWindow sampling) {
         if (vehicles.isEmpty()) return List.of();
         QueryWindow window = sampling.window();
         boolean useIndex = legacyIndex && window.from().getNano() == 0 && window.to().getNano() == 0;
         String anchor = "FLOOR(UNIX_TIMESTAMP(:anchor))";
         String second = useIndex ? "(f.sample_second - " + anchor + ")"
-                : "TIMESTAMPDIFF(SECOND,:anchor,f.recorded_at)";
+                : "(FLOOR(UNIX_TIMESTAMP(f.recorded_at)) - " + anchor + ")";
+        String value = useIndex ? second : "f.recorded_at";
         String table = useIndex ? "gb2_signal_legacy_second" : "gb2_signal_fact";
         String bounds = useIndex
                 ? "f.sample_second>=" + anchor + " AND f.sample_second<" + anchor + "+:durationSeconds"
@@ -215,12 +216,20 @@ public class SignalMapper {
                 .addValue("anchor", Timestamp.from(Instant.ofEpochSecond(sampling.fromSecond())))
                 .addValue("durationSeconds", sampling.toSecond() - sampling.fromSecond())
                 .addValue("bucketSeconds", sampling.bucketSeconds());
-        return jdbc.query("SELECT f.vehicle_id,MAX(" + second + ") FROM " + table
+        return jdbc.query("SELECT f.vehicle_id,MIN(" + value + "),MAX(" + value + ") FROM " + table
                 + " f JOIN gb2_vehicle v ON v.id=f.vehicle_id AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id"
                 + " WHERE f.tenant_id=:tenant AND f.dept_id=:dept AND f.system_name=:system"
                 + " AND f.vehicle_id IN (:vehicles) AND " + bounds
                 + " GROUP BY f.vehicle_id," + second + " - MOD(" + second + ",:bucketSeconds)",
-                params, (row, index) -> new Key(row.getString(1), system, sampling.fromSecond() + row.getLong(2)));
+                params, (row, index) -> {
+                    long first = useIndex ? sampling.fromSecond() + row.getLong(2)
+                            : row.getTimestamp(2).toInstant().getEpochSecond();
+                    long last = useIndex ? sampling.fromSecond() + row.getLong(3)
+                            : row.getTimestamp(3).toInstant().getEpochSecond();
+                    String vehicle = row.getString(1);
+                    return first == last ? List.of(new Key(vehicle, system, last))
+                            : List.of(new Key(vehicle, system, first), new Key(vehicle, system, last));
+                }).stream().flatMap(Collection::stream).toList();
     }
 
     /** 固定筛选条件不接受客户端SQL字段。 */

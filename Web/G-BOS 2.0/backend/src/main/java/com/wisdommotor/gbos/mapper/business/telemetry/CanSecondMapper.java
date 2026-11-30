@@ -68,15 +68,20 @@ public class CanSecondMapper {
                 (row, index) -> new Key(row.getString(1), system, row.getLong(2)));
     }
 
-    public List<Key> reportHotKeys(RequestIdentity who, String system, List<String> vehicles,
+    public List<Key> reportHotCandidates(RequestIdentity who, String system, List<String> vehicles,
                                    SignalSampleWindow sampling) {
         var params = vehicleRange(who, system, vehicles, sampling.fromSecond(), sampling.toSecond())
                 .addValue("bucketSeconds", sampling.bucketSeconds());
-        return jdbc.query("SELECT r.vehicle_id,MAX(sample_second) FROM gb2_can_second r WHERE r."
+        return jdbc.query("SELECT r.vehicle_id,MIN(sample_second),MAX(sample_second) FROM gb2_can_second r WHERE r."
                         + SCOPE + " AND system_name=:system AND vehicle_id IN (:vehicles)"
                         + " AND sample_second>=:from AND sample_second<:to" + visible()
                         + " GROUP BY r.vehicle_id,(sample_second - :from) - MOD(sample_second - :from,:bucketSeconds)",
-                params, (row, index) -> new Key(row.getString(1), system, row.getLong(2)));
+                params, (row, index) -> {
+                    String vehicle = row.getString(1);
+                    long first = row.getLong(2), last = row.getLong(3);
+                    return first == last ? List.of(new Key(vehicle, system, last))
+                            : List.of(new Key(vehicle, system, first), new Key(vehicle, system, last));
+                }).stream().flatMap(Collection::stream).toList();
     }
 
     public List<Segment> archives(RequestIdentity who, String system, String vehicle, long from, long to) {
