@@ -1,0 +1,1801 @@
+import { accessLevel } from "@/lib/access-policy";
+import {
+  TOOL_POLICY_META,
+  canUseTool,
+  toolCorrelateFaultFreezeFrame,
+  toolGenerateDailyRiskBrief,
+  toolGetTelemetryPlayback,
+  toolGetVehicleProfileReport,
+  toolInspectSubsystemSignals,
+  toolNavigateWorkspace,
+  toolProposeAlarmHandling,
+  toolProposeBatchAlarmHandling,
+  toolProposeFenceChange,
+  toolProposeMaintenanceRecord,
+  toolProposeRuleChange,
+  toolProposeVehicleCommand,
+  toolProposeVehicleUpdate,
+  toolQueryEnergyCharging,
+  toolQueryFaultAlarms,
+  toolQueryFencesCommands,
+  toolQueryMaintenanceReminders,
+  toolSearchKnowledge,
+  toolSearchVehicles,
+  toolSetVehiclePreference,
+  toolUpdateMonitorHabit,
+  type AgentAction,
+  type AgentInlineWidget,
+  type AlarmTargetState,
+  type AutoExecutedAction,
+  type PendingConfirmation,
+  type ToolContext,
+  type ToolExecutionResult,
+} from "./tools";
+import { modelFetch, getLlmConfig, isLocalOllamaUrl, probeLocalOllamaTier, type LlmOwner, type LlmRuntimeConfig } from "./llm-config";
+import { knowledgeStats, type KnowledgeCategory, type KnowledgeHit } from "./rag";
+import type { SessionWorkingContext, StoredTokenUsage } from "./session-store";
+
+export interface ChatTurnMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface UiPageContext {
+  route?: string;
+  routeTitle?: string;
+  vehicleId?: string;
+  plateNo?: string;
+  regionName?: string;
+}
+
+export type AgentStreamEvent =
+  | { type: "stage"; message: string }
+  | { type: "tool_start"; tool: string; summary?: string }
+  | { type: "tool_done"; tool: string; summary: string }
+  | { type: "delta"; text: string };
+
+export interface AgentChatResponse {
+  mode: "llm" | "local-rag";
+  model?: string;
+  routedTier?: "local" | "cloud";
+  reply: string;
+  toolTrace: { tool: string; summary: string }[];
+  actions: AgentAction[];
+  citations: { title: string; source: string; category: string; snippet: string }[];
+  confirmations: PendingConfirmation[];
+  autoExecutions?: AutoExecutedAction[];
+  widgets?: AgentInlineWidget[];
+  reportPayload?: Record<string, unknown>;
+  knowledgeStats: ReturnType<typeof knowledgeStats>;
+  updatedContext: SessionWorkingContext;
+  usage?: StoredTokenUsage;
+}
+
+const TOOL_INTENT_RULES: { pattern: RegExp; tools: string[]; complex?: boolean }[] = [
+  { pattern: /(冻结帧|因果|跨子系统|根因|关联分析|为什么.*报错|同时发生)/, tools: ["correlate_fault_freeze_frame", "inspect_subsystem_signals", "query_fault_alarms", "search_knowledge"], complex: true },
+  { pattern: /(晨报|巡检|全面排查|车队整体|综合风险|全局巡检)/, tools: ["generate_daily_risk_brief", "get_vehicle_profile_report", "query_fault_alarms"], complex: true },
+  { pattern: /(图文报告|体检报告|报告|健康分|里程趋势|预测|排名)/, tools: ["get_vehicle_profile_report", "query_fault_alarms"], complex: true },
+  { pattern: /(收藏|取消收藏|分组|分到|移入.*组|个人分组)/, tools: ["set_vehicle_preference"] },
+  { pattern: /(刷新间隔|刷新频率|地图.*切换|百度地图|谷歌地图|显示.*自编号|显示.*车牌|监控习惯|监控偏好)/, tools: ["update_monitor_habit"] },
+  { pattern: /(改.*规则|修改.*规则|限速|疲劳驾驶|报警等级|里程方案|服务到期|提醒提前|维保间隔|策略.*(启用|停用))/, tools: ["propose_rule_change", "query_maintenance_reminders"], complex: true },
+  { pattern: /(改.*车牌|修改.*车牌|修改.*vin|改.*能源类型|更新车辆档案)/i, tools: ["propose_vehicle_update"] },
+  { pattern: /(修改.*围栏|删除.*围栏|围栏.*(绑定|移除|限速|改名)|添加.*围栏.*车)/, tools: ["propose_fence_change", "query_fences_commands"], complex: true },
+  { pattern: /(登记.*维保|新增.*维保|记录.*保养|加一条保养)/, tools: ["propose_maintenance_record", "query_maintenance_reminders"] },
+  { pattern: /(下发指令|发送指令|读取版本|终端.*上传|远程控制|发消息给.*车|发指令)/, tools: ["propose_vehicle_command", "query_fences_commands"], complex: true },
+  { pattern: /(处置|处理报警|忽略|标记.*误报|批量.*报警|闭环)/, tools: ["propose_alarm_handling", "propose_batch_alarm_handling", "query_fault_alarms"], complex: true },
+  { pattern: /(子系统|vcu|bms|mcu|电机|电池|氢|空调|信号|物理量|soc|voltage)/i, tools: ["inspect_subsystem_signals", "search_knowledge"] },
+  { pattern: /(故障|报警|故障码|亮灯|告警|0x[0-9a-f]+)/i, tools: ["query_fault_alarms", "search_knowledge"] },
+  { pattern: /(回放|轨迹|速度区间|停车|路线|几点跑)/, tools: ["get_telemetry_playback"] },
+  { pattern: /(维保|保养|年检|保险|到期)/, tools: ["query_maintenance_reminders"] },
+  { pattern: /(能耗|电耗|百公里|充电|电量统计|空调使用)/, tools: ["query_energy_charging"] },
+  { pattern: /(围栏|指令|下发|电子围栏|远程控制日志)/, tools: ["query_fences_commands"] },
+  { pattern: /(怎么进|在哪里|打开.*页面|菜单|导航|功能入口)/, tools: ["navigate_workspace", "search_knowledge"] },
+  { pattern: /(协议|报文|定义|规则|手册|文档|什么意思|怎么排查)/, tools: ["search_knowledge", "inspect_subsystem_signals"] },
+];
+
+/** 按用户意图与实时 RBAC 权限动态裁剪工具定义：越权工具不暴露给模型，节省上下文并杜绝越权承诺。 */
+export function selectToolsForTurn(
+  prompt: string,
+  isCompactModel: boolean,
+  identity?: ToolContext["identity"],
+): { tools: typeof OPENAI_TOOLS; isComplexQuery: boolean } {
+  const authorizedTools = identity
+    ? OPENAI_TOOLS.filter(t => canUseTool(identity, t.function.name))
+    : OPENAI_TOOLS;
+
+  const picked = new Set<string>(["search_vehicles"]);
+  let isComplexQuery = prompt.length > 90;
+
+  for (const rule of TOOL_INTENT_RULES) {
+    if (rule.pattern.test(prompt)) {
+      rule.tools.forEach(t => picked.add(t));
+      if (rule.complex) isComplexQuery = true;
+    }
+  }
+
+  if (picked.size <= 1) {
+    // 无明显特定领域词时给予核心高频子集；若明确要求全平台能力则返回授权全量
+    if (/(所有|全部功能|全部工具|能做什么|权限|能改什么)/.test(prompt) || !isCompactModel) {
+      return { tools: authorizedTools, isComplexQuery: isComplexQuery || !isCompactModel };
+    }
+    ["query_fault_alarms", "inspect_subsystem_signals", "search_knowledge", "navigate_workspace", "set_vehicle_preference"].forEach(t =>
+      picked.add(t),
+    );
+  }
+
+  if (!isCompactModel && isComplexQuery && picked.size >= 6) {
+    return { tools: authorizedTools, isComplexQuery: true };
+  }
+
+  const filtered = authorizedTools.filter(t => picked.has(t.function.name));
+  return { tools: filtered.length ? filtered : authorizedTools, isComplexQuery };
+}
+
+const OPENAI_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "search_vehicles",
+      description: "按车牌号、VIN、终端号、状态或组织关键词搜索当前用户有权限查看的车辆。",
+      parameters: {
+        type: "object",
+        properties: {
+          keyword: { type: "string", description: "车牌、VIN、组织或终端关键词，可留空返回全量概览" },
+          status: { type: "string", description: "可选状态：行驶、在线、离线、ACC开" },
+          limit: { type: "number" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_vehicle_profile_report",
+      description: "基于数据库聚合单车或车队的里程趋势、速度分布、工况占比与高频故障码，生成图文报告数据。",
+      parameters: {
+        type: "object",
+        properties: {
+          vehicleId: { type: "string", description: "车辆ID，留空表示全部授权车队" },
+          vehicleName: { type: "string", description: "车牌号关键词，未提供 vehicleId 时用于自动匹配车辆" },
+          from: { type: "string", description: "起始日期 YYYY-MM-DD" },
+          to: { type: "string", description: "结束日期 YYYY-MM-DD" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "inspect_subsystem_signals",
+      description:
+        "按语义字典透视车辆单个子系统（VCU/驱动电机/动力电池/氢燃料等）信号：故障码查 n8n 词典解释、枚举查协议定义、连续物理量算波动、累计量算净增量。",
+      parameters: {
+        type: "object",
+        properties: {
+          vehicleId: { type: "string" },
+          vehicleName: { type: "string" },
+          subsystem: { type: "string", description: "如 整车控制器、驱动电机、动力电池、氢燃料、ThermalManagement" },
+          signalField: { type: "string", description: "可选具体列名，如 整车故障码、电池荷电状态(%)" },
+          from: { type: "string", description: "YYYY-MM-DD" },
+          to: { type: "string", description: "YYYY-MM-DD" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "correlate_fault_freeze_frame",
+      description:
+        "故障冻结帧（Freeze Frame）跨子系统关联：同步拉取故障时间前后±10分钟的 VCU + 动力电池 + 驱动电机 + 热管理采样，做物理因果归因。",
+      parameters: {
+        type: "object",
+        properties: {
+          vehicleId: { type: "string" },
+          vehicleName: { type: "string" },
+          faultTime: { type: "string", description: "可选故障发生时间 YYYY-MM-DD HH:mm:ss，留空则自动锁定最新故障事件" },
+          windowMinutes: { type: "number", description: "关联时间半径（分钟），默认 10" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "query_fault_alarms",
+      description: "查询车辆的报警或故障码明细与统计。",
+      parameters: {
+        type: "object",
+        properties: {
+          vehicleId: { type: "string" },
+          faultOnly: { type: "boolean", description: "true 表示只查带故障码的事件" },
+          from: { type: "string", description: "YYYY-MM-DD" },
+          to: { type: "string", description: "YYYY-MM-DD" },
+          limit: { type: "number" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_telemetry_playback",
+      description: "查询指定单车在时间窗内的轨迹点数、停车区间和平均/最高速度。",
+      parameters: {
+        type: "object",
+        required: ["vehicleId"],
+        properties: {
+          vehicleId: { type: "string" },
+          from: { type: "string" },
+          to: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "query_maintenance_reminders",
+      description: "查询车辆维保记录、年检记录、保险记录与即将到期的保养提醒。",
+      parameters: {
+        type: "object",
+        properties: {
+          category: { type: "string", enum: ["all", "reminders", "maintain", "inspection", "insurance"] },
+          vehicleName: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "query_energy_charging",
+      description: "查询车辆能耗排名、百公里电耗分析、充电记录与空调使用统计。",
+      parameters: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: ["all", "energy", "charge", "air"] },
+          from: { type: "string" },
+          to: { type: "string" },
+          vehicleName: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "query_fences_commands",
+      description: "查询平台电子围栏列表以及远程指令下发日志。",
+      parameters: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: ["all", "fences", "commands"] },
+          keyword: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "generate_daily_risk_brief",
+      description: "主动执行车队全面风控巡检，生成《车队每日运营风险巡检晨报》（在线率、低SOC、高频故障码、未闭环报警）。",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "search_knowledge",
+      description: "检索 Hybrid RAG 知识库（含用户上传的手册、297 条故障码词典、CAN 解析规则与通信协议）。",
+      parameters: {
+        type: "object",
+        required: ["query"],
+        properties: {
+          query: { type: "string" },
+          category: { type: "string", enum: ["all", "protocol", "signal", "navigation", "custom"] },
+          limit: { type: "number" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "navigate_workspace",
+      description: "根据用户描述查找并返回工作台功能页面的直达跳转路由。",
+      parameters: {
+        type: "object",
+        required: ["query"],
+        properties: {
+          query: { type: "string", description: "功能名称或模块关键词，如 驱动电机、历史回放、报警管理" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_alarm_handling",
+      description: "当管理员要求处理、忽略或标记误报单条报警时调用：仅生成人工确认操作卡等待用户点击执行，绝不擅自写库。",
+      parameters: {
+        type: "object",
+        properties: {
+          alarmId: { type: "string" },
+          vehicleId: { type: "string" },
+          vehicleName: { type: "string" },
+          alarmKeyword: { type: "string", description: "报警类型、故障码或描述关键词" },
+          targetStatus: { type: "string", enum: ["PROCESSING", "HANDLED", "IGNORED", "FALSE_POSITIVE"] },
+          reason: { type: "string", description: "处理原因说明" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_batch_alarm_handling",
+      description: "【需确认档】当管理员要求批量处理/忽略/标记误报多条同类报警时调用：生成批量人工确认操作卡等待确认。",
+      parameters: {
+        type: "object",
+        properties: {
+          vehicleId: { type: "string" },
+          vehicleName: { type: "string" },
+          alarmKeyword: { type: "string" },
+          targetStatus: { type: "string", enum: ["PROCESSING", "HANDLED", "IGNORED", "FALSE_POSITIVE"] },
+          reason: { type: "string" },
+          limit: { type: "number" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "set_vehicle_preference",
+      description: "【免确认直改档】直接修改当前用户监控视图中指定车辆的收藏状态（favorite）与个人分组名称（group），说完即刻生效。",
+      parameters: {
+        type: "object",
+        properties: {
+          vehicleId: { type: "string" },
+          vehicleName: { type: "string", description: "车牌号或车辆自编号" },
+          favorite: { type: "boolean", description: "true=收藏，false=取消收藏" },
+          group: { type: "string", description: "个人分组名称，留空字符串表示清空分组" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "update_monitor_habit",
+      description: "【免确认直改档】直接修改当前用户监控中心偏好：定位刷新秒数、报警刷新秒数、车辆显示(车牌号/自编号)、默认底图(百度地图/谷歌地图)。",
+      parameters: {
+        type: "object",
+        properties: {
+          positionRefresh: { type: "number", description: "定位刷新间隔秒数（5~3600）" },
+          alarmRefresh: { type: "number", description: "报警刷新间隔秒数（5~3600）" },
+          vehicleDisplay: { type: "string", enum: ["车牌号", "自编号"] },
+          mapProvider: { type: "string", enum: ["百度地图", "谷歌地图"] },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_rule_change",
+      description: "【需确认档】拟定修改平台规则(超速/疲劳驾驶/报警规则)、报警等级、车辆里程方案或维保到期提醒阈值，生成变更对比卡待确认。",
+      parameters: {
+        type: "object",
+        required: ["scope"],
+        properties: {
+          scope: { type: "string", enum: ["platform", "alarm", "vehicle", "reminder"] },
+          kind: { type: "string", description: "platform时可选 超速/疲劳驾驶/报警规则；alarm时可选 alarm/fault" },
+          ruleName: { type: "string" },
+          vehicleId: { type: "string" },
+          vehicleName: { type: "string" },
+          status: { type: "string", enum: ["启用", "停用"] },
+          speedLimit: { type: "number", description: "报警限速值(km/h)" },
+          durationSec: { type: "number", description: "持续时长(秒)" },
+          startTime: { type: "string", description: "生效开始时间 HH:mm" },
+          endTime: { type: "string", description: "生效结束时间 HH:mm" },
+          alarmLevel: { type: "string", enum: ["零级", "一级", "二级", "三级"] },
+          mileageMode: { type: "string", enum: ["仪表里程", "GPS里程"] },
+          serviceExpireDate: { type: "string", description: "服务到期时间 YYYY-MM-DD" },
+          maintainIntervalKm: { type: "number" },
+          maintainIntervalDays: { type: "number" },
+          reminderAdvanceDays: { type: "number" },
+          reason: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_vehicle_update",
+      description: "【需确认档】拟定修改单辆车基础档案（车牌号、VIN 车架号、能源类型），先读取原值生成对比预览卡待确认。",
+      parameters: {
+        type: "object",
+        properties: {
+          vehicleId: { type: "string" },
+          vehicleName: { type: "string" },
+          plateNo: { type: "string", description: "目标新车牌或自编号" },
+          vin: { type: "string", description: "目标新 VIN" },
+          energyType: { type: "string", description: "如 纯电、氢燃料、混动" },
+          reason: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_fence_change",
+      description: "【需确认档】拟定修改电子围栏限速/名称/有效期/绑定车辆或删除围栏，生成变更确认卡待确认。",
+      parameters: {
+        type: "object",
+        properties: {
+          fenceId: { type: "string" },
+          fenceName: { type: "string" },
+          newName: { type: "string" },
+          speedLimit: { type: "number" },
+          durationSec: { type: "number" },
+          startDate: { type: "string", description: "YYYY-MM-DD" },
+          endDate: { type: "string", description: "YYYY-MM-DD" },
+          addVehicleName: { type: "string", description: "需要新增绑定的车辆" },
+          removeVehicleName: { type: "string", description: "需要解除绑定的车辆" },
+          deleteFence: { type: "boolean", description: "true 表示删除该围栏" },
+          reason: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_maintenance_record",
+      description: "【需确认档】拟定新增一条车辆维保登记记录，生成确认卡待确认入库。",
+      parameters: {
+        type: "object",
+        properties: {
+          vehicleId: { type: "string" },
+          vehicleName: { type: "string" },
+          maintainType: { type: "string", description: "如 常规保养、故障维修、首保" },
+          date: { type: "string", description: "YYYY-MM-DD" },
+          mileageKm: { type: "number" },
+          partsCost: { type: "number" },
+          laborCost: { type: "number" },
+          otherCost: { type: "number" },
+          handler: { type: "string" },
+          vendor: { type: "string" },
+          remark: { type: "string" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_vehicle_command",
+      description: "【高风险强制确认档】拟定向实车终端下发远程指令（READ_VERSION读版本/MESSAGE下发消息/MEDIA_INVENTORY/MEDIA_UPLOAD/CUSTOM），绝对不能跳过确认。",
+      parameters: {
+        type: "object",
+        required: ["commandType"],
+        properties: {
+          vehicleId: { type: "string" },
+          vehicleName: { type: "string" },
+          commandType: { type: "string", enum: ["READ_VERSION", "MESSAGE", "MEDIA_INVENTORY", "MEDIA_UPLOAD", "CUSTOM"] },
+          messageContent: { type: "string", description: "commandType=MESSAGE 时发送给车载屏的文本" },
+          reason: { type: "string" },
+        },
+      },
+    },
+  },
+];
+
+async function executeTool(
+  ctx: ToolContext,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<ToolExecutionResult> {
+  switch (name) {
+    case "search_vehicles":
+      return toolSearchVehicles(ctx, args as { keyword?: string; status?: string; limit?: number });
+    case "get_vehicle_profile_report":
+      return toolGetVehicleProfileReport(
+        ctx,
+        args as { vehicleId?: string; vehicleName?: string; from?: string; to?: string },
+      );
+    case "inspect_subsystem_signals":
+      return toolInspectSubsystemSignals(
+        ctx,
+        args as {
+          vehicleId?: string;
+          vehicleName?: string;
+          subsystem?: string;
+          signalField?: string;
+          from?: string;
+          to?: string;
+        },
+      );
+    case "correlate_fault_freeze_frame":
+      return toolCorrelateFaultFreezeFrame(
+        ctx,
+        args as { vehicleId?: string; vehicleName?: string; faultTime?: string; windowMinutes?: number },
+      );
+    case "query_fault_alarms":
+      return toolQueryFaultAlarms(
+        ctx,
+        args as { vehicleId?: string; faultOnly?: boolean; from?: string; to?: string; limit?: number },
+      );
+    case "get_telemetry_playback":
+      return toolGetTelemetryPlayback(ctx, args as { vehicleId: string; from?: string; to?: string });
+    case "query_maintenance_reminders":
+      return toolQueryMaintenanceReminders(
+        ctx,
+        args as { category?: "maintain" | "inspection" | "insurance" | "reminders" | "all"; vehicleName?: string },
+      );
+    case "query_energy_charging":
+      return toolQueryEnergyCharging(
+        ctx,
+        args as { kind?: "energy" | "charge" | "air" | "all"; from?: string; to?: string; vehicleName?: string },
+      );
+    case "query_fences_commands":
+      return toolQueryFencesCommands(
+        ctx,
+        args as { kind?: "fences" | "commands" | "all"; keyword?: string },
+      );
+    case "generate_daily_risk_brief":
+      return toolGenerateDailyRiskBrief(ctx);
+    case "search_knowledge":
+      return toolSearchKnowledge(
+        ctx,
+        args as { query: string; category?: KnowledgeCategory | "all"; limit?: number },
+      );
+    case "navigate_workspace":
+      return toolNavigateWorkspace(ctx, args as { query: string });
+    case "propose_alarm_handling":
+      return toolProposeAlarmHandling(
+        ctx,
+        args as {
+          alarmId?: string;
+          vehicleId?: string;
+          vehicleName?: string;
+          alarmKeyword?: string;
+          targetStatus?: AlarmTargetState;
+          reason?: string;
+        },
+      );
+    case "propose_batch_alarm_handling":
+      return toolProposeBatchAlarmHandling(
+        ctx,
+        args as {
+          vehicleId?: string;
+          vehicleName?: string;
+          alarmKeyword?: string;
+          targetStatus?: AlarmTargetState;
+          reason?: string;
+          limit?: number;
+        },
+      );
+    case "set_vehicle_preference":
+      return toolSetVehiclePreference(
+        ctx,
+        args as { vehicleId?: string; vehicleName?: string; favorite?: boolean; group?: string },
+      );
+    case "update_monitor_habit":
+      return toolUpdateMonitorHabit(
+        ctx,
+        args as {
+          positionRefresh?: number;
+          alarmRefresh?: number;
+          vehicleDisplay?: "车牌号" | "自编号";
+          mapProvider?: "百度地图" | "谷歌地图";
+        },
+      );
+    case "propose_rule_change":
+      return toolProposeRuleChange(ctx, args as Parameters<typeof toolProposeRuleChange>[1]);
+    case "propose_vehicle_update":
+      return toolProposeVehicleUpdate(ctx, args as Parameters<typeof toolProposeVehicleUpdate>[1]);
+    case "propose_fence_change":
+      return toolProposeFenceChange(ctx, args as Parameters<typeof toolProposeFenceChange>[1]);
+    case "propose_maintenance_record":
+      return toolProposeMaintenanceRecord(ctx, args as Parameters<typeof toolProposeMaintenanceRecord>[1]);
+    case "propose_vehicle_command":
+      return toolProposeVehicleCommand(ctx, args as Parameters<typeof toolProposeVehicleCommand>[1]);
+    default:
+      return { tool: name, summary: `未知工具：${name}`, data: {} };
+  }
+}
+
+function beijingDate(offsetDays = 0): string {
+  const now = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(now);
+}
+
+function parseDateRange(text: string): { from: string; to: string } {
+  const explicit = text.match(/20\d{2}-\d{2}-\d{2}/g);
+  if (explicit && explicit.length >= 2) return { from: explicit[0], to: explicit[1] };
+  if (explicit && explicit.length === 1) return { from: explicit[0], to: explicit[0] };
+  if (text.includes("昨天")) return { from: beijingDate(-1), to: beijingDate(-1) };
+  if (text.includes("今天") || text.includes("今日")) return { from: beijingDate(0), to: beijingDate(0) };
+  if (/30天|一个月|近一月|本月/.test(text)) return { from: beijingDate(-29), to: beijingDate(0) };
+  return { from: beijingDate(-6), to: beijingDate(0) };
+}
+
+function extractVehicleHint(text: string): string | undefined {
+  const plateMatch = text.match(/[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领][A-Z][A-Z0-9]{4,6}|[A-Z]{2,}-\d+|\b\d{4,6}\b/);
+  return plateMatch ? plateMatch[0] : undefined;
+}
+
+function extractFaultCodeHint(text: string): string | undefined {
+  const m = text.match(/\b(0\d{4}|1[0-5]\d{3})\b/);
+  return m ? m[1] : undefined;
+}
+
+const SUBSYSTEM_HINTS: [RegExp, string][] = [
+  [/整车控制器|vcu/i, "整车控制器数据(VCU)"],
+  [/驱动电机|电机控制器|mcu/i, "驱动电机数据"],
+  [/动力电池|bms|电池/i, "动力电池数据(BMS)"],
+  [/氢燃料|电堆/i, "氢燃料电池数据"],
+  [/热管理/i, "热管理数据"],
+  [/增程器/i, "增程器数据"],
+  [/单次充电|单充/i, "单次充电数据"],
+  [/发动机/i, "发动机系统数据"],
+  [/变速箱/i, "变速箱系统数据"],
+  [/ecas/i, "ECAS电控空气悬架"],
+  [/aebs/i, "AEBS紧急制动"],
+  [/胎压/i, "胎压监控数据"],
+  [/空调/i, "空调系统数据"],
+];
+
+function extractSubsystemHint(text: string): string | undefined {
+  for (const [re, label] of SUBSYSTEM_HINTS) {
+    if (re.test(text)) return label;
+  }
+  return undefined;
+}
+
+function buildRollingSummary(messages: ChatTurnMessage[], prevSummary?: string): string | undefined {
+  if (messages.length <= 6) return prevSummary;
+  const older = messages.slice(0, messages.length - 6);
+  const bullets = older
+    .filter(m => m.role === "user")
+    .slice(-5)
+    .map(m => m.content.replace(/\s+/g, " ").trim().slice(0, 48));
+  if (!bullets.length) return prevSummary;
+  return `早期曾询问：${bullets.join("；")}`;
+}
+
+/** 压缩超长对话历史：云端大模型用轻量 fastModel 提炼结构化记忆摘要，本地小模型直接用确定性规则以免丢车牌/故障码。 */
+export async function compactSessionTurns(
+  owner: LlmOwner | undefined,
+  messages: ChatTurnMessage[],
+  prevSummary?: string,
+): Promise<string> {
+  const fallback = buildRollingSummary(messages, prevSummary) || "暂无早期对话可压缩。";
+  if (!messages.length) return fallback;
+  const llm = getLlmConfig(owner);
+  if (!llm || isLocalOllamaUrl(llm.baseUrl)) return fallback;
+
+  const digest = messages
+    .slice(-16)
+    .map(m => `[${m.role}] ${m.content.replace(/\s+/g, " ").slice(0, 260)}`)
+    .join("\n");
+
+  try {
+    const res = await modelFetch(llm.baseUrl, "/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${llm.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: llm.fastModel || llm.model,
+        temperature: 0.1,
+        max_tokens: 280,
+        messages: [
+          {
+            role: "system",
+            content:
+              "你是上下文压缩器。请把以下车辆监控平台的对话历史浓缩为不超过220字的中文要点，必须保留所有提到过的车牌号、车辆ID、子系统名称、故障码、时间范围与得出的结论。",
+          },
+          { role: "user", content: `${prevSummary ? `既有摘要：${prevSummary}\n\n` : ""}对话片段：\n${digest}` },
+        ],
+      }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) return fallback;
+    const payload = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    return payload.choices?.[0]?.message?.content?.trim() || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function buildContextPromptBlock(ctx?: SessionWorkingContext, uiContext?: UiPageContext): string {
+  const lines: string[] = [];
+  if (uiContext?.route) {
+    lines.push(
+      `- 当前浏览器所在页面：${uiContext.routeTitle || uiContext.route} (${uiContext.route})${uiContext.regionName ? ` · 地区 ${uiContext.regionName}` : ""}`,
+    );
+  }
+  if (uiContext?.vehicleId || uiContext?.plateNo) {
+    lines.push(
+      `- 当前前端界面选中的焦点车辆：${uiContext.plateNo || uiContext.vehicleId} (ID: ${uiContext.vehicleId || "—"})；若用户说“这台车/当前车辆/它”，优先指此车`,
+    );
+  }
+  if (ctx?.lastVehicleName || ctx?.lastVehicleId) {
+    lines.push(`- 会话历史锁定车辆：${ctx.lastVehicleName || ctx.lastVehicleId} (ID: ${ctx.lastVehicleId || "未解析"})`);
+  }
+  if (ctx?.lastSubsystem) lines.push(`- 当前关注子系统：${ctx.lastSubsystem}`);
+  if (ctx?.lastFrom && ctx?.lastTo) lines.push(`- 最近查询时间窗：${ctx.lastFrom} ~ ${ctx.lastTo}`);
+  if (ctx?.lastFaultCode) lines.push(`- 最近提及故障码：${ctx.lastFaultCode}`);
+  if (ctx?.rollingSummary) lines.push(`- 压缩上下文摘要：${ctx.rollingSummary}`);
+  if (!lines.length) return "";
+  return `\n[工作记忆与前端界面实时上下文]\n${lines.join("\n")}`;
+}
+
+function compactConversationForRound(conversation: Record<string, unknown>[]): Record<string, unknown>[] {
+  let seenLastTool = false;
+  const result = new Array<Record<string, unknown>>(conversation.length);
+  for (let i = conversation.length - 1; i >= 0; i--) {
+    const msg = conversation[i];
+    if (msg.role === "tool") {
+      if (!seenLastTool) {
+        seenLastTool = true;
+        result[i] = msg;
+      } else {
+        const raw = String(msg.content || "");
+        result[i] = {
+          ...msg,
+          content: raw.length > 420 ? `${raw.slice(0, 420)}...(已折叠早期工具明细节省上下文)` : raw,
+        };
+      }
+    } else {
+      result[i] = msg;
+    }
+  }
+  return result;
+}
+
+function dedupeActions(actions: AgentAction[]): AgentAction[] {
+  const seen = new Set<string>();
+  return actions.filter(action => {
+    const key = `${action.type}:${action.path || ""}:${action.vehicleId || ""}:${action.from || ""}:${action.to || ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function formatCitations(hits: KnowledgeHit[]) {
+  const seen = new Set<string>();
+  const out: { title: string; source: string; category: string; snippet: string }[] = [];
+  for (const h of hits) {
+    if (seen.has(h.doc.id)) continue;
+    seen.add(h.doc.id);
+    out.push({
+      title: h.doc.title,
+      source: h.doc.source,
+      category: h.doc.category,
+      snippet: h.doc.content.slice(0, 220),
+    });
+  }
+  return out.slice(0, 5);
+}
+
+interface StreamedLlmMessage {
+  content: string;
+  tool_calls: { id: string; type: "function"; function: { name: string; arguments: string } }[];
+  usage?: StoredTokenUsage;
+}
+
+/** 请求 OpenAI 兼容 SSE 流（含动态裁剪后的 tools 与本机推理长超时兼容）并采集真实 Token 消耗。 */
+async function callLlmStreamRound(
+  llm: LlmRuntimeConfig,
+  messages: Record<string, unknown>[],
+  tools: typeof OPENAI_TOOLS,
+  onDelta: (text: string) => void,
+  abortSignal?: AbortSignal,
+): Promise<StreamedLlmMessage> {
+  const timeoutMs = isLocalOllamaUrl(llm.baseUrl) ? 90_000 : 45_000;
+  const doFetch = (withUsageOption: boolean) =>
+    modelFetch(llm.baseUrl, "/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${llm.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: llm.model,
+        messages,
+        tools,
+        tool_choice: "auto",
+        temperature: 0.2,
+        stream: true,
+        ...(withUsageOption ? { stream_options: { include_usage: true } } : {}),
+      }),
+      signal: abortSignal
+        ? AbortSignal.any([abortSignal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(timeoutMs),
+    });
+
+  let res = await doFetch(true);
+  if (res.status === 400) {
+    const errPreview = await res.text().catch(() => "");
+    if (/stream_options|include_usage/i.test(errPreview)) {
+      res = await doFetch(false);
+    } else {
+      throw new Error(`LLM 服务返回 400: ${errPreview.slice(0, 160)}`);
+    }
+  }
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`LLM 服务返回 ${res.status}${errText ? `: ${errText.slice(0, 140)}` : ""}`);
+  }
+
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("text/event-stream") || !res.body) {
+    const payload = (await res.json()) as {
+      choices?: {
+        message?: {
+          content?: string | null;
+          tool_calls?: { id: string; function: { name: string; arguments: string } }[];
+        };
+      }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+    };
+    const msg = payload.choices?.[0]?.message;
+    if (!msg) throw new Error("LLM 响应缺少 message");
+    const text = msg.content || "";
+    const calls = (msg.tool_calls || []).map(c => ({
+      id: c.id,
+      type: "function" as const,
+      function: { name: c.function.name, arguments: c.function.arguments || "{}" },
+    }));
+    if (text && !calls.length) onDelta(text);
+    const usage = payload.usage
+      ? {
+          promptTokens: Number(payload.usage.prompt_tokens || 0),
+          completionTokens: Number(payload.usage.completion_tokens || 0),
+          totalTokens: Number(payload.usage.total_tokens || 0),
+        }
+      : undefined;
+    return { content: text, tool_calls: calls, usage };
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let textAcc = "";
+  let usage: StoredTokenUsage | undefined;
+  const toolMap = new Map<number, { id: string; type: "function"; function: { name: string; arguments: string } }>();
+
+  const processLine = (rawLine: string) => {
+    const line = rawLine.trim();
+    if (!line.startsWith("data:")) return;
+    const dataStr = line.slice(5).trim();
+    if (!dataStr || dataStr === "[DONE]") return;
+    try {
+      const chunk = JSON.parse(dataStr) as {
+        choices?: {
+          delta?: {
+            content?: string | null;
+            tool_calls?: {
+              index?: number;
+              id?: string;
+              function?: { name?: string; arguments?: string };
+            }[];
+          };
+        }[];
+        usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+      };
+      if (chunk.usage && (chunk.usage.total_tokens || chunk.usage.prompt_tokens)) {
+        usage = {
+          promptTokens: Number(chunk.usage.prompt_tokens || 0),
+          completionTokens: Number(chunk.usage.completion_tokens || 0),
+          totalTokens: Number(chunk.usage.total_tokens || 0),
+        };
+      }
+      const delta = chunk.choices?.[0]?.delta;
+      if (!delta) return;
+      if (delta.content) {
+        textAcc += delta.content;
+        onDelta(delta.content);
+      }
+      if (Array.isArray(delta.tool_calls)) {
+        for (const tc of delta.tool_calls) {
+          const idx = tc.index ?? 0;
+          const existing = toolMap.get(idx) || {
+            id: tc.id || `call_${idx}_${Date.now()}`,
+            type: "function" as const,
+            function: { name: "", arguments: "" },
+          };
+          if (tc.id) existing.id = tc.id;
+          if (tc.function?.name) existing.function.name += tc.function.name;
+          if (tc.function?.arguments) existing.function.arguments += tc.function.arguments;
+          toolMap.set(idx, existing);
+        }
+      }
+    } catch {
+      // 忽略畸形切片
+    }
+  };
+
+  while (true) {
+    if (abortSignal?.aborted) break;
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() || "";
+    for (const line of lines) processLine(line);
+  }
+  if (buffer) processLine(buffer);
+
+  const toolCalls = [...toolMap.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+  return { content: textAcc, tool_calls: toolCalls, usage };
+}
+
+const KEEP_RECENT_MESSAGES = 4;
+const AUTO_COMPACT_MSG_THRESHOLD = 8;
+const AUTO_COMPACT_CHAR_THRESHOLD = 4500;
+
+interface AutoCompactResult {
+  rollingSummary?: string;
+  compactedUpToCount: number;
+  recentMessages: ChatTurnMessage[];
+  uncompactedChars: number;
+  didCompact: boolean;
+  compactNote?: string;
+}
+
+/** 双阈值自动上下文压缩：未压缩消息数 >= 8 条或字符总量 >= 4500 时，浓缩早期对话保留最近 4 条原文。 */
+async function maybeAutoCompact(
+  owner: LlmOwner | undefined,
+  messages: ChatTurnMessage[],
+  workingContext?: SessionWorkingContext,
+  useLlmCompactor = true,
+  onStage?: (msg: string) => void,
+): Promise<AutoCompactResult> {
+  const prevOffset = Math.min(workingContext?.compactedUpToCount || 0, Math.max(0, messages.length - KEEP_RECENT_MESSAGES));
+  const activeSlice = messages.slice(prevOffset);
+  const activeChars = activeSlice.reduce((sum, m) => sum + m.content.length, 0);
+
+  if (
+    messages.length > KEEP_RECENT_MESSAGES + 2 &&
+    (activeSlice.length >= AUTO_COMPACT_MSG_THRESHOLD || activeChars >= AUTO_COMPACT_CHAR_THRESHOLD)
+  ) {
+    const newOffset = messages.length - KEEP_RECENT_MESSAGES;
+    const toCompact = messages.slice(prevOffset, newOffset);
+    const oldChars = toCompact.reduce((sum, m) => sum + m.content.length, 0);
+    onStage?.(`上下文已达自动压缩阈值（未压缩 ${activeSlice.length} 条 / ${activeChars} 字），正在浓缩早期对话…`);
+    const summary = useLlmCompactor
+      ? await compactSessionTurns(owner, toCompact, workingContext?.rollingSummary)
+      : buildRollingSummary(toCompact, workingContext?.rollingSummary) || workingContext?.rollingSummary;
+    const recent = messages.slice(newOffset);
+    const recentChars = recent.reduce((sum, m) => sum + m.content.length, 0) + (summary?.length || 0);
+    return {
+      rollingSummary: summary,
+      compactedUpToCount: newOffset,
+      recentMessages: recent,
+      uncompactedChars: recentChars,
+      didCompact: true,
+      compactNote: `已自动压缩前 ${newOffset} 条历史（释放约 ${oldChars} 字 → ${(summary || "").length} 字摘要），保留最近 ${recent.length} 条原文`,
+    };
+  }
+
+  return {
+    rollingSummary: workingContext?.rollingSummary,
+    compactedUpToCount: prevOffset,
+    recentMessages: activeSlice,
+    uncompactedChars: activeChars + (workingContext?.rollingSummary?.length || 0),
+    didCompact: false,
+  };
+}
+
+function buildPermissionPolicyBlock(identity: ToolContext["identity"]): string {
+  const autoList: string[] = [];
+  const confirmList: string[] = [];
+  for (const [name, meta] of Object.entries(TOOL_POLICY_META)) {
+    if (!canUseTool(identity, name)) continue;
+    if (meta.tier === "auto") autoList.push(`${meta.label}(${name})`);
+    else if (meta.tier === "confirm") confirmList.push(`${meta.label}(${name})`);
+  }
+  const roleLabel = accessLevel(identity) === "admin" ? "管理员 (admin)" : "只读访客 (viewer)";
+  return [
+    `当前登录用户：${identity.user.userName} · 身份：${roleLabel}`,
+    `两档交互权限矩阵（严格遵守，不得越权）：`,
+    `- 第一档【免确认直改（直接执行后汇报生效凭证）】：${autoList.length ? autoList.join("、") : "无可用直接写入工具"}`,
+    `- 第二档【必须二次确认（生成对比预览卡等待点击确认）】：${confirmList.length ? confirmList.join("、") : "当前只读账号无高权限更改能力，若用户请求变更请明确告知权限边界"}`,
+  ].join("\n");
+}
+
+/** 云端大模型 ReAct Tool-Calling 主循环（支持页面感知、Token 计数、SSE 流式、自动压缩与两档权限交互）。 */
+async function runLlmAgent(
+  ctx: ToolContext,
+  llm: LlmRuntimeConfig,
+  messages: ChatTurnMessage[],
+  workingContext?: SessionWorkingContext,
+  onEvent?: (evt: AgentStreamEvent) => void,
+  uiContext?: UiPageContext,
+  abortSignal?: AbortSignal,
+): Promise<AgentChatResponse> {
+  const latestUser = [...messages].reverse().find(m => m.role === "user")?.content || "";
+  const isNativeLocal = isLocalOllamaUrl(llm.baseUrl);
+  const preliminarySelection = selectToolsForTurn(
+    latestUser,
+    isNativeLocal || Boolean(llm.hybridEnabled),
+    ctx.identity,
+  );
+  const hybridLocal =
+    !isNativeLocal && llm.hybridEnabled && !preliminarySelection.isComplexQuery
+      ? await probeLocalOllamaTier(llm)
+      : null;
+
+  let activeLlm: LlmRuntimeConfig = hybridLocal || llm;
+  let routedTier: "local" | "cloud" = isLocalOllamaUrl(activeLlm.baseUrl) ? "local" : "cloud";
+  let activeTools = selectToolsForTurn(latestUser, routedTier === "local", ctx.identity).tools;
+
+  onEvent?.({
+    type: "stage",
+    message:
+      routedTier === "local"
+        ? `⚡ 本地推理 (${activeLlm.model} · 动态匹配 ${activeTools.length} 个工具)…`
+        : `☁️ 云端强模型 (${activeLlm.model} · 匹配 ${activeTools.length} 个工具) 进行规划…`,
+  });
+
+  const owner: LlmOwner = {
+    tenantId: String(ctx.identity.user.tenantId),
+    userId: String(ctx.identity.user.userId),
+    isAdmin: accessLevel(ctx.identity) === "admin",
+  };
+
+  const compactRes = await maybeAutoCompact(
+    owner,
+    messages,
+    workingContext,
+    true,
+    message => onEvent?.({ type: "stage", message }),
+  );
+
+  const nextContext: SessionWorkingContext = {
+    ...workingContext,
+    compactedUpToCount: compactRes.compactedUpToCount,
+    lastPromptChars: compactRes.uncompactedChars,
+    ...(compactRes.rollingSummary ? { rollingSummary: compactRes.rollingSummary } : {}),
+  };
+  if (!nextContext.lastVehicleId && uiContext?.vehicleId) {
+    nextContext.lastVehicleId = uiContext.vehicleId;
+    nextContext.lastVehicleName = uiContext.plateNo || uiContext.vehicleId;
+  }
+
+  const subHint = extractSubsystemHint(latestUser);
+  if (subHint) nextContext.lastSubsystem = subHint;
+  const fcHint = extractFaultCodeHint(latestUser);
+  if (fcHint) nextContext.lastFaultCode = fcHint;
+
+  const systemPrompt = [
+    "你是 G-BOS 威驰腾车辆监控云平台的真实交互式 AI Agent（支持类似 Cloudflare 的两档权限变更能力）。",
+    `当前北京时间日期为 ${beijingDate(0)}。`,
+    "你具备车辆检索、子系统语义分析、故障冻结帧关联、维保/能耗/围栏查询、车队风控巡检晨报、Hybrid RAG 知识检索、页面跳转及两档可交互业务更改工具。",
+    "核心规则：",
+    "1. 严禁编造任何车辆、数值、故障码或协议字节定义，所有事实必须源自工具返回；",
+    "2. 严格区分两档权限：第一档【免确认】工具调用后立即真实生效，直接向用户回报结果；第二档【需确认】工具严禁声称已写库，只能告知已生成预览对比卡片、待用户在界面点击确认后生效；",
+    "3. 若当前用户账号无对应权限，坦诚说明缺少哪项权限，绝不捏造执行；",
+    "4. 对比多辆车、多日趋势或变更差异时，优先使用简洁的 Markdown 表格或分级标题清晰展示结论。",
+    buildPermissionPolicyBlock(ctx.identity),
+    buildContextPromptBlock(nextContext, uiContext),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const conversation: Record<string, unknown>[] = [
+    { role: "system", content: systemPrompt },
+    ...compactRes.recentMessages.map(m => ({ role: m.role, content: m.content })),
+  ];
+
+  const trace: { tool: string; summary: string }[] = [];
+  if (compactRes.didCompact && compactRes.compactNote) {
+    trace.push({ tool: "auto_compact", summary: compactRes.compactNote });
+    onEvent?.({ type: "tool_done", tool: "auto_compact", summary: compactRes.compactNote });
+  }
+
+  const actions: AgentAction[] = [];
+  const citationHits: KnowledgeHit[] = [];
+  const confirmations: PendingConfirmation[] = [];
+  const autoExecutions: AutoExecutedAction[] = [];
+  const widgets: AgentInlineWidget[] = [];
+  let reportPayload: Record<string, unknown> | undefined;
+  const usageTotal: StoredTokenUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+
+  for (let round = 0; round < 6; round++) {
+    if (abortSignal?.aborted) break;
+    if (round > 0) {
+      onEvent?.({ type: "stage", message: `第 ${round + 1} 轮综合推理与组织答复…` });
+    }
+    const compactedMessages = compactConversationForRound(conversation);
+    let streamedText = "";
+    let msg: StreamedLlmMessage;
+    try {
+      msg = await callLlmStreamRound(
+        activeLlm,
+        compactedMessages,
+        activeTools,
+        chunk => {
+          streamedText += chunk;
+          onEvent?.({ type: "delta", text: chunk });
+        },
+        abortSignal,
+      );
+    } catch (err) {
+      // 端云混合路由时，若本地级异常且非用户主动中断，无缝降级切回云端强模型重试本轮
+      if (hybridLocal && routedTier === "local" && !abortSignal?.aborted && round === 0 && !streamedText) {
+        activeLlm = llm;
+        routedTier = "cloud";
+        activeTools = selectToolsForTurn(latestUser, false, ctx.identity).tools;
+        onEvent?.({ type: "stage", message: `本地通道繁忙，自动接力切换云端模型 ${llm.model}…` });
+        msg = await callLlmStreamRound(
+          activeLlm,
+          compactedMessages,
+          activeTools,
+          chunk => {
+            streamedText += chunk;
+            onEvent?.({ type: "delta", text: chunk });
+          },
+          abortSignal,
+        );
+      } else {
+        throw err;
+      }
+    }
+    if (msg.usage) {
+      usageTotal.promptTokens += msg.usage.promptTokens;
+      usageTotal.completionTokens += msg.usage.completionTokens;
+      usageTotal.totalTokens += msg.usage.totalTokens;
+    }
+
+    const toolCalls = msg.tool_calls;
+    if (!toolCalls.length || abortSignal?.aborted) {
+      return {
+        mode: "llm",
+        model: activeLlm.model,
+        routedTier,
+        reply: streamedText || "已完成多轮查询，请查看下方工具轨迹与快捷操作。",
+        toolTrace: trace,
+        actions: dedupeActions(actions),
+        citations: formatCitations(citationHits),
+        confirmations,
+        autoExecutions,
+        widgets: widgets.slice(0, 6),
+        reportPayload,
+        knowledgeStats: knowledgeStats(String(ctx.identity.user.tenantId)),
+        updatedContext: nextContext,
+        ...(usageTotal.totalTokens > 0 ? { usage: usageTotal } : {}),
+      };
+    }
+
+    conversation.push({ role: "assistant", content: msg.content || null, tool_calls: toolCalls });
+    for (const call of toolCalls) {
+      if (abortSignal?.aborted) break;
+      let parsedArgs: Record<string, unknown> = {};
+      try {
+        parsedArgs = call.function.arguments ? JSON.parse(call.function.arguments) : {};
+      } catch {
+        parsedArgs = {};
+      }
+      onEvent?.({ type: "tool_start", tool: call.function.name, summary: JSON.stringify(parsedArgs).slice(0, 120) });
+
+      let result: ToolExecutionResult;
+      try {
+        result = await executeTool(ctx, call.function.name, parsedArgs);
+      } catch (err) {
+        result = {
+          tool: call.function.name,
+          summary: err instanceof Error ? err.message : "工具执行失败",
+          data: { error: true },
+        };
+      }
+      onEvent?.({ type: "tool_done", tool: result.tool, summary: result.summary });
+
+      if (parsedArgs.from && parsedArgs.to) {
+        nextContext.lastFrom = String(parsedArgs.from);
+        nextContext.lastTo = String(parsedArgs.to);
+      }
+      if (call.function.name === "search_vehicles") {
+        const d = result.data as { vehicles?: { id: string; name: string }[] };
+        if (d.vehicles?.length === 1 || (parsedArgs.keyword && d.vehicles?.length)) {
+          nextContext.lastVehicleId = d.vehicles[0].id;
+          nextContext.lastVehicleName = d.vehicles[0].name;
+        }
+      } else if (parsedArgs.vehicleId) {
+        nextContext.lastVehicleId = String(parsedArgs.vehicleId);
+      } else if (parsedArgs.vehicleName) {
+        nextContext.lastVehicleName = String(parsedArgs.vehicleName);
+      }
+
+      trace.push({ tool: result.tool, summary: result.summary });
+      if (result.actions) actions.push(...result.actions);
+      if (result.citations) citationHits.push(...result.citations);
+      if (result.confirmations) confirmations.push(...result.confirmations);
+      if (result.autoExecutions) autoExecutions.push(...result.autoExecutions);
+      if (result.widgets) widgets.push(...result.widgets);
+      if (result.reportPayload) reportPayload = result.reportPayload;
+      conversation.push({
+        role: "tool",
+        tool_call_id: call.id,
+        content: JSON.stringify(result.data).slice(0, 12_000),
+      });
+    }
+  }
+
+  return {
+    mode: "llm",
+    model: activeLlm.model,
+    routedTier,
+    reply: "已完成多轮工具调度，请查看下方汇总结论与操作卡片。",
+    toolTrace: trace,
+    actions: dedupeActions(actions),
+    citations: formatCitations(citationHits),
+    confirmations,
+    autoExecutions,
+    widgets: widgets.slice(0, 6),
+    reportPayload,
+    knowledgeStats: knowledgeStats(String(ctx.identity.user.tenantId)),
+    updatedContext: nextContext,
+    ...(usageTotal.totalTokens > 0 ? { usage: usageTotal } : {}),
+  };
+}
+
+/** 本地 Hybrid RAG + 全业务工具 + 页面感知兜底引擎（支持冻结帧、晨报、能耗、维保与两档权限交互）。 */
+async function runLocalRagAgent(
+  ctx: ToolContext,
+  prompt: string,
+  messages: ChatTurnMessage[],
+  workingContext?: SessionWorkingContext,
+  onEvent?: (evt: AgentStreamEvent) => void,
+  uiContext?: UiPageContext,
+): Promise<AgentChatResponse> {
+  onEvent?.({ type: "stage", message: "本地 Hybrid RAG + 上下文引擎分析意图中…" });
+
+  const explicitDate = /(20\d{2}-\d{2}-\d{2}|昨天|今天|今日|30天|一个月|近一月|本月|近7天|7天|一周)/.test(prompt);
+  const parsedRange = parseDateRange(prompt);
+  const from = !explicitDate && workingContext?.lastFrom ? workingContext.lastFrom : parsedRange.from;
+  const to = !explicitDate && workingContext?.lastTo ? workingContext.lastTo : parsedRange.to;
+
+  const explicitVehicleHint = extractVehicleHint(prompt);
+  const wantsFleetScope = /(全车队|所有车|全部车辆|车队整体)/.test(prompt);
+  const hasPronoun = /(它|这辆|该车|那辆|这台|同辆|当前.*车|继续|再查|接着|还有|那.*呢)/.test(prompt);
+
+  const trace: { tool: string; summary: string }[] = [];
+  const actions: AgentAction[] = [];
+  const citationHits: KnowledgeHit[] = [];
+  const confirmations: PendingConfirmation[] = [];
+  const autoExecutions: AutoExecutedAction[] = [];
+  const widgets: AgentInlineWidget[] = [];
+  const sections: string[] = [];
+  let reportPayload: Record<string, unknown> | undefined;
+
+  const owner: LlmOwner = {
+    tenantId: String(ctx.identity.user.tenantId),
+    userId: String(ctx.identity.user.userId),
+    isAdmin: accessLevel(ctx.identity) === "admin",
+  };
+  const compactRes = await maybeAutoCompact(
+    owner,
+    messages,
+    workingContext,
+    false,
+    message => onEvent?.({ type: "stage", message }),
+  );
+  if (compactRes.didCompact && compactRes.compactNote) {
+    trace.push({ tool: "auto_compact", summary: compactRes.compactNote });
+    onEvent?.({ type: "tool_done", tool: "auto_compact", summary: compactRes.compactNote });
+  }
+
+  const nextContext: SessionWorkingContext = {
+    ...workingContext,
+    lastFrom: from,
+    lastTo: to,
+    compactedUpToCount: compactRes.compactedUpToCount,
+    lastPromptChars: compactRes.uncompactedChars,
+    ...(compactRes.rollingSummary ? { rollingSummary: compactRes.rollingSummary } : {}),
+  };
+
+  if (wantsFleetScope) {
+    delete nextContext.lastVehicleId;
+    delete nextContext.lastVehicleName;
+  } else if (!nextContext.lastVehicleId && uiContext?.vehicleId) {
+    nextContext.lastVehicleId = uiContext.vehicleId;
+    nextContext.lastVehicleName = uiContext.plateNo || uiContext.vehicleId;
+  }
+
+  const subHint = extractSubsystemHint(prompt);
+  if (subHint) nextContext.lastSubsystem = subHint;
+  const fcHint = extractFaultCodeHint(prompt) || (hasPronoun ? workingContext?.lastFaultCode : undefined);
+  if (fcHint) nextContext.lastFaultCode = fcHint;
+
+  const wantsDailyBrief = /(风险.*晨报|巡检晨报|每日巡检|风险巡检|今日简报)/.test(prompt);
+  const wantsFreezeFrame = /(冻结帧|前后.*分钟|跨子系统|关联排查|根因排查|关联分析)/.test(prompt);
+  const wantsSetVehiclePref = /(收藏|取消收藏|个人分组|分到.*组|移入.*组)/.test(prompt);
+  const wantsUpdateHabit = /(刷新间隔|刷新频率|地图.*切换|百度地图|谷歌地图|显示.*自编号|显示.*车牌|监控习惯|监控偏好)/.test(prompt);
+  const wantsCommandPropose = /(下发指令|发送指令|读取版本|终端.*上传|远程控制|发消息给.*车|发指令)/.test(prompt);
+  const wantsRulePropose = /(修改?.*规则|改.*限速|改.*里程方案|改.*报警等级|改.*提醒|策略.*(启用|停用))/.test(prompt);
+  const wantsMaint = /(维保|保养|年检|保险|到期|提醒)/.test(prompt) && !wantsRulePropose;
+  const wantsEnergy = /(能耗|电耗|百公里|充电记录|充电异常|空调使用)/.test(prompt);
+  const wantsFenceCmd = /(围栏|越界|指令下发|下发日志)/.test(prompt) && !wantsCommandPropose;
+  const wantsBatchAlarm = /批量.*(处理|处置|忽略|误报).*(报警|异常|故障)/.test(prompt);
+  const wantsConfirmAlarm = !wantsBatchAlarm && /(处理|已处理|处置|忽略|误报).*(报警|异常|故障)|将.*(报警|异常).*(处理|忽略|误报)/.test(prompt);
+  const wantsNav = /(打开|去|跳转|进入|在哪|找一下|怎么找|页面|菜单|大屏|工作台)/.test(prompt);
+  const wantsSubsystem = Boolean(subHint) && !wantsFreezeFrame && /(信号|数据|波动|定义|查看|透视|分析|变化|怎么样)/.test(prompt);
+  const wantsReport = !wantsDailyBrief && (/(报告|图文|体检|汇总|里程|速度)/.test(prompt) || (/(分析)/.test(prompt) && !wantsSubsystem && !wantsFreezeFrame));
+  const wantsFault = !wantsFreezeFrame && /(故障|报警|异常|故障码|告警|未处理)/.test(prompt) && !wantsConfirmAlarm && !wantsBatchAlarm && !wantsRulePropose;
+  const wantsPlayback = /(轨迹|回放|停留|超速|历史路径)/.test(prompt);
+  const wantsVehicle = (/(车|车队|在线|离线|行驶|状态|soc|多少辆)/.test(prompt) || Boolean(explicitVehicleHint)) && !wantsSetVehiclePref && !wantsCommandPropose && !wantsRulePropose;
+  const wantsKnowledge =
+    /(0x[0-9a-f]+|协议|报文|can|采集|解析|信号|字节|dm1|电机|mcu|什么意思|怎么定义)/i.test(prompt) ||
+    Boolean(fcHint);
+
+  let matchedVehicleId: string | undefined;
+  let vehicleHint = explicitVehicleHint;
+  const inheritedId = workingContext?.lastVehicleId || uiContext?.vehicleId;
+  const inheritedName = workingContext?.lastVehicleName || uiContext?.plateNo || inheritedId;
+  if (
+    !explicitVehicleHint &&
+    !wantsFleetScope &&
+    inheritedId &&
+    (hasPronoun || wantsReport || wantsFault || wantsPlayback || wantsSubsystem || wantsFreezeFrame || wantsConfirmAlarm || wantsBatchAlarm || wantsSetVehiclePref || wantsCommandPropose || wantsRulePropose)
+  ) {
+    matchedVehicleId = inheritedId;
+    vehicleHint = inheritedName;
+    const srcLabel = workingContext?.lastVehicleId ? "会话锚点" : "当前页面选中车辆";
+    const summary = `继承${srcLabel}：${vehicleHint}（${from} ~ ${to}）`;
+    trace.push({ tool: "context_memory", summary });
+    onEvent?.({ type: "tool_done", tool: "context_memory", summary });
+  }
+
+  if (wantsDailyBrief) {
+    onEvent?.({ type: "tool_start", tool: "generate_daily_risk_brief" });
+    const brief = await toolGenerateDailyRiskBrief(ctx);
+    trace.push({ tool: brief.tool, summary: brief.summary });
+    onEvent?.({ type: "tool_done", tool: brief.tool, summary: brief.summary });
+    if (brief.actions) actions.push(...brief.actions);
+    if (brief.widgets) widgets.push(...brief.widgets);
+    if (brief.reportPayload) reportPayload = brief.reportPayload;
+    const bData = brief.data as {
+      window: string;
+      fleetSnapshot: { totalAuthorized: number; sampledOnline: number; offlineVehicles: string[]; lowSocVehicles: string[] };
+      profileSummary: { healthScore?: number; healthGrade?: string; totalMileage?: number; unprocessedAlarms?: number };
+      topFaultCodes: { faultCode: string; eventType: string; occurrences: number }[];
+      recent2DaysAlarms: number;
+    };
+    sections.push(
+      [
+        `### 车队每日运营风险巡检晨报（${bData.window}）`,
+        `| 关键指标 | 当前状态 |`,
+        `| :--- | :--- |`,
+        `| 授权车队 / 在线样本 | ${bData.fleetSnapshot.totalAuthorized} 辆 / 在线 ${bData.fleetSnapshot.sampledOnline} 辆 |`,
+        `| 车队健康评分 | **${bData.profileSummary.healthScore ?? 90} 分 (${bData.profileSummary.healthGrade || "A"}级)** |`,
+        `| 近2日报警 / 待闭环 | ${bData.recent2DaysAlarms} 次 / 待处理 ${bData.profileSummary.unprocessedAlarms ?? 0} 条 |`,
+        `| 离线车示例 | ${bData.fleetSnapshot.offlineVehicles.join("、") || "无"} |`,
+        `| 低电量 (≤20%) | ${bData.fleetSnapshot.lowSocVehicles.join("、") || "无"} |`,
+        bData.topFaultCodes.length
+          ? `- **高频故障码**：${bData.topFaultCodes.map(f => `\`${f.faultCode}\` (${f.occurrences}次)`).join("、")}`
+          : "- **高频故障码**：窗口内无集中触发故障码",
+      ].join("\n"),
+    );
+  }
+
+  if (wantsFreezeFrame) {
+    onEvent?.({ type: "tool_start", tool: "correlate_fault_freeze_frame" });
+    const ffRes = await toolCorrelateFaultFreezeFrame(ctx, {
+      vehicleId: matchedVehicleId,
+      vehicleName: matchedVehicleId ? undefined : vehicleHint,
+    });
+    trace.push({ tool: ffRes.tool, summary: ffRes.summary });
+    onEvent?.({ type: "tool_done", tool: ffRes.tool, summary: ffRes.summary });
+    if (ffRes.actions) actions.push(...ffRes.actions);
+    if (ffRes.widgets) widgets.push(...ffRes.widgets);
+    const ffData = ffRes.data as {
+      plateNo?: string;
+      referenceTime?: string;
+      triggerFault?: string;
+      subsystems?: {
+        subsystem: string;
+        sampleCount: number;
+        activeFaults: { field: string; code?: string; level?: string; description?: string }[];
+        topTrends: { field: string; unit?: string; first: number; last: number; delta: number }[];
+      }[];
+    };
+    const rows = (ffData.subsystems || []).map(
+      s =>
+        `| ${s.subsystem} | ${s.sampleCount} | ${
+          s.activeFaults.length
+            ? s.activeFaults.map(f => `\`${f.code}\` ${f.description}`).join("；")
+            : s.topTrends.slice(0, 2).map(t => `${t.field}:${t.first}→${t.last}${t.unit || ""}`).join("；") || "暂无采样"
+        } |`,
+    );
+    sections.push(
+      [
+        `### 跨子系统故障冻结帧关联（${ffData.plateNo || ""} · ${ffData.referenceTime || ""}）`,
+        `触发参照：${ffData.triggerFault || "最新采样窗口"}`,
+        `| 子系统 | 样本数 | 异常故障码 / 核心物理量波动 |`,
+        `| :--- | :--- | :--- |`,
+        ...rows,
+      ].join("\n"),
+    );
+  }
+
+  if (wantsMaint) {
+    onEvent?.({ type: "tool_start", tool: "query_maintenance_reminders" });
+    const mRes = await toolQueryMaintenanceReminders(ctx, { vehicleName: vehicleHint });
+    trace.push({ tool: mRes.tool, summary: mRes.summary });
+    onEvent?.({ type: "tool_done", tool: mRes.tool, summary: mRes.summary });
+    if (mRes.actions) actions.push(...mRes.actions);
+    sections.push(`**维保 / 年检 / 保险与到期提醒**\n${mRes.summary}`);
+  }
+
+  if (wantsEnergy) {
+    onEvent?.({ type: "tool_start", tool: "query_energy_charging" });
+    const eRes = await toolQueryEnergyCharging(ctx, { from, to, vehicleName: vehicleHint });
+    trace.push({ tool: eRes.tool, summary: eRes.summary });
+    onEvent?.({ type: "tool_done", tool: eRes.tool, summary: eRes.summary });
+    if (eRes.actions) actions.push(...eRes.actions);
+    sections.push(`**能耗与充电分析（${from} ~ ${to}）**\n${eRes.summary}`);
+  }
+
+  if (wantsFenceCmd) {
+    onEvent?.({ type: "tool_start", tool: "query_fences_commands" });
+    const fRes = await toolQueryFencesCommands(ctx, { keyword: vehicleHint });
+    trace.push({ tool: fRes.tool, summary: fRes.summary });
+    onEvent?.({ type: "tool_done", tool: fRes.tool, summary: fRes.summary });
+    if (fRes.actions) actions.push(...fRes.actions);
+    sections.push(`**电子围栏与指令下发检索**\n${fRes.summary}`);
+  }
+
+  if (wantsNav) {
+    onEvent?.({ type: "tool_start", tool: "navigate_workspace" });
+    const navRes = toolNavigateWorkspace(ctx, { query: prompt });
+    trace.push({ tool: navRes.tool, summary: navRes.summary });
+    onEvent?.({ type: "tool_done", tool: navRes.tool, summary: navRes.summary });
+    if (navRes.actions?.length) {
+      actions.push(...navRes.actions);
+      sections.push(`**功能页面匹配**\n${navRes.summary}`);
+    }
+  }
+
+  if ((wantsVehicle || explicitVehicleHint) && !matchedVehicleId && !wantsDailyBrief) {
+    onEvent?.({ type: "tool_start", tool: "search_vehicles" });
+    const vehRes = await toolSearchVehicles(ctx, { keyword: vehicleHint, limit: 8 });
+    trace.push({ tool: vehRes.tool, summary: vehRes.summary });
+    onEvent?.({ type: "tool_done", tool: vehRes.tool, summary: vehRes.summary });
+    if (vehRes.actions) actions.push(...vehRes.actions);
+    if (vehRes.widgets) widgets.push(...vehRes.widgets);
+    const vData = vehRes.data as {
+      vehicles: { id: string; name: string; status: string; speed: number | null; soc: number | null; group: string }[];
+    };
+    if (vData.vehicles.length > 0 && (explicitVehicleHint || vData.vehicles.length === 1)) {
+      matchedVehicleId = vData.vehicles[0].id;
+      nextContext.lastVehicleId = vData.vehicles[0].id;
+      nextContext.lastVehicleName = vData.vehicles[0].name;
+    }
+    const preview = vData.vehicles
+      .slice(0, 5)
+      .map(v => `- ${v.name}（${v.status} · 车速 ${v.speed ?? "—"} km/h · SOC ${v.soc ?? "—"}% · ${v.group}）`)
+      .join("\n");
+    sections.push(`**授权车队概览**\n${vehRes.summary}${preview ? "\n" + preview : ""}`);
+  }
+
+  if (wantsSetVehiclePref) {
+    onEvent?.({ type: "tool_start", tool: "set_vehicle_preference" });
+    const grpMatch = prompt.match(/(?:分组[设为到成]?|分到|移入|放到)[「"'【]?([^\s」"'】，。、]{1,24})/);
+    const favFlag = /取消收藏/.test(prompt) ? false : /收藏/.test(prompt) ? true : undefined;
+    const prefRes = await toolSetVehiclePreference(ctx, {
+      vehicleId: matchedVehicleId,
+      vehicleName: matchedVehicleId ? undefined : vehicleHint,
+      favorite: favFlag,
+      group: grpMatch?.[1]?.replace(/(分组|组)$/, ""),
+    });
+    trace.push({ tool: prefRes.tool, summary: prefRes.summary });
+    onEvent?.({ type: "tool_done", tool: prefRes.tool, summary: prefRes.summary });
+    if (prefRes.autoExecutions) autoExecutions.push(...prefRes.autoExecutions);
+    if (prefRes.actions) actions.push(...prefRes.actions);
+    sections.push(`**第一档 · 免确认直改生效**\n${prefRes.summary}`);
+  }
+
+  if (wantsUpdateHabit) {
+    onEvent?.({ type: "tool_start", tool: "update_monitor_habit" });
+    const posMatch = prompt.match(/定位[^0-9]{0,6}(\d+)\s*秒/);
+    const alarmMatch = prompt.match(/报警[^0-9]{0,6}(\d+)\s*秒/);
+    const anySecMatch = !posMatch && !alarmMatch ? prompt.match(/(\d+)\s*秒/) : null;
+    const habitRes = await toolUpdateMonitorHabit(ctx, {
+      positionRefresh: posMatch ? Number(posMatch[1]) : anySecMatch ? Number(anySecMatch[1]) : undefined,
+      alarmRefresh: alarmMatch ? Number(alarmMatch[1]) : undefined,
+      vehicleDisplay: /自编号/.test(prompt) ? "自编号" : /车牌/.test(prompt) ? "车牌号" : undefined,
+      mapProvider: /谷歌/.test(prompt) ? "谷歌地图" : /百度/.test(prompt) ? "百度地图" : undefined,
+    });
+    trace.push({ tool: habitRes.tool, summary: habitRes.summary });
+    onEvent?.({ type: "tool_done", tool: habitRes.tool, summary: habitRes.summary });
+    if (habitRes.autoExecutions) autoExecutions.push(...habitRes.autoExecutions);
+    if (habitRes.actions) actions.push(...habitRes.actions);
+    sections.push(`**第一档 · 免确认直改生效**\n${habitRes.summary}`);
+  }
+
+  if (wantsCommandPropose) {
+    onEvent?.({ type: "tool_start", tool: "propose_vehicle_command" });
+    const commandType = /消息|发话|通知|提示/.test(prompt)
+      ? "MESSAGE"
+      : /上传/.test(prompt)
+        ? "MEDIA_UPLOAD"
+        : /音视频|列表|库存/.test(prompt)
+          ? "MEDIA_INVENTORY"
+          : "READ_VERSION";
+    const msgMatch = prompt.match(/(?:内容|消息)[是为:：]?[「"']([^」"']+)/);
+    const cmdRes = await toolProposeVehicleCommand(ctx, {
+      vehicleId: matchedVehicleId,
+      vehicleName: matchedVehicleId ? undefined : vehicleHint,
+      commandType,
+      messageContent: msgMatch?.[1],
+      reason: prompt.slice(0, 120),
+    });
+    trace.push({ tool: cmdRes.tool, summary: cmdRes.summary });
+    onEvent?.({ type: "tool_done", tool: cmdRes.tool, summary: cmdRes.summary });
+    if (cmdRes.confirmations) confirmations.push(...cmdRes.confirmations);
+    sections.push(`**第二档 · 高风险二次确认卡**\n${cmdRes.summary}`);
+  }
+
+  if (wantsRulePropose) {
+    onEvent?.({ type: "tool_start", tool: "propose_rule_change" });
+    const speedMatch = prompt.match(/限速[^0-9]{0,6}(\d+)/);
+    const durMatch = prompt.match(/(\d+)\s*秒/);
+    const kmMatch = prompt.match(/(\d+)\s*(?:km|公里)/i);
+    const ruleRes = await toolProposeRuleChange(ctx, {
+      scope: /里程方案|GPS里程|仪表里程/.test(prompt)
+        ? "vehicle"
+        : /提醒|维保间隔/.test(prompt)
+          ? "reminder"
+          : /报警等级|零级|一级|二级|三级/.test(prompt)
+            ? "alarm"
+            : "platform",
+      kind: /疲劳/.test(prompt) ? "疲劳驾驶" : /超速/.test(prompt) ? "超速" : undefined,
+      vehicleId: matchedVehicleId,
+      vehicleName: matchedVehicleId ? undefined : vehicleHint,
+      status: /停用|关闭/.test(prompt) ? "停用" : /启用|开启/.test(prompt) ? "启用" : undefined,
+      speedLimit: speedMatch ? Number(speedMatch[1]) : undefined,
+      durationSec: durMatch ? Number(durMatch[1]) : undefined,
+      mileageMode: /仪表里程/.test(prompt) ? "仪表里程" : /GPS里程/i.test(prompt) ? "GPS里程" : undefined,
+      maintainIntervalKm: kmMatch ? Number(kmMatch[1]) : undefined,
+      reason: prompt.slice(0, 120),
+    });
+    trace.push({ tool: ruleRes.tool, summary: ruleRes.summary });
+    onEvent?.({ type: "tool_done", tool: ruleRes.tool, summary: ruleRes.summary });
+    if (ruleRes.confirmations) confirmations.push(...ruleRes.confirmations);
+    sections.push(`**第二档 · 规则变更确认卡**\n${ruleRes.summary}`);
+  }
+
+  if (wantsBatchAlarm || wantsConfirmAlarm) {
+    const toolName = wantsBatchAlarm ? "propose_batch_alarm_handling" : "propose_alarm_handling";
+    onEvent?.({ type: "tool_start", tool: toolName });
+    const targetStatus: AlarmTargetState = /误报/.test(prompt)
+      ? "FALSE_POSITIVE"
+      : /忽略/.test(prompt)
+        ? "IGNORED"
+        : /已处理|完成/.test(prompt)
+          ? "HANDLED"
+          : "PROCESSING";
+    const cfmRes = wantsBatchAlarm
+      ? await toolProposeBatchAlarmHandling(ctx, {
+          vehicleId: matchedVehicleId,
+          vehicleName: matchedVehicleId ? undefined : vehicleHint,
+          targetStatus,
+          reason: prompt.slice(0, 120),
+        })
+      : await toolProposeAlarmHandling(ctx, {
+          vehicleId: matchedVehicleId,
+          vehicleName: matchedVehicleId ? undefined : vehicleHint,
+          targetStatus,
+          reason: prompt.slice(0, 120),
+        });
+    trace.push({ tool: cfmRes.tool, summary: cfmRes.summary });
+    onEvent?.({ type: "tool_done", tool: cfmRes.tool, summary: cfmRes.summary });
+    if (cfmRes.confirmations?.length) confirmations.push(...cfmRes.confirmations);
+    if (cfmRes.actions) actions.push(...cfmRes.actions);
+    sections.push(`**人机确认提案（HITL）**\n${cfmRes.summary}`);
+  }
+
+  if (wantsSubsystem && subHint) {
+    onEvent?.({ type: "tool_start", tool: "inspect_subsystem_signals" });
+    const subRes = await toolInspectSubsystemSignals(ctx, {
+      vehicleId: matchedVehicleId,
+      vehicleName: matchedVehicleId ? undefined : vehicleHint,
+      subsystem: subHint,
+      from,
+      to,
+    });
+    trace.push({ tool: subRes.tool, summary: subRes.summary });
+    onEvent?.({ type: "tool_done", tool: subRes.tool, summary: subRes.summary });
+    if (subRes.actions) actions.push(...subRes.actions);
+    const subData = subRes.data as {
+      activeFaults?: { field: string; code?: string; level?: string; description?: string; faultSamples: number }[];
+      topContinuousTrends?: { field: string; unit?: string; first: number; last: number; delta: number }[];
+    };
+    const faultLines = (subData.activeFaults || []).map(
+      f => `- **故障码 ${f.field}**：\`${f.code}\`（${f.level || "待定级"} · ${f.faultSamples}次）— ${f.description}`,
+    );
+    const trendLines = (subData.topContinuousTrends || [])
+      .slice(0, 3)
+      .map(t => `- **连续物理量 ${t.field}**：${t.first} → ${t.last}${t.unit ? ` ${t.unit}` : ""}（Δ ${t.delta >= 0 ? "+" : ""}${t.delta}）`);
+    sections.push(`**子系统语义透视（${subHint}）**\n${subRes.summary}${[...faultLines, ...trendLines].length ? "\n" + [...faultLines, ...trendLines].join("\n") : ""}`);
+  }
+
+  if (wantsPlayback && matchedVehicleId) {
+    onEvent?.({ type: "tool_start", tool: "get_telemetry_playback" });
+    const pbRes = await toolGetTelemetryPlayback(ctx, { vehicleId: matchedVehicleId, from, to });
+    trace.push({ tool: pbRes.tool, summary: pbRes.summary });
+    onEvent?.({ type: "tool_done", tool: pbRes.tool, summary: pbRes.summary });
+    if (pbRes.actions) actions.push(...pbRes.actions);
+    sections.push(`**单车轨迹与工况回放（${vehicleHint || matchedVehicleId} · ${from} ~ ${to}）**\n${pbRes.summary}`);
+  }
+
+  if (wantsReport) {
+    onEvent?.({ type: "tool_start", tool: "get_vehicle_profile_report" });
+    const repRes = await toolGetVehicleProfileReport(ctx, {
+      vehicleId: matchedVehicleId,
+      vehicleName: matchedVehicleId ? undefined : vehicleHint,
+      from,
+      to,
+    });
+    trace.push({ tool: repRes.tool, summary: repRes.summary });
+    onEvent?.({ type: "tool_done", tool: repRes.tool, summary: repRes.summary });
+    if (repRes.actions) actions.push(...repRes.actions);
+    if (repRes.reportPayload) reportPayload = repRes.reportPayload;
+    const repData = repRes.data as { highlights?: string[]; suggestions?: string[] };
+    const lines = [...(repData.highlights || []), ...(repData.suggestions || []).map(s => `建议：${s}`)];
+    sections.push(`**图文体检汇总（${vehicleHint ? `${vehicleHint} · ` : ""}${from} ~ ${to}）**\n${lines.map(l => `- ${l}`).join("\n")}`);
+  } else if (wantsFault) {
+    onEvent?.({ type: "tool_start", tool: "query_fault_alarms" });
+    const faultRes = await toolQueryFaultAlarms(ctx, {
+      vehicleId: matchedVehicleId,
+      faultOnly: /故障码|故障/.test(prompt),
+      from,
+      to,
+      limit: 8,
+    });
+    trace.push({ tool: faultRes.tool, summary: faultRes.summary });
+    onEvent?.({ type: "tool_done", tool: faultRes.tool, summary: faultRes.summary });
+    if (faultRes.actions) actions.push(...faultRes.actions);
+    const fData = faultRes.data as { rows: Record<string, unknown>[] };
+    const topRows = fData.rows
+      .slice(0, 5)
+      .map(
+        r =>
+          `- [${String(r.车辆 || r.vehicleId || "未知")}] ${String(r.报警类型 || r.eventType || "事件")} ${r.故障码 ? `(${r.故障码})` : ""} · ${String(r.报警描述 || r.description || "")}`,
+      )
+      .join("\n");
+    sections.push(
+      `**故障与报警检索（${vehicleHint ? `${vehicleHint} · ` : ""}${from} ~ ${to}）**\n${faultRes.summary}${topRows ? "\n" + topRows : ""}`,
+    );
+  }
+
+  if (
+    wantsKnowledge ||
+    (!wantsNav && !wantsReport && !wantsFault && !wantsVehicle && !wantsPlayback && !wantsSubsystem && !wantsConfirmAlarm && !wantsBatchAlarm && !wantsFreezeFrame && !wantsDailyBrief && !wantsMaint && !wantsEnergy && !wantsFenceCmd && !wantsSetVehiclePref && !wantsUpdateHabit && !wantsCommandPropose && !wantsRulePropose)
+  ) {
+    onEvent?.({ type: "tool_start", tool: "search_knowledge" });
+    const ragQuery = fcHint && !prompt.includes(fcHint) ? `${prompt} ${fcHint}` : prompt;
+    const ragRes = await toolSearchKnowledge(ctx, { query: ragQuery, category: "all", limit: 4 });
+    trace.push({ tool: ragRes.tool, summary: ragRes.summary });
+    onEvent?.({ type: "tool_done", tool: ragRes.tool, summary: ragRes.summary });
+    if (ragRes.citations) citationHits.push(...ragRes.citations);
+    if (ragRes.actions) actions.push(...ragRes.actions);
+    if (ragRes.citations?.length) {
+      const top = ragRes.citations
+        .slice(0, 3)
+        .map(h => `- **${h.doc.title}**（来源：${h.doc.source}）\n  ${h.doc.content.slice(0, 180)}`)
+        .join("\n");
+      sections.push(`**Hybrid RAG 协议与字典知识检索**\n${top}`);
+    }
+  }
+
+  if (!sections.length) {
+    sections.push(
+      "当前运行在本地 Hybrid RAG 引擎：\n- 查询车辆、故障冻结帧关联、维保/能耗/充电记录\n- 一键生成《车队每日风险巡检晨报》与图文报告\n- 支持顶部 **「模型接入」** 配置你自己的云端大模型 API Key 开启深度多步规划。",
+    );
+  }
+
+  const finalText = sections.join("\n\n");
+  onEvent?.({ type: "delta", text: finalText });
+
+  return {
+    mode: "local-rag",
+    reply: finalText,
+    toolTrace: trace,
+    actions: dedupeActions(actions),
+    citations: formatCitations(citationHits),
+    confirmations,
+    autoExecutions,
+    widgets: widgets.slice(0, 6),
+    reportPayload,
+    knowledgeStats: knowledgeStats(String(ctx.identity.user.tenantId)),
+    updatedContext: nextContext,
+  };
+}
+
+/** 统一 Agent 入口：自动读取当前账号云端 API 配置，支持页面实时上下文注入、中断信号、流式与本地 Hybrid RAG 回退。 */
+export async function runAgentChat(
+  ctx: ToolContext,
+  messages: ChatTurnMessage[],
+  workingContext?: SessionWorkingContext,
+  onEvent?: (evt: AgentStreamEvent) => void,
+  options?: { uiContext?: UiPageContext; abortSignal?: AbortSignal },
+): Promise<AgentChatResponse> {
+  const latest = [...messages].reverse().find(m => m.role === "user")?.content?.trim() || "";
+  const llm = getLlmConfig({
+    tenantId: String(ctx.identity.user.tenantId),
+    userId: String(ctx.identity.user.userId),
+    isAdmin: accessLevel(ctx.identity) === "admin",
+  });
+
+  if (!latest) {
+    return {
+      mode: llm ? "llm" : "local-rag",
+      model: llm?.model,
+      reply: "请输入你想查询的车辆、故障码、冻结帧、维保能耗或想打开的页面。",
+      toolTrace: [],
+      actions: [],
+      citations: [],
+      confirmations: [],
+      knowledgeStats: knowledgeStats(String(ctx.identity.user.tenantId)),
+      updatedContext: workingContext || {},
+    };
+  }
+
+  if (llm) {
+    try {
+      return await runLlmAgent(
+        ctx,
+        llm,
+        messages,
+        workingContext,
+        onEvent,
+        options?.uiContext,
+        options?.abortSignal,
+      );
+    } catch (err) {
+      if (options?.abortSignal?.aborted) {
+        return {
+          mode: "llm",
+          model: llm.model,
+          reply: "已手动停止本次生成。",
+          toolTrace: [],
+          actions: [],
+          citations: [],
+          confirmations: [],
+          knowledgeStats: knowledgeStats(String(ctx.identity.user.tenantId)),
+          updatedContext: workingContext || {},
+        };
+      }
+      const errMsg = err instanceof Error ? err.message : "云端模型调用异常";
+      onEvent?.({ type: "stage", message: `云端模型暂不可用（${errMsg}），自动切换本地 Hybrid RAG…` });
+      const fallback = await runLocalRagAgent(
+        ctx,
+        latest,
+        messages,
+        workingContext,
+        undefined,
+        options?.uiContext,
+      );
+      const notice = `\n\n*(云端模型调用失败：${errMsg}，已自动回退本地 Hybrid RAG 返回真实数据。)*`;
+      onEvent?.({ type: "delta", text: notice });
+      return {
+        ...fallback,
+        reply: `${fallback.reply}${notice}`,
+      };
+    }
+  }
+  return runLocalRagAgent(ctx, latest, messages, workingContext, onEvent, options?.uiContext);
+}

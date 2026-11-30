@@ -17,6 +17,7 @@ type Fence = {
 export function MonitorMap({
   vehicles,
   onSelect,
+  onFocusPin,
   notify,
   track,
   fitTrack = true,
@@ -26,6 +27,7 @@ export function MonitorMap({
 }: {
   vehicles: Vehicle[];
   onSelect: (v: Vehicle) => void;
+  onFocusPin?: (v: Vehicle) => void;
   notify: (s: string) => void;
   track?: { longitude?: number; latitude?: number }[];
   fitTrack?: boolean;
@@ -43,7 +45,8 @@ export function MonitorMap({
     tiles = useRef<Leaflet.TileLayer | null>(null),
     appliedFocus = useRef<typeof focus>(undefined),
     fitted = useRef(false),
-    select = useRef(onSelect);
+    select = useRef(onSelect),
+    focusPinRef = useRef(onFocusPin);
   const [ready, setReady] = useState(false),
     [mapZoom, setMapZoom] = useState(11),
     [tileError, setTileError] = useState(false),
@@ -56,6 +59,9 @@ export function MonitorMap({
   useEffect(() => {
     select.current = onSelect;
   }, [onSelect]);
+  useEffect(() => {
+    focusPinRef.current = onFocusPin;
+  }, [onFocusPin]);
   const located = vehicles.filter(
     (v) =>
       Number.isFinite(v.longitude) &&
@@ -183,13 +189,22 @@ export function MonitorMap({
       else {
         const list = document.createElement("div");
         list.className = "osm-vehicle-list";
+        const isClusterView = (map.current?.getZoom() ?? mapZoom) < 13;
         for (const vehicle of group) {
           const button = document.createElement("button");
           button.type = "button";
-          button.textContent = vehicle.name + " · " + vehicle.status;
+          button.textContent = isClusterView
+            ? `${vehicle.name} · ${vehicle.status}（定位）`
+            : `${vehicle.name} · ${vehicle.status}（详情）`;
           button.addEventListener("click", () => {
-            map.current?.setView([vehicle.latitude!, vehicle.longitude!], 14);
-            select.current(vehicle);
+            marker.closePopup();
+            if (isClusterView) {
+              map.current?.setView([vehicle.latitude!, vehicle.longitude!], 15, { animate: false });
+              setMapZoom(15);
+              focusPinRef.current?.(vehicle);
+            } else {
+              select.current(vehicle);
+            }
           });
           list.append(button);
         }
