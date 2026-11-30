@@ -70,10 +70,12 @@ export interface ReportSummaryInput {
   subsystemAnalysis?: {
     system?: string;
     sampleCount?: number;
+    sampledVehicleCount?: number;
+    targetVehicleCount?: number;
     numericSignals?: { field: string; unit?: string; first: number; last: number; delta: number; min: number; max: number; avg: number; range: number }[];
     stateSignals?: {
       field: string;
-      transitions: number;
+      transitions?: number;
       distinctCount: number;
       topValues?: { value: string; decodedLabel?: string; count: number }[];
     }[];

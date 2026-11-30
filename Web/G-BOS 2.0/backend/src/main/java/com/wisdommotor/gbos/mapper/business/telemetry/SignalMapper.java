@@ -2,6 +2,8 @@ package com.wisdommotor.gbos.mapper.business.telemetry;
 
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.beans.factory.annotation.Value;
+import com.wisdommotor.gbos.domain.business.telemetry.QueryWindow;
+import com.wisdommotor.gbos.domain.business.telemetry.SignalSampleWindow;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Key;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Bucket;
 import org.springframework.stereotype.Repository;
@@ -105,10 +107,26 @@ public class SignalMapper {
             int limit,
             long offset) {
         var keys = lastKeys(tenant, dept, system, vehicle, from, to, limit, offset);
-        if (keys.isEmpty()) return List.of();
-        Instant low = Instant.ofEpochSecond(keys.getLast().second());
-        Instant high = Instant.ofEpochSecond(keys.getFirst().second()).plusSeconds(1);
-        var bounded = args(tenant, dept, system, vehicle, from.isAfter(low) ? from : low,
+        return readSamples(tenant, dept, system, from, to, keys);
+    }
+
+    /** 按已选定的车辆与采集秒批量取回完整信号，不扩大原查询时间范围。 */
+    public List<Map<String, Object>> readSamples(
+            String tenant, Long dept, String system, Instant from, Instant to, List<Key> keys) {
+        var rows = new ArrayList<Map<String, Object>>();
+        for (int offset = 0; offset < keys.size(); offset += 200) {
+            rows.addAll(readSampleBatch(tenant, dept, system, from, to,
+                    keys.subList(offset, Math.min(offset + 200, keys.size()))));
+        }
+        return rows;
+    }
+
+    private List<Map<String, Object>> readSampleBatch(
+            String tenant, Long dept, String system, Instant from, Instant to, List<Key> keys) {
+        var seconds = keys.stream().mapToLong(Key::second).summaryStatistics();
+        Instant low = Instant.ofEpochSecond(seconds.getMin());
+        Instant high = Instant.ofEpochSecond(seconds.getMax()).plusSeconds(1);
+        var bounded = args(tenant, dept, system, "", from.isAfter(low) ? from : low,
                 to.isBefore(high) ? to : high);
         var predicate = new StringJoiner(" OR ", "(", ")");
         for (int i = 0; i < keys.size(); i++) {
@@ -177,6 +195,32 @@ public class SignalMapper {
                         + " AS sampled_at FROM gb2_signal_fact f" + where() + ") samples",
                 args(tenant, dept, system, vehicle, from, to),
                 Long.class);
+    }
+
+    /** 报表按所选车辆和时间切片取最近的旧格式采集秒。 */
+    public List<Key> reportSampleKeys(String tenant, Long dept, String system, List<String> vehicles,
+                                      SignalSampleWindow sampling) {
+        if (vehicles.isEmpty()) return List.of();
+        QueryWindow window = sampling.window();
+        boolean useIndex = legacyIndex && window.from().getNano() == 0 && window.to().getNano() == 0;
+        String anchor = "FLOOR(UNIX_TIMESTAMP(:anchor))";
+        String second = useIndex ? "(f.sample_second - " + anchor + ")"
+                : "TIMESTAMPDIFF(SECOND,:anchor,f.recorded_at)";
+        String table = useIndex ? "gb2_signal_legacy_second" : "gb2_signal_fact";
+        String bounds = useIndex
+                ? "f.sample_second>=" + anchor + " AND f.sample_second<" + anchor + "+:durationSeconds"
+                : "f.recorded_at>=:from AND f.recorded_at<:to";
+        var params = scope(tenant, dept).addValue("system", system).addValue("vehicles", vehicles)
+                .addValue("from", Timestamp.from(window.from())).addValue("to", Timestamp.from(window.to()))
+                .addValue("anchor", Timestamp.from(Instant.ofEpochSecond(sampling.fromSecond())))
+                .addValue("durationSeconds", sampling.toSecond() - sampling.fromSecond())
+                .addValue("bucketSeconds", sampling.bucketSeconds());
+        return jdbc.query("SELECT f.vehicle_id,MAX(" + second + ") FROM " + table
+                + " f JOIN gb2_vehicle v ON v.id=f.vehicle_id AND v.tenant_id=f.tenant_id AND v.dept_id=f.dept_id"
+                + " WHERE f.tenant_id=:tenant AND f.dept_id=:dept AND f.system_name=:system"
+                + " AND f.vehicle_id IN (:vehicles) AND " + bounds
+                + " GROUP BY f.vehicle_id," + second + " - MOD(" + second + ",:bucketSeconds)",
+                params, (row, index) -> new Key(row.getString(1), system, sampling.fromSecond() + row.getLong(2)));
     }
 
     /** 固定筛选条件不接受客户端SQL字段。 */

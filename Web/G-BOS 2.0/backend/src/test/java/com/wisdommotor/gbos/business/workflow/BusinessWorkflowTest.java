@@ -363,6 +363,55 @@ public class BusinessWorkflowTest {
 
     /** 实际遥测乱序写入后按时间回放，重复事件不会被重复计入。 */
     @Test
+    void fleetSubsystemReportSamplesSelectedVehiclesAndCountsChangesPerVehicle() {
+        var selected = new ArrayList<String>();
+        for (int i = 0; i < 9; i++) {
+            selected.add(String.valueOf(assets.vehicle(a, null,
+                    change(Map.of("车牌号", "报告测试-" + i, "能源类型", "纯电动"))).get("_id")));
+        }
+        String other = String.valueOf(assets.vehicle(a, null,
+                change(Map.of("车牌号", "报告范围外", "能源类型", "纯电动"))).get("_id"));
+        Instant start = Instant.parse("2026-11-11T00:00:00Z");
+        var db = new org.springframework.jdbc.core.JdbcTemplate(source);
+        insertReportSignal(db, selected.get(0), start.plusSeconds(1), "该值不会入样", 2);
+        insertReportSignal(db, selected.get(0), start.plusSeconds(2), "停止", 0);
+        insertReportSignal(db, selected.get(1), start.plusSeconds(3), "运行", 1);
+        insertReportSignal(db, selected.get(0), start.plusSeconds(100), "运行", 1);
+        insertReportSignal(db, selected.get(1), start.plusSeconds(101), "运行", 1);
+        for (int i = 2; i < 8; i++) insertReportSignal(db, selected.get(i), start.plusSeconds(4), "停止", 0);
+        for (int i = 0; i < 201; i++) insertReportSignal(db, other, start.plusSeconds(1000 + i), "范围外", 3);
+        insertReportSignal(db, selected.get(8), start.plusSeconds(1800), "窗口结束", 3);
+
+        var profile = reports.vehicleProfile(a, query(Map.of(
+                "vehicleIds", String.join(",", selected), "subsystem", "vehicleControlUnit",
+                "from", start.toString(), "to", start.plusSeconds(1800).toString())));
+        var analysis = (Map<?, ?>) profile.get("subsystemAnalysis");
+        assertEquals(9, analysis.get("targetVehicleCount"));
+        assertEquals(8, analysis.get("sampledVehicleCount"));
+        assertEquals(10, analysis.get("sampleCount"));
+
+        var textState = (Map<?, ?>) ((List<?>) analysis.get("stateSignals")).getFirst();
+        assertEquals("状态", textState.get("field"));
+        assertEquals(2, textState.get("distinctCount"));
+        assertEquals(1, textState.get("transitions"));
+        var numericState = (Map<?, ?>) ((List<?>) analysis.get("numericSignals")).getFirst();
+        assertEquals("档位", numericState.get("field"));
+        assertEquals(2, numericState.get("distinctCount"));
+        assertEquals(1, numericState.get("transitions"));
+        assertEquals(List.of(Map.of("value", "0", "count", 7L), Map.of("value", "1", "count", 3L)),
+                numericState.get("topValues"));
+    }
+
+    private void insertReportSignal(org.springframework.jdbc.core.JdbcTemplate db, String vehicle,
+                                    Instant at, String state, int gear) {
+        db.update("""
+                INSERT INTO gb2_signal_fact(tenant_id,dept_id,vehicle_id,event_key,system_name,recorded_at,source,values_json)
+                VALUES (?,?,?,?, 'vehicleControlUnit',?, 'SIMULATION',?)
+                """, a.tenantId(), a.deptId(), vehicle, "report-" + at.getEpochSecond(),
+                java.sql.Timestamp.from(at), "{\"状态\":\"" + state + "\",\"档位\":" + gear + "}");
+    }
+
+    @Test
     void telemetryReplayAndReports() {
         String vehicle = vehicle();
         TelemetrySampleBo first = sample(vehicle, "one", 0, 0),

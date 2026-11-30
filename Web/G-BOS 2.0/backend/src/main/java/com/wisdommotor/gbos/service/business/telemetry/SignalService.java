@@ -14,6 +14,7 @@ import com.wisdommotor.gbos.domain.business.protocol.bo.CanFrameBo;
 import com.wisdommotor.gbos.domain.business.support.BusinessFault;
 import com.wisdommotor.gbos.domain.business.support.bo.BusinessQueryBo;
 import com.wisdommotor.gbos.domain.business.telemetry.QueryWindow;
+import com.wisdommotor.gbos.domain.business.telemetry.SignalSampleWindow;
 import com.wisdommotor.gbos.domain.business.telemetry.bo.TelemetrySampleBo;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Change;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Key;
@@ -306,6 +307,30 @@ public class SignalService {
                                 window.to(),
                                 query.pageSize(),
                                 query.offset());
+        return new BusinessPageVo(
+                legacyRows(rows),
+                mapper.count(
+                        who.tenantId(),
+                        who.deptId(),
+                        system,
+                        query.value("vehicleId"),
+                        window.from(),
+                        window.to()),
+                query.page(),
+                query.pageSize());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> reportSamples(
+            RequestIdentity who, String system, List<String> vehicles, QueryWindow window) {
+        system = DbcSystem.resolve(system).path();
+        var sampling = SignalSampleWindow.forReport(window, vehicles.size());
+        if (seconds != null) return seconds.reportSamples(who, system, vehicles, sampling);
+        var keys = mapper.reportSampleKeys(who.tenantId(), who.deptId(), system, vehicles, sampling);
+        return legacyRows(mapper.readSamples(who.tenantId(), who.deptId(), system, window.from(), window.to(), keys));
+    }
+
+    private List<Map<String, Object>> legacyRows(List<Map<String, Object>> rows) {
         var samples = new LinkedHashMap<String, Map<String, Object>>();
         for (var row : rows) {
             var sampledAt = ((java.sql.Timestamp) row.get("recorded_at")).toInstant().truncatedTo(ChronoUnit.SECONDS);
@@ -321,17 +346,7 @@ public class SignalService {
             sample.put("数据时间", sampledAt);
             sample.put("source", row.get("source"));
         }
-        return new BusinessPageVo(
-                new ArrayList<>(samples.values()),
-                mapper.count(
-                        who.tenantId(),
-                        who.deptId(),
-                        system,
-                        query.value("vehicleId"),
-                        window.from(),
-                        window.to()),
-                query.page(),
-                query.pageSize());
+        return new ArrayList<>(samples.values());
     }
 
     /** 返回接收原帧和已持久化解析快照，不在查看时重新按新规则解码旧帧。 */

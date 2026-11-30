@@ -314,7 +314,11 @@ function exportReportPng(
     ctx.stroke();
     ctx.fillStyle = "#17202a";
     ctx.font = "bold 17px 'Microsoft YaHei', sans-serif";
-    ctx.fillText("子系统信号范围", 64, nextY + 30);
+    const sample = report.subsystemAnalysis;
+    const coverage = sample?.targetVehicleCount !== undefined
+      ? ` · 覆盖 ${sample.sampledVehicleCount ?? 0}/${sample.targetVehicleCount} 辆`
+      : "";
+    ctx.fillText(`子系统信号范围${coverage}`, 64, nextY + 30);
     ctx.font = "14px 'Microsoft YaHei', sans-serif";
     signals.forEach((signal, index) => {
       ctx.fillText(`${signal.field} · ${signal.min} 至 ${signal.max} ${signal.unit || ""} · 起止变化 ${signal.delta}`, 64, nextY + 56 + index * 28, 992);
@@ -460,6 +464,8 @@ export function VehicleVisualReportModal({
               ? {
                   system: sub.system,
                   sampleCount: sub.sampleCount,
+                  sampledVehicleCount: sub.sampledVehicleCount,
+                  targetVehicleCount: sub.targetVehicleCount,
                   numericSignals: sub.numericSignals,
                   stateSignals: sub.stateSignals,
                   faultCodeSignals: sub.faultCodeSignals,
@@ -500,7 +506,7 @@ export function VehicleVisualReportModal({
       const prevFrom = shiftDateString(prevTo, -(spanDays - 1));
       const scopeFilters: Record<string, string> = { from: prevFrom, to: prevTo };
       if (targetIds.length === 1) scopeFilters.vehicleId = targetIds[0];
-      else if (targetIds.length > 1 && targetIds.length < vehicles.length) {
+      else if (targetIds.length > 1) {
         scopeFilters.vehicleIds = targetIds.join(",");
       }
 
@@ -620,7 +626,7 @@ export function VehicleVisualReportModal({
       }
       const filters: Record<string, string> = { from: targetFrom, to: targetTo };
       if (targetIds.length === 1) filters.vehicleId = targetIds[0];
-      else if (targetIds.length > 1 && targetIds.length < vehicles.length) {
+      else if (targetIds.length > 1) {
         filters.vehicleIds = targetIds.join(",");
       }
       if (targetSubsystem) filters.subsystem = targetSubsystem;
@@ -700,44 +706,9 @@ export function VehicleVisualReportModal({
         }
       }
 
-      // 历史模拟库子系统信号补充（当主库当前子系统无采样时自动抓取多车子系统采样并聚合）
-      if (targetSubsystem && (!result.subsystemAnalysis || result.subsystemAnalysis.sampleCount === 0)) {
-        try {
-          const sampleTargets =
-            targetIds.length > 0 && targetIds.length <= 6
-              ? targetIds
-              : targetIds.length > 6
-                ? targetIds.slice(0, 6)
-                : [""];
-          const pages = await Promise.all(
-            sampleTargets.map(vid =>
-              api<BusinessPage>(
-                `/gbos2/telemetry/signals/${encodeURIComponent(targetSubsystem)}/query`,
-                "POST",
-                {
-                  page: 1,
-                  pageSize: sampleTargets.length === 1 ? 120 : 50,
-                  filters: { from: targetFrom, to: targetTo, ...(vid ? { vehicleId: vid } : {}) },
-                },
-                signal,
-              ),
-            ),
-          );
-          const mergedRows = pages.flatMap(p => p.rows || []);
-          if (mergedRows.length > 0) {
-            result.subsystemAnalysis = analyzeSubsystemRows(mergedRows, targetSubsystem, targetField);
-            result.dataSourceNote = result.dataSourceNote
-              ? `${result.dataSourceNote} · 含子系统采样`
-              : "已融合子系统信号采样分析";
-          }
-        } catch {
-          // 忽略子系统模拟回退错误
-        }
-      }
-
       return result;
     },
-    [backend, vehicles.length],
+    [backend],
   );
 
   const generate = useCallback(
@@ -820,7 +791,7 @@ export function VehicleVisualReportModal({
   const title =
     selectedIds.length === 1 && report?.vehicle
       ? `${String(report.vehicle.车牌号 || selectedIds[0])} · 深度图文体检与信号分析`
-      : selectedIds.length > 1 && selectedIds.length < vehicles.length
+      : selectedIds.length > 1
         ? `已选 ${selectedIds.length} 辆车 · 深度对比与子系统报告`
         : "授权车队深度图文体检与预测报告";
 
@@ -895,7 +866,7 @@ export function VehicleVisualReportModal({
             .map(c => `- **累计增量 ${c.field}**：起 ${c.first} → 止 ${c.last}（净增 ${c.increment >= 0 ? "+" : ""}${c.increment}）`),
           ...(effectiveSubsystemAnalysis.stateSignals || [])
             .slice(0, 6)
-            .map(st => `- **状态定义 ${st.field}**：跳变 ${st.transitions} 次（${st.topValues.map(t => `${t.decodedLabel || t.value}:${t.count}`).join("；")}）`),
+            .map(st => `- **状态定义 ${st.field}**：采样观察到的切换 ${st.transitions === undefined ? "暂无统计" : `${st.transitions} 次`}（${st.topValues.map(t => `${t.decodedLabel || t.value}:${t.count}`).join("；")}）`),
         ]
       : [];
     const lines = [

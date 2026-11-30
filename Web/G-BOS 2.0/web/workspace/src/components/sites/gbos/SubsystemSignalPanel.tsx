@@ -53,7 +53,8 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
           </div>
         </header>
         <p className="ai-chart-empty">
-          所选车辆在当前时间范围内暂无「{sysLabel}」CAN 解析采样记录（提示：可切换至「历史模拟周」或已接入实车报文的车辆与时间段）。
+          所选车辆在当前时间范围内暂无「{sysLabel}」CAN 解析采样记录。
+          {analysis?.targetVehicleCount !== undefined && <> 已覆盖 0/{analysis.targetVehicleCount} 辆。</>}
         </p>
       </section>
     );
@@ -103,7 +104,11 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
           <Cpu size={16} />
           <h3>{sysLabel} · 子系统信号语义分类透视</h3>
           <span className="ai-mode-pill">
-            采样 {analysis.sampleCount} 条 · 变化量 {numericSignals.length} · 累计 {cumulativeSignals.length} · 故障码{" "}
+            采样 {analysis.sampleCount} 条
+            {analysis.targetVehicleCount !== undefined && (
+              <> · 覆盖 {analysis.sampledVehicleCount ?? 0}/{analysis.targetVehicleCount} 辆</>
+            )}
+            {" · "}变化量 {numericSignals.length} · 累计 {cumulativeSignals.length} · 故障码{" "}
             {faultSignals.length} · 定义/状态 {stateSignals.length}
           </span>
         </div>
@@ -144,9 +149,9 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
                 {focusedFaultStat.distinctFaultCodes} 种非零故障码
               </span>
             )}
-            {focusedStateStat && "transitions" in focusedStateStat && (
+            {focusedStateStat && (
               <span>
-                共 {focusedStateStat.count} 个样本 · 状态跳变 {focusedStateStat.transitions} 次 ·{" "}
+                共 {focusedStateStat.count} 个样本 · 采样中观察到的切换 {focusedStateStat.transitions === undefined ? "暂无统计" : `${focusedStateStat.transitions} 次`} ·{" "}
                 {focusedStateStat.distinctCount} 种状态
               </span>
             )}
@@ -436,7 +441,7 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
                           <strong>{sig.field}</strong>
                           {hint && <div className="ai-state-def-hint">{hint}</div>}
                         </td>
-                        <td>{sig.transitions} 次</td>
+                        <td>{sig.transitions === undefined ? "—" : `${sig.transitions} 次`}</td>
                         <td>
                           {sig.topValues
                             .map(t => `${t.decodedLabel || t.value}(${t.count})`)
