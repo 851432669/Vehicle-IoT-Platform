@@ -127,6 +127,11 @@ public class CanSecondMapper {
                 bucket(bucket).addValue("receivedCutoff", Timestamp.from(receivedCutoff)));
     }
 
+    public String vehicleName(Bucket bucket) {
+        return jdbc.query("SELECT plate_no FROM gb2_vehicle WHERE " + SCOPE + " AND id=:vehicle",
+                bucket(bucket), (row, index) -> row.getString(1)).stream().findFirst().orElse(null);
+    }
+
     public Map<String, Map<String, Object>> vehicles(RequestIdentity who, Collection<String> vehicles) {
         if (vehicles.isEmpty()) return Map.of();
         var result = new HashMap<String, Map<String, Object>>();

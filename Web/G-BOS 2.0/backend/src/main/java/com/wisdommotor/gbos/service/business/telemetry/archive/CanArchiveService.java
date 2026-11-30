@@ -24,13 +24,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
@@ -91,10 +89,10 @@ public class CanArchiveService {
                 .toList();
         byte[] compressed = encode(contents);
         String checksum = digest(compressed);
-        String key = "prod/telemetry-can/v1/" + keyPart(who.tenantId()) + "/" + who.deptId() + "/"
-                + keyPart(vehicle) + "/" + keyPart(protocol) + "/" + minute.getEpochSecond() + "-" + checksum + ".json.zst";
+        if (previous != null && previous.sha256().equals(checksum)) return previous;
+        String key = CanArchiveObjectKey.named(who.tenantId(), who.deptId(), vehicle,
+                fleet.detail(who, vehicle).plateNo(), minute, "raw", protocol, checksum);
         var segment = new Segment(minute, key, checksum, contents.size(), compressed.length);
-        if (previous != null && previous.equals(segment)) return previous;
         storage.put(key, compressed);
         if (!sameRows(contents, read(segment))) throw corrupt();
         return transactions.execute(status -> {
@@ -243,10 +241,6 @@ public class CanArchiveService {
         } catch (IOException e) {
             throw new IllegalStateException("CAN 归档解压失败", e);
         }
-    }
-
-    private String keyPart(String value) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 
     private String digest(byte[] bytes) {
