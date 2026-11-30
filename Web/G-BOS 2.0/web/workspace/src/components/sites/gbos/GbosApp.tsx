@@ -9,11 +9,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, FileChartColumn, Camera, MessageSquare, Users, Building2, ClipboardList, Gauge, Maximize, Grid2X2, Search, RotateCw, Settings, ChevronDown, ChevronRight, Folder, Bus, Star, Map, Video, PanelLeftClose, PanelLeftOpen, Menu, X, ShieldCheck } from "lucide-react";
 import { MonitorMap } from "./MonitorMap";
 import { BusinessNavigation } from "./BusinessNavigation";
+import { fleetRegion } from "./fleet-regions";
 import { routeTitles, vehicles, orgs, type Vehicle } from "./data";
 import { api, setBackendMode, useBackendMode, type BusinessPage, BusinessApiError } from "./business-api";
 
 import { AlarmCenter } from "./AlarmCenter";
 import { MenuMorph } from "./MenuMorph";
+import { TopbarMorphBot } from "./TopbarMorphBot";
+import { VehicleDetailModal } from "./VehicleDetailModal";
+import type { VehicleProfileReport } from "./VehicleVisualReportModal";
 import { Waiting } from "./Waiting";
 import { setBusinessSnapshotDate } from "./simulation-context";
 import { beijingTime } from "./beijing-time";
@@ -25,6 +29,8 @@ import { AccessContext, useAccess, navigationFor } from "./AccessContext";
 import { accessLevel, canOpenPage, type AccessLevel, type AccountIdentity } from "@/lib/access-policy";
 
 /** 业务页面按入口分块加载，监控首屏不下载回放、报表和管理表单。 */
+const AiAssistantDrawer = dynamic(() => import("./AiAssistantDrawer").then(module => module.AiAssistantDrawer), { loading: () => <Waiting/> });
+const VehicleVisualReportModal = dynamic(() => import("./VehicleVisualReportModal").then(module => module.VehicleVisualReportModal), { loading: () => <Waiting/> });
 const PhotoHistoryPage = dynamic(() => import("./MediaPages").then(module => module.PhotoHistoryPage), { loading: () => <Waiting/> });
 const MessageHistoryPage = dynamic(() => import("./MediaPages").then(module => module.MessageHistoryPage), { loading: () => <Waiting/> });
 const PlaybackPage = dynamic(() => import("./PlaybackPage").then(module => module.PlaybackPage), { loading: () => <Waiting/> });
@@ -71,14 +77,17 @@ const monitorPageSize = 200;
 const monitorRefreshMs = 2500;
 
 function readVehicle(row: BusinessPage["rows"][number], organization = "当前组织"): Vehicle {
+  const longitude = row.longitude==null?undefined:Number(row.longitude);
+  const latitude = row.latitude==null?undefined:Number(row.latitude);
+  const region = fleetRegion(longitude, latitude);
   return { id:String(row.id||row._id),name:String(row.name||row.车牌号),terminal:String(row.terminal||row.终端号||""),
     status:String(row.status||"未知"),group:String(row.group||row.组织名称||organization),
     soc:row.soc==null?null:Number(row.soc),speed:row.speed==null?null:Number(row.speed),
     favorite:Boolean(row.favorite),customGroup:String(row.customGroup||""),selfNo:String(row.selfNo||""),vin:String(row.vin||""),
-    productionNo:String(row.productionNo||""),longitude:row.longitude==null?undefined:Number(row.longitude),
-    latitude:row.latitude==null?undefined:Number(row.latitude),recordedAt:String(row.recordedAt||""),
+    productionNo:String(row.productionNo||""),longitude,latitude,
+    recordedAt:String(row.recordedAt||""),
     lastReceivedAt:String(row.lastReceivedAt||""),receptionSource:String(row.receptionSource||""),
-    regionId:String(row.regionId||""),regionName:String(row.regionName||""),source:String(row.source||"") };
+    regionId:String(row.regionId||region?.id||""),regionName:String(row.regionName||region?.name||""),source:String(row.source||"") };
 }
 
 async function readVehicleDirectory(endpoint: string, signal: AbortSignal, organization?: string) {
@@ -107,7 +116,53 @@ export function GbosApp() {
   const [notice, setNotice] = useState("");
   const [profile, setProfile] = useState(false);
   const [avatarVersion,setAvatarVersion]=useState(0);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+  const [aiDrawerLoaded, setAiDrawerLoaded] = useState(false);
+  const [aiAutoAskRequest, setAiAutoAskRequest] = useState<{ id: number; text: string } | null>(null);
+  const askAiWithPrompt = (prompt: string) => {
+    setAiAutoAskRequest(prev => ({ id: (prev?.id || 0) + 1, text: prompt }));
+    setAiDrawerLoaded(true);
+    setAiDrawerOpen(true);
+  };
+  const [uiFocusVehicle, setUiFocusVehicle] = useState<{
+    vehicleId: string;
+    plateNo: string;
+    regionName?: string;
+  } | null>(null);
+  const [reportModal, setReportModal] = useState<{
+    open: boolean;
+    vehicleId?: string;
+    from?: string;
+    to?: string;
+    report?: VehicleProfileReport | null;
+  }>({ open: false });
   useEffect(()=>{const refresh=()=>setAvatarVersion(Date.now());window.addEventListener("gbos2:profilechange",refresh);return()=>window.removeEventListener("gbos2:profilechange",refresh);},[]);
+  useEffect(() => {
+    const onFocusVehicle = (event: Event) => {
+      const detail = (event as CustomEvent<{ vehicleId?: string; plateNo?: string; regionName?: string }>).detail;
+      if (detail?.vehicleId) {
+        setUiFocusVehicle({
+          vehicleId: detail.vehicleId,
+          plateNo: detail.plateNo || detail.vehicleId,
+          regionName: detail.regionName,
+        });
+      }
+    };
+    window.addEventListener("gbos2:focus-vehicle", onFocusVehicle);
+    return () => window.removeEventListener("gbos2:focus-vehicle", onFocusVehicle);
+  }, []);
+  useEffect(() => {
+    const onSelect = (event: Event) => {
+      const detail = (event as CustomEvent<{ feature?: "report" | "agent" }>).detail;
+      if (detail?.feature === "report") setReportModal({ open: true });
+      else if (detail?.feature === "agent") {
+        setAiDrawerLoaded(true);
+        setAiDrawerOpen(true);
+      }
+    };
+    window.addEventListener("gbos2:aibot:select", onSelect);
+    return () => window.removeEventListener("gbos2:aibot:select", onSelect);
+  }, []);
   useEffect(() => { document.title = locale === "en" ? "G-BOS · Wisdom Motor Workspace" : "G-BOS · 威驰腾车辆工作台"; }, [locale, route, configReady, sessionReady]);
   const notify = useCallback((message: string) => setNotice(message), []);
 
@@ -201,11 +256,54 @@ export function GbosApp() {
       <button className="mobile-toggle" aria-label={tr("展开导航")} onClick={() => setMobileMenu(!mobileMenu)}><Menu /></button>
       <a className={"v2-top-overview" + (route === "/overview" ? " nav-current" : "")} href="#/overview" onMouseEnter={()=>preloadPage("/overview")} onFocus={()=>preloadPage("/overview")} onClick={() => window.dispatchEvent(new Event("gbos2:overview:enter"))}>{tr("运营概览")}</a>
       <BusinessNavigation navigate={navigate} route={route}/>
+      <TopbarMorphBot/>
       <div className="header-actions"><AlarmCenter route={route} navigate={navigate} backend={backend} ready={configReady && (!backend || sessionReady)}/><V2Chrome navigate={navigate}/><div className="profile"><button onClick={() => setProfile(!profile)} aria-label={tr("用户菜单")} aria-expanded={profile}><img src={backend?"/api/profile/avatar?v="+avatarVersion:assets+"avatar.png"} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=assets+"avatar.png";}} alt={tr("用户头像")} /><MenuMorph open={profile}/></button>{profile && <div className="profile-menu"><a href="#/info/profile" onClick={() => setProfile(false)}>{tr("个人中心")}</a>{level === "admin" && <a href="#/info/habit" onClick={() => setProfile(false)}>{tr("使用习惯")}</a>}</div>}</div></div>
     </header>
     {mobileMenu && <div className="all-menu-panel">{menu.map(section => <section key={section.title}><h3>{tr(section.title)}</h3>{section.groups.flatMap(group => [...(group.items || []), ...(group.subs || []).flatMap(sub => sub.items || [])]).map(item => <button key={item.path} onClick={() => navigate(item.path)}>{tr(item.title)}</button>)}</section>)}</div>}
     <div className="workspace-tabs" role="tablist">{opened.filter(tab => canOpenPage(level, tab.path)).map(tab => <div key={tab.path} className={route === tab.path ? "workspace-tab active" : "workspace-tab"}><button role="tab" aria-selected={route === tab.path} onMouseEnter={()=>preloadPage(tab.path)} onFocus={()=>preloadPage(tab.path)} onClick={() => navigate(tab.path)}>{tab.path!=="/index" && <TabIcon path={tab.path}/ >}{tr(tab.title)}</button>{tab.path !== "/index" && <button aria-label={tr(`关闭${tab.title}`)} onClick={() => closeTab(tab.path)}><X size={12} /></button>}</div>)}<button className="tabs-grid" title={tr("打开所有业务导航")} onClick={() => setMobileMenu(!mobileMenu)}><Grid2X2 size={18} /></button></div>
-    <div className="route-workspace" key={route}>{canOpenPage(level, route) ? renderRoute(route, notify) : <main className="data-page"><section className="data-card not-found"><h2>{tr("此功能暂未开放")}</h2><p>{tr("当前身份仅可使用已授权入口。组织和角色细分将后续规划。")}</p><a href="#/index">{tr("返回监控中心")}</a></section></main>}</div>
+    <div className="route-workspace" key={route}>{canOpenPage(level, route) ? renderRoute(route, notify, {
+      onNavigate: navigate,
+      onOpenReport: vehicleId => setReportModal({ open: true, vehicleId }),
+      onAskAi: askAiWithPrompt,
+    }) : <main className="data-page"><section className="data-card not-found"><h2>{tr("此功能暂未开放")}</h2><p>{tr("当前身份仅可使用已授权入口。组织和角色细分将后续规划。")}</p><a href="#/index">{tr("返回监控中心")}</a></section></main>}</div>
+    {reportModal.open && <VehicleVisualReportModal
+      key={`${reportModal.open}-${reportModal.vehicleId || ""}-${reportModal.from || ""}-${reportModal.to || ""}`}
+      open={reportModal.open}
+      vehicles={vehicles}
+      initialVehicleId={reportModal.vehicleId}
+      initialFrom={reportModal.from}
+      initialTo={reportModal.to}
+      initialReport={reportModal.report}
+      onClose={() => setReportModal({ open: false })}
+      notify={notify}
+      onAskAi={prompt => {
+        setReportModal({ open: false });
+        askAiWithPrompt(prompt);
+      }}
+      onNavigateWorkspace={({ path, vehicleId, plateNo }) => {
+        if (vehicleId) {
+          window.dispatchEvent(new CustomEvent("gbos2:focusvehicle", { detail: { vehicleId, plateNo } }));
+        }
+        setReportModal({ open: false });
+        navigate(path);
+      }}
+    />}
+    {aiDrawerLoaded && <AiAssistantDrawer
+      open={aiDrawerOpen}
+      onClose={() => setAiDrawerOpen(false)}
+      navigate={navigate}
+      pageContext={{
+        route,
+        routeTitle: routeTitles[route] || route,
+        ...(uiFocusVehicle || {}),
+      }}
+      autoAskRequest={aiAutoAskRequest}
+      onConsumeAutoAsk={() => setAiAutoAskRequest(null)}
+      onOpenReport={params => {
+        setAiDrawerOpen(false);
+        setReportModal({ open: true, ...params });
+      }}
+    />}
     {notice && <div className="toast" role="status"><ShieldCheck size={18} />{tr(notice)}</div>}
   </div></AccessContext.Provider>;
 }
@@ -213,10 +311,18 @@ export function GbosApp() {
 function TabIcon({path}:{path:string}) {
   useLocale(); const Icon=path.includes("photo")?Camera:path.includes("video")?Video:path.includes("message")?MessageSquare:path.includes("playline")?HistoryIcon:path.includes("vehicles")?Bus:path.includes("permission/user")?Users:path.includes("dept")?Building2:path.includes("statement")?FileChartColumn:path.includes("Irregular")?Bell:path.includes("dbc")?ClipboardList:Gauge; return <Icon size={20}/>; }
 const HistoryIcon = Video;
-function renderRoute(path: string, notify: (message: string) => void) {
+function renderRoute(
+  path: string,
+  notify: (message: string) => void,
+  bridge?: {
+    onNavigate: (target: string) => void;
+    onOpenReport: (vehicleId: string) => void;
+    onAskAi: (prompt: string) => void;
+  },
+) {
   switch (path) {
     case "/overview": return <Overview />;
-    case "/index": return <Monitoring notify={notify} />;
+    case "/index": return <Monitoring notify={notify} bridge={bridge} />;
     case "/base/Irregular": return <AlarmPage notify={notify} />;
     case "/history/playline": return <PlaybackPage notify={notify} />;
     case "/history/video": return <MediaHistoryPage kind="video" />;
@@ -261,7 +367,17 @@ function renderRoute(path: string, notify: (message: string) => void) {
   }
 }
 
-function Monitoring({ notify }: { notify: (text: string) => void }) {
+function Monitoring({
+  notify,
+  bridge,
+}: {
+  notify: (text: string) => void;
+  bridge?: {
+    onNavigate: (target: string) => void;
+    onOpenReport: (vehicleId: string) => void;
+    onAskAi: (prompt: string) => void;
+  };
+}) {
   useLocale();
   const backend=useBackendMode();
   const writable = useAccess() === "admin";
@@ -331,14 +447,26 @@ function Monitoring({ notify }: { notify: (text: string) => void }) {
   useEffect(()=>{if(!backend)return;let active=true;const configure=()=>api<{vehicleDisplay:string}>("/gbos2/monitor/habit").then(habit=>{if(active)setDisplayBy(habit.vehicleDisplay);}).catch(()=>{});void configure();window.addEventListener("gbos2:habitschange",configure);return()=>{active=false;window.removeEventListener("gbos2:habitschange",configure);};},[backend]);
   const displayName=(v:Vehicle)=>displayBy==="自编号"?(v.selfNo||v.name):v.name;
   const filtered = fleet.filter(v => (v.name.includes(search) || v.terminal.includes(search)) && (!status || (status === "在线" ? ["在线", "行驶", "ACC开"].includes(v.status) : v.status === status)) && (treeTab !== "收藏" || favorites.includes(v.id)));
-  const groupOf = (v: Vehicle) => v.customGroup || v.group || "未分组";
-  const groupNames = [...new Set(filtered.map(groupOf))];
+  const groupOf = (v: Vehicle) =>
+    v.customGroup || v.regionName || fleetRegion(v.longitude, v.latitude)?.name || v.group || "未分组";
+  const regionOrder = ["中国华东", "中国华南", "新加坡", "日本", "欧洲", "北美"];
+  const groupNames = [...new Set(filtered.map(groupOf))].sort((a, b) => {
+    const ia = regionOrder.indexOf(a);
+    const ib = regionOrder.indexOf(b);
+    if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    return a.localeCompare(b, "zh-CN");
+  });
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
   const picked = fleet.filter(v => selected.includes(v.id));
   const toggle = (id: string) => setSelected(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
   const fold = (name: string) => setExpanded(old => old.includes(name) ? old.filter(x => x !== name) : [...old, name]);
   function focusVehicle(vehicle: Vehicle) {
     setSelected(old => old.includes(vehicle.id) ? old : [...old,vehicle.id]);
+    window.dispatchEvent(
+      new CustomEvent("gbos2:focus-vehicle", {
+        detail: { vehicleId: vehicle.id, plateNo: vehicle.name, regionName: groupOf(vehicle) },
+      }),
+    );
     if (!Number.isFinite(vehicle.longitude) || !Number.isFinite(vehicle.latitude)) {
       notify("该车辆暂无有效定位"); return;
     }
@@ -378,10 +506,25 @@ function Monitoring({ notify }: { notify: (text: string) => void }) {
       <div className="tree-footer" role="status">{tr(backend ? (pollWarning ? "刷新较慢，保留上次数据" : "车辆状态自动刷新") : "本地演示数据")} · {tr(fleet.length)}{tr(" 辆车")}</div></aside>}
     <button className="sidebar-handle" aria-label={tr(sidebar ? "收起车辆树" : "展开车辆树")} onClick={() => setSidebar(!sidebar)}>{sidebar ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}</button>
     <section className={"map-panel " + size}><div className="blue-tabs map-tabs"><button className={!video ? "active" : ""} onClick={() => setVideo(false)}><Map size={17} />{tr("地图模式")}</button><button className={video ? "active" : ""} onClick={() => setVideo(true)}><Video size={17} />{tr("视频模式")}</button><div className="map-expand"><button onClick={() => setSize(size === "map-expanded" ? "" : "map-expanded")}><Maximize size={14} />{tr(size === "map-expanded" ? "地图还原" : "地图展开")}</button><span>|</span><button onClick={() => setSize(size === "table-expanded" ? "" : "table-expanded")}><Grid2X2 size={14} />{tr(size === "table-expanded" ? "表格还原" : "表格展开")}</button></div></div>
-      <div className="map-view">{video ? <div className="video-grid">{[0, 1, 2, 3].map(i => <div key={i}><Video size={32} /><span>{picked[i] ? `${picked[i].name} · 未连接视频设备` : "请选择车辆查看视频"}</span></div>)}</div> : <MonitorMap vehicles={picked} focus={mapFocus} onSelect={setDetail} notify={notify} />}</div>
+      <div className="map-view">{video ? <div className="video-grid">{[0, 1, 2, 3].map(i => <div key={i}><Video size={32} /><span>{picked[i] ? `${picked[i].name} · 未连接视频设备` : "请选择车辆查看视频"}</span></div>)}</div> : <MonitorMap vehicles={picked} focus={mapFocus} onFocusPin={v => setMapFocus({ id: v.id })} onSelect={setDetail} notify={notify} />}</div>
       <div className="vehicle-table"><table><thead><tr>{["序号", "车辆", "车辆状态", "定位时间", "行驶速度(km/h)", "地理位置"].map(s => <th title={fullText(s)} key={s}>{tr(s)}</th>)}</tr></thead><tbody>{picked.map((v, i) => <tr key={v.id} onClick={() => setDetail(v)} tabIndex={0} onKeyDown={e => { if (e.key === "Enter") setDetail(v); }}><td>{tv(i + 1)}</td><td className="link-text">{tv(displayName(v))}</td><td><span className={v.status === "离线" ? "offline" : "online"}>{tv(v.status)}</span></td><td>{tv(backend?(v.recordedAt?beijingTime(v.recordedAt):"—"):"演示快照")}</td><td>{tv(v.speed==null?"—":v.speed.toFixed(1))}</td><td>{tv(backend?(v.longitude==null?"未知":`${v.longitude.toFixed(6)}, ${v.latitude?.toFixed(6)}`):`演示点位 ${i+1}`)}</td></tr>)}</tbody></table>{!picked.length && <div className="empty-table">{tr("暂无数据")}</div>}</div>
     </section>
-    {detail && <div className="modal-backdrop" onClick={() => setDetail(null)}><section className="modal vehicle-detail" role="dialog" aria-modal="true" aria-label={tr("车辆详情")} onClick={e => e.stopPropagation()}><h2><Bus size={20} />{detail.name}<button aria-label={tr("关闭详情")} onClick={() => setDetail(null)}><X size={18} /></button></h2><div className="detail-status">{tr(detail.status)}<span>{tr(backend?"已入库车辆":"本地演示车辆")}</span></div><dl><dt>{tr("终端号")}</dt><dd>{detail.terminal}</dd><dt>{tr("所属组织")}</dt><dd>{tr(detail.group)}</dd>{detail.lastReceivedAt&&<><dt>{tr("最近接收")}</dt><dd>{beijingTime(detail.lastReceivedAt)}</dd></>}<dt>SOC</dt><dd>{tr(detail.soc??"—")}%</dd><dt>{tr("行驶速度")}</dt><dd>{tr(detail.speed??"—")} km/h</dd><dt>{tr("数据来源")}</dt><dd>{tr(backend?(detail.source||"尚无遥测"):"本地演示，非实时数据")}</dd></dl>{writable && <><button className="primary" onClick={() => void preference(detail,true)}>{tr("收藏车辆")}</button><label>{tr("个人分组")}<input defaultValue={detail.customGroup||""} maxLength={64} onBlur={event=>{if(event.target.value!==(detail.customGroup||""))void preference(detail,favorites.includes(detail.id),event.target.value);}}/></label></>}</section></div>}
+    {detail && (
+      <VehicleDetailModal
+        key={`${detail.id}-${detail.customGroup || ""}`}
+        vehicle={detail}
+        backend={backend}
+        writable={writable}
+        favorited={favorites.includes(detail.id)}
+        onClose={() => setDetail(null)}
+        onSavePreference={preference}
+        onFocusMap={focusVehicle}
+        onOpenReport={vid => bridge?.onOpenReport(vid)}
+        onAskAi={prompt => bridge?.onAskAi(prompt)}
+        onNavigate={target => bridge?.onNavigate(target)}
+        notify={notify}
+      />
+    )}
   </main>;
 }
 

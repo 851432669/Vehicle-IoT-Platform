@@ -40,6 +40,8 @@ npm start
 
 ## 登录和后端边界
 
+AI 模型接入默认开放界面中的 HTTPS 厂商预设。部署维护者可在服务器的私有 `web.env` 中用 `GBOS2_AI_ALLOWED_BASE_URLS` 添加明确批准的 HTTPS 基础地址（逗号分隔），用 `GBOS2_AI_OLLAMA_URL` 配置内部 Ollama。用户更换模型端点时需要输入该服务的凭据。共享知识库的上传和删除由具备维保写权限的管理员管理。
+
 官网与工作台共用/api/gbos代理和服务器HttpOnly Cookie，不把Token/登录密钥写入浏览器存储。登录成功后先验证身份，再进入/index；过期返回/login。
 
 本机运行单工程 MVC 后端（回环8084、MySQL23308、Redis26381逻辑库2），实际源码在 P1/Vehicle-IoT-Platform/Web/G-BOS 2.0/backend。包名已改为com.wisdommotor.gbos，没有执行工作库迁移。该环境中的车辆业务仍是已有模拟/合成数据，不是实车接入。

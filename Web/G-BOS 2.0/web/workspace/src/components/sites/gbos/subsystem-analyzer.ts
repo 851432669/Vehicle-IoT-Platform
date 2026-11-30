@@ -1,0 +1,762 @@
+import signalSchemas from "@/server/simulation/signals.json";
+import rawSignalDictionary from "./signal-dictionary.json";
+import type { Vehicle } from "./data";
+import { fleetRegion, fleetRegions } from "./fleet-regions";
+
+export type SemanticType =
+  | "fault_code"
+  | "definition_state"
+  | "continuous_trend"
+  | "cumulative_counter";
+
+export interface FaultCodeEntry {
+  code: string;
+  level: string;
+  description: string;
+}
+
+export interface SignalDefinition {
+  semanticType: SemanticType;
+  unit?: string;
+  range?: string;
+  canId?: string;
+  parseType?: string;
+  description?: string;
+  valueMap?: Record<string, string>;
+}
+
+interface SignalDictionaryData {
+  faultCodes: Record<string, FaultCodeEntry>;
+  signals: Record<string, SignalDefinition>;
+}
+
+const signalDictionary = rawSignalDictionary as SignalDictionaryData;
+
+export interface SubsystemOption {
+  path: string;
+  label: string;
+  fields: string[];
+}
+
+export interface NumericSignalStat {
+  field: string;
+  semanticType?: SemanticType;
+  unit?: string;
+  protocolRange?: string;
+  description?: string;
+  count: number;
+  first: number;
+  last: number;
+  delta: number;
+  min: number;
+  max: number;
+  avg: number;
+  range: number;
+}
+
+export interface StateValueEntry {
+  value: string;
+  decodedLabel?: string;
+  count: number;
+}
+
+export interface StateSignalStat {
+  field: string;
+  semanticType?: SemanticType;
+  description?: string;
+  valueMap?: Record<string, string>;
+  protocolRange?: string;
+  count: number;
+  distinctCount: number;
+  transitions: number;
+  topValues: StateValueEntry[];
+}
+
+export interface FaultCodeOccurrence {
+  rawValue: string;
+  normalizedCode: string;
+  isNormal: boolean;
+  level?: string;
+  description: string;
+  count: number;
+  vehicles: string[];
+}
+
+export interface FaultSignalStat {
+  field: string;
+  description?: string;
+  totalSamples: number;
+  faultSamples: number;
+  distinctFaultCodes: number;
+  occurrences: FaultCodeOccurrence[];
+}
+
+export interface CumulativeSignalStat {
+  field: string;
+  unit?: string;
+  description?: string;
+  count: number;
+  first: number;
+  last: number;
+  increment: number;
+  min: number;
+  max: number;
+}
+
+export interface SignalTimelinePoint {
+  time: string;
+  vehicleId: string;
+  plateNo: string;
+  value: number | string;
+  decodedValue?: string;
+  faultLevel?: string;
+  isFault?: boolean;
+}
+
+export interface SubsystemAnalysis {
+  system: string;
+  sampleCount: number;
+  availableFields: string[];
+  numericSignals: NumericSignalStat[];
+  stateSignals: StateSignalStat[];
+  faultCodeSignals?: FaultSignalStat[];
+  cumulativeSignals?: CumulativeSignalStat[];
+  focusedSignal?: {
+    field: string;
+    kind: "numeric" | "state" | "fault_code" | "cumulative";
+    semanticType?: SemanticType;
+    definition?: SignalDefinition;
+    points: SignalTimelinePoint[];
+    stats?: NumericSignalStat | StateSignalStat | FaultSignalStat | CumulativeSignalStat;
+  };
+  rawRows?: Record<string, unknown>[];
+}
+
+const META_KEYS = new Set(["_id", "vehicleId", "车牌号", "生产序号", "数据时间", "source"]);
+const SKIP_FIELDS = new Set(["序号", "车牌号", "生产序号", "数据时间"]);
+
+export const SUBSYSTEM_OPTIONS: SubsystemOption[] = Object.entries(
+  signalSchemas as Record<string, { title: string; columns: string[] }>,
+).map(([path, schema]) => ({
+  path,
+  label: schema.title,
+  fields: (schema.columns || []).filter(col => !SKIP_FIELDS.has(col)),
+}));
+
+const REGION_ORDER = fleetRegions.map(r => r.name);
+
+/** 优先按地球星环地区（中国华东/中国华南/新加坡/日本/欧洲/北美）划分车辆文件夹。 */
+export function resolveVehicleFolder(vehicle: Vehicle): string {
+  return (
+    vehicle.customGroup ||
+    vehicle.regionName ||
+    fleetRegion(vehicle.longitude, vehicle.latitude)?.name ||
+    vehicle.group ||
+    "未分组"
+  );
+}
+
+/** 按地球星环固定地区顺序排列文件夹。 */
+export function sortFolderNames(a: string, b: string): number {
+  const ia = REGION_ORDER.indexOf(a);
+  const ib = REGION_ORDER.indexOf(b);
+  if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  return a.localeCompare(b, "zh-CN");
+}
+
+function parseNumeric(val: unknown): number | null {
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
+      const n = Number(trimmed);
+      return Number.isFinite(n) ? n : null;
+    }
+  }
+  return null;
+}
+
+/** 根据列名获取信号语义分类与协议定义元数据（未收录列名做启发式兜底）。 */
+export function getSignalDefinition(field: string): SignalDefinition {
+  const exact = signalDictionary.signals[field];
+  if (exact) return exact;
+
+  // 启发式兜底（防止协议变体或额外列被误判为变化曲线）
+  if (/故障码|故障代码|DTC/i.test(field)) {
+    return { semanticType: "fault_code", description: "故障码字段 · 仅查定义解释，不做数值变化曲线" };
+  }
+  if (/累计|总里程|总时间|单次充电电量|小计油耗/.test(field)) {
+    return { semanticType: "cumulative_counter", description: "累计计数器 · 看起止累计与净增量" };
+  }
+  if (/状态|标志|开关|挡位|档位|模式|生命帧|版本号|日期|序列号|个数|编号|VIN|报警|使能|请求|信号|故障等级|等级/.test(field)) {
+    return { semanticType: "definition_state", description: "状态/枚举/配置定义 · 看字典解释与状态分布" };
+  }
+  return { semanticType: "continuous_trend" };
+}
+
+/** 语义分组标签（用于下拉选项与界面标签）。 */
+export function getSemanticLabel(type: SemanticType): string {
+  switch (type) {
+    case "fault_code":
+      return "故障码 · 只看定义";
+    case "cumulative_counter":
+      return "累计计数 · 看增量";
+    case "definition_state":
+      return "状态/枚举 · 看定义";
+    case "continuous_trend":
+      return "连续物理量 · 看变化";
+  }
+}
+
+export interface DecodedFaultCode {
+  rawValue: string;
+  normalizedCode: string;
+  isNormal: boolean;
+  level?: string;
+  description: string;
+  matchedDictionary: boolean;
+}
+
+/** 将原始故障码（如 1101、"01101"、"0x044D"、0、"无故障"）标准化并查询 n8n 整车故障字典。 */
+export function lookupFaultCode(raw: unknown, fallbackDescription?: string): DecodedFaultCode {
+  const rawStr = raw == null ? "" : String(raw).trim();
+  if (
+    !rawStr ||
+    rawStr === "—" ||
+    rawStr === "-" ||
+    rawStr === "无" ||
+    rawStr === "无故障" ||
+    rawStr === "正常" ||
+    rawStr === "未模拟"
+  ) {
+    return {
+      rawValue: rawStr || "0",
+      normalizedCode: "00000",
+      isNormal: true,
+      level: "正常",
+      description: "无故障（当前信号正常）",
+      matchedDictionary: true,
+    };
+  }
+
+  let decimalCandidate: number | null = null;
+  if (/^0x[0-9a-f]+$/i.test(rawStr)) {
+    decimalCandidate = Number.parseInt(rawStr, 16);
+  } else if (/^16#[0-9a-f]+$/i.test(rawStr)) {
+    decimalCandidate = Number.parseInt(rawStr.slice(3), 16);
+  } else if (/^-?\d+(\.0+)?$/.test(rawStr)) {
+    decimalCandidate = Math.trunc(Number(rawStr));
+  }
+
+  if (decimalCandidate === 0) {
+    return {
+      rawValue: rawStr,
+      normalizedCode: "00000",
+      isNormal: true,
+      level: "正常",
+      description: "无故障（码值 0）",
+      matchedDictionary: true,
+    };
+  }
+
+  const candidates: string[] = [];
+  if (decimalCandidate !== null && Number.isFinite(decimalCandidate) && decimalCandidate > 0) {
+    const decStr = String(decimalCandidate);
+    candidates.push(decStr.padStart(5, "0"), decStr);
+  }
+  candidates.push(rawStr.toUpperCase(), rawStr);
+
+  for (const cand of candidates) {
+    const entry = signalDictionary.faultCodes[cand];
+    if (entry) {
+      return {
+        rawValue: rawStr,
+        normalizedCode: entry.code,
+        isNormal: false,
+        level: entry.level,
+        description: entry.description,
+        matchedDictionary: true,
+      };
+    }
+  }
+
+  return {
+    rawValue: rawStr,
+    normalizedCode: candidates[0] || rawStr,
+    isNormal: false,
+    description:
+      fallbackDescription ||
+      "整车厂 n8n 通用故障字典未收录该分总成码（如发动机 P/SPN 码或厂商私有码），请核对对应分总成手册。",
+    matchedDictionary: false,
+  };
+}
+
+/** 使用协议等值字典将枚举数值解码为中文含义（如 "1" -> "1 (打开)"）。 */
+export function decodeStateValue(field: string, rawVal: unknown): string {
+  const rawStr = rawVal == null ? "" : String(rawVal).trim();
+  if (!rawStr) return "—";
+  const def = getSignalDefinition(field);
+  const valueMap = def.valueMap;
+  if (!valueMap) return rawStr;
+
+  if (valueMap[rawStr]) {
+    return `${rawStr}（${valueMap[rawStr]}）`;
+  }
+  if (/^-?\d+\.0+$/.test(rawStr)) {
+    const intKey = String(Math.trunc(Number(rawStr)));
+    if (valueMap[intKey]) {
+      return `${intKey}（${valueMap[intKey]}）`;
+    }
+  }
+  return rawStr;
+}
+
+/** 汇总一列故障码采样为故障码定义统计。 */
+function buildFaultStatFromSamples(
+  field: string,
+  samples: { raw: unknown; plateNo: string }[],
+): FaultSignalStat {
+  const def = getSignalDefinition(field);
+  const byCode = new Map<string, { decoded: DecodedFaultCode; count: number; vehicles: Set<string> }>();
+  let faultSamples = 0;
+
+  for (const s of samples) {
+    const decoded = lookupFaultCode(s.raw, def.description);
+    if (!decoded.isNormal) faultSamples++;
+    const key = decoded.isNormal ? "00000" : decoded.normalizedCode;
+    const cur = byCode.get(key) || { decoded, count: 0, vehicles: new Set<string>() };
+    cur.count++;
+    if (s.plateNo) cur.vehicles.add(s.plateNo);
+    byCode.set(key, cur);
+  }
+
+  const occurrences: FaultCodeOccurrence[] = [...byCode.values()]
+    .sort((a, b) => {
+      // 非正常故障码永远排在「无故障」前面
+      if (a.decoded.isNormal !== b.decoded.isNormal) return a.decoded.isNormal ? 1 : -1;
+      return b.count - a.count;
+    })
+    .map(item => ({
+      rawValue: item.decoded.rawValue,
+      normalizedCode: item.decoded.normalizedCode,
+      isNormal: item.decoded.isNormal,
+      level: item.decoded.level,
+      description: item.decoded.description,
+      count: item.count,
+      vehicles: [...item.vehicles],
+    }));
+
+  return {
+    field,
+    description: def.description,
+    totalSamples: samples.length,
+    faultSamples,
+    distinctFaultCodes: occurrences.filter(o => !o.isNormal).length,
+    occurrences,
+  };
+}
+
+/** 在前端对子系统采样行做语义感知聚合：连续量算变化趋势、故障码查 n8n 词典、枚举查协议定义。 */
+export function analyzeSubsystemRows(
+  rows: Record<string, unknown>[],
+  system: string,
+  signalField?: string,
+): SubsystemAnalysis {
+  const sorted = [...rows].sort((a, b) =>
+    String(a.数据时间 || "").localeCompare(String(b.数据时间 || "")),
+  );
+  const availableFields = new Set<string>();
+  const continuousSamples = new Map<string, SignalTimelinePoint[]>();
+  const cumulativeSamples = new Map<string, SignalTimelinePoint[]>();
+  const stateSamples = new Map<string, { text: string; time: string; vehicleId: string; plateNo: string }[]>();
+  const faultSamplesMap = new Map<string, { raw: unknown; time: string; vehicleId: string; plateNo: string }[]>();
+
+  for (const row of sorted) {
+    const time = String(row.数据时间 || "");
+    const vehicleId = String(row.vehicleId || "");
+    const plateNo = String(row.车牌号 || vehicleId);
+    for (const [key, val] of Object.entries(row)) {
+      if (META_KEYS.has(key) || val == null) continue;
+      const text = String(val).trim();
+      if (!text || text === "—" || text === "未模拟") continue;
+      availableFields.add(key);
+
+      const def = getSignalDefinition(key);
+      if (def.semanticType === "fault_code") {
+        const list = faultSamplesMap.get(key) || [];
+        list.push({ raw: val, time, vehicleId, plateNo });
+        faultSamplesMap.set(key, list);
+      } else if (def.semanticType === "cumulative_counter") {
+        const num = parseNumeric(val);
+        if (num !== null) {
+          const list = cumulativeSamples.get(key) || [];
+          list.push({ time, vehicleId, plateNo, value: Number(num.toFixed(2)) });
+          cumulativeSamples.set(key, list);
+        } else {
+          const list = stateSamples.get(key) || [];
+          list.push({ text, time, vehicleId, plateNo });
+          stateSamples.set(key, list);
+        }
+      } else if (def.semanticType === "definition_state") {
+        const normalizedText = /^-?\d+\.0+$/.test(text) ? String(Math.trunc(Number(text))) : text;
+        const list = stateSamples.get(key) || [];
+        list.push({ text: normalizedText, time, vehicleId, plateNo });
+        stateSamples.set(key, list);
+      } else {
+        const num = parseNumeric(val);
+        if (num !== null) {
+          const list = continuousSamples.get(key) || [];
+          list.push({ time, vehicleId, plateNo, value: Number(num.toFixed(2)) });
+          continuousSamples.set(key, list);
+        } else {
+          const list = stateSamples.get(key) || [];
+          list.push({ text, time, vehicleId, plateNo });
+          stateSamples.set(key, list);
+        }
+      }
+    }
+  }
+
+  const numericSignals: NumericSignalStat[] = [];
+  for (const [field, pts] of continuousSamples.entries()) {
+    if (!pts.length) continue;
+    const def = getSignalDefinition(field);
+    const first = Number(pts[0].value);
+    const last = Number(pts[pts.length - 1].value);
+    let min = Infinity,
+      max = -Infinity,
+      sum = 0;
+    for (const pt of pts) {
+      const v = Number(pt.value);
+      if (v < min) min = v;
+      if (v > max) max = v;
+      sum += v;
+    }
+    numericSignals.push({
+      field,
+      semanticType: "continuous_trend",
+      unit: def.unit,
+      protocolRange: def.range,
+      description: def.description,
+      count: pts.length,
+      first: Number(first.toFixed(2)),
+      last: Number(last.toFixed(2)),
+      delta: Number((last - first).toFixed(2)),
+      min: Number(min.toFixed(2)),
+      max: Number(max.toFixed(2)),
+      avg: Number((sum / pts.length).toFixed(2)),
+      range: Number((max - min).toFixed(2)),
+    });
+  }
+  numericSignals.sort((a, b) => Math.abs(b.range) - Math.abs(a.range));
+
+  const cumulativeSignals: CumulativeSignalStat[] = [];
+  for (const [field, pts] of cumulativeSamples.entries()) {
+    if (!pts.length) continue;
+    const def = getSignalDefinition(field);
+    const first = Number(pts[0].value);
+    const last = Number(pts[pts.length - 1].value);
+    let min = Infinity,
+      max = -Infinity;
+    for (const pt of pts) {
+      const v = Number(pt.value);
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    cumulativeSignals.push({
+      field,
+      unit: def.unit,
+      description: def.description,
+      count: pts.length,
+      first: Number(first.toFixed(2)),
+      last: Number(last.toFixed(2)),
+      increment: Number((last - first).toFixed(2)),
+      min: Number(min.toFixed(2)),
+      max: Number(max.toFixed(2)),
+    });
+  }
+  cumulativeSignals.sort((a, b) => Math.abs(b.increment) - Math.abs(a.increment));
+
+  const faultCodeSignals: FaultSignalStat[] = [];
+  for (const [field, samples] of faultSamplesMap.entries()) {
+    faultCodeSignals.push(buildFaultStatFromSamples(field, samples));
+  }
+  faultCodeSignals.sort((a, b) => b.faultSamples - a.faultSamples || b.distinctFaultCodes - a.distinctFaultCodes);
+
+  const stateSignals: StateSignalStat[] = [];
+  for (const [field, vals] of stateSamples.entries()) {
+    const def = getSignalDefinition(field);
+    const counts = new Map<string, number>();
+    let transitions = 0;
+    let prev: string | null = null;
+    for (const v of vals) {
+      counts.set(v.text, (counts.get(v.text) || 0) + 1);
+      if (prev !== null && prev !== v.text) transitions++;
+      prev = v.text;
+    }
+    const topValues: StateValueEntry[] = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([value, count]) => {
+        const decoded = decodeStateValue(field, value);
+        return {
+          value,
+          decodedLabel: decoded !== value ? decoded : undefined,
+          count,
+        };
+      });
+    stateSignals.push({
+      field,
+      semanticType: def.semanticType,
+      description: def.description,
+      valueMap: def.valueMap,
+      protocolRange: def.range,
+      count: vals.length,
+      distinctCount: counts.size,
+      transitions,
+      topValues,
+    });
+  }
+  stateSignals.sort((a, b) => b.transitions - a.transitions || b.distinctCount - a.distinctCount);
+
+  // 自动聚焦优先级：有真实非零故障的故障码 > 高波动连续物理量 > 跳变状态 > 累计量
+  const activeFaultField = faultCodeSignals.find(f => f.faultSamples > 0)?.field;
+  const targetField =
+    (signalField && availableFields.has(signalField) ? signalField : "") ||
+    activeFaultField ||
+    numericSignals[0]?.field ||
+    stateSignals[0]?.field ||
+    cumulativeSignals[0]?.field ||
+    faultCodeSignals[0]?.field ||
+    "";
+
+  let focusedSignal: SubsystemAnalysis["focusedSignal"];
+  if (targetField) {
+    const def = getSignalDefinition(targetField);
+    if (faultSamplesMap.has(targetField)) {
+      const pts: SignalTimelinePoint[] = (faultSamplesMap.get(targetField) || []).map(item => {
+        const d = lookupFaultCode(item.raw, def.description);
+        return {
+          time: item.time,
+          vehicleId: item.vehicleId,
+          plateNo: item.plateNo,
+          value: d.isNormal ? "0" : d.normalizedCode,
+          decodedValue: d.isNormal ? "无故障" : `${d.normalizedCode} · ${d.description}`,
+          faultLevel: d.level,
+          isFault: !d.isNormal,
+        };
+      });
+      focusedSignal = {
+        field: targetField,
+        kind: "fault_code",
+        semanticType: "fault_code",
+        definition: def,
+        points: pts,
+        stats: faultCodeSignals.find(s => s.field === targetField),
+      };
+    } else if (cumulativeSamples.has(targetField)) {
+      focusedSignal = {
+        field: targetField,
+        kind: "cumulative",
+        semanticType: "cumulative_counter",
+        definition: def,
+        points: cumulativeSamples.get(targetField) || [],
+        stats: cumulativeSignals.find(s => s.field === targetField),
+      };
+    } else if (continuousSamples.has(targetField)) {
+      focusedSignal = {
+        field: targetField,
+        kind: "numeric",
+        semanticType: "continuous_trend",
+        definition: def,
+        points: continuousSamples.get(targetField) || [],
+        stats: numericSignals.find(s => s.field === targetField),
+      };
+    } else {
+      const rawList = stateSamples.get(targetField) || [];
+      const points: SignalTimelinePoint[] = rawList.map(item => ({
+        time: item.time,
+        vehicleId: item.vehicleId,
+        plateNo: item.plateNo,
+        value: item.text,
+        decodedValue: decodeStateValue(targetField, item.text),
+      }));
+      focusedSignal = {
+        field: targetField,
+        kind: "state",
+        semanticType: def.semanticType,
+        definition: def,
+        points,
+        stats: stateSignals.find(s => s.field === targetField),
+      };
+    }
+  }
+
+  return {
+    system,
+    sampleCount: sorted.length,
+    availableFields: [...availableFields],
+    numericSignals: numericSignals.slice(0, 18),
+    stateSignals: stateSignals.slice(0, 18),
+    faultCodeSignals,
+    cumulativeSignals,
+    focusedSignal,
+    rawRows: sorted,
+  };
+}
+
+/** 对 Java 后端返回的 subsystemAnalysis 按列语义字典再分类与字典增强（移除被后端误当作连续曲线的故障码与状态字）。 */
+export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): SubsystemAnalysis | undefined {
+  if (!analysis) return undefined;
+  // 若已由前端 analyzeSubsystemRows 构建或已增强过，则保留原结果
+  if (analysis.faultCodeSignals !== undefined && analysis.cumulativeSignals !== undefined) {
+    return analysis;
+  }
+
+  const continuous: NumericSignalStat[] = [];
+  const cumulative: CumulativeSignalStat[] = [...(analysis.cumulativeSignals || [])];
+  const faultCodes: FaultSignalStat[] = [...(analysis.faultCodeSignals || [])];
+  const states: StateSignalStat[] = [];
+
+  for (const sig of analysis.numericSignals || []) {
+    const def = getSignalDefinition(sig.field);
+    if (def.semanticType === "fault_code") {
+      // 若焦点正好是此字段，用真实点位；否则用起止最值恢复可见故障码
+      const focusedMatches = analysis.focusedSignal?.field === sig.field ? analysis.focusedSignal.points : [];
+      const samples = focusedMatches.length
+        ? focusedMatches.map(p => ({ raw: p.value, plateNo: p.plateNo }))
+        : [sig.first, sig.last, sig.min, sig.max].map(v => ({ raw: v, plateNo: "" }));
+      faultCodes.push(buildFaultStatFromSamples(sig.field, samples));
+    } else if (def.semanticType === "cumulative_counter") {
+      cumulative.push({
+        field: sig.field,
+        unit: def.unit,
+        description: def.description,
+        count: sig.count,
+        first: sig.first,
+        last: sig.last,
+        increment: sig.delta,
+        min: sig.min,
+        max: sig.max,
+      });
+    } else if (def.semanticType === "definition_state") {
+      const vals = [sig.first, sig.last, sig.min, sig.max].map(v =>
+        Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2))),
+      );
+      const counts = new Map<string, number>();
+      for (const v of vals) counts.set(v, (counts.get(v) || 0) + 1);
+      states.push({
+        field: sig.field,
+        semanticType: "definition_state",
+        description: def.description,
+        valueMap: def.valueMap,
+        protocolRange: def.range,
+        count: sig.count,
+        distinctCount: counts.size,
+        transitions: sig.min === sig.max ? 0 : 1,
+        topValues: [...counts.entries()].map(([value, count]) => ({
+          value,
+          decodedLabel: decodeStateValue(sig.field, value),
+          count,
+        })),
+      });
+    } else {
+      continuous.push({
+        ...sig,
+        semanticType: "continuous_trend",
+        unit: def.unit,
+        protocolRange: def.range,
+        description: def.description,
+        range: typeof sig.range === "number" ? sig.range : Number((Number(sig.max) - Number(sig.min)).toFixed(2)),
+      });
+    }
+  }
+
+  for (const st of analysis.stateSignals || []) {
+    const def = getSignalDefinition(st.field);
+    if (def.semanticType === "fault_code") {
+      const focusedMatches = analysis.focusedSignal?.field === st.field ? analysis.focusedSignal.points : [];
+      const samples = focusedMatches.length
+        ? focusedMatches.map(p => ({ raw: p.value, plateNo: p.plateNo }))
+        : st.topValues.flatMap(tv => Array.from({ length: Math.max(1, Math.min(tv.count, 5)) }, () => ({ raw: tv.value, plateNo: "" })));
+      faultCodes.push(buildFaultStatFromSamples(st.field, samples));
+    } else {
+      states.push({
+        ...st,
+        semanticType: def.semanticType,
+        description: def.description,
+        valueMap: def.valueMap,
+        protocolRange: def.range,
+        topValues: (st.topValues || []).map(tv => ({
+          ...tv,
+          decodedLabel: decodeStateValue(st.field, tv.value),
+        })),
+      });
+    }
+  }
+
+  faultCodes.sort((a, b) => b.faultSamples - a.faultSamples || b.distinctFaultCodes - a.distinctFaultCodes);
+  cumulative.sort((a, b) => Math.abs(b.increment) - Math.abs(a.increment));
+  states.sort((a, b) => b.transitions - a.transitions);
+
+  let focused = analysis.focusedSignal;
+  if (focused?.field) {
+    const def = getSignalDefinition(focused.field);
+    if (def.semanticType === "fault_code") {
+      focused = {
+        field: focused.field,
+        kind: "fault_code",
+        semanticType: "fault_code",
+        definition: def,
+        points: (focused.points || []).map(p => {
+          const d = lookupFaultCode(p.value, def.description);
+          return {
+            ...p,
+            value: d.isNormal ? "0" : d.normalizedCode,
+            decodedValue: d.isNormal ? "无故障" : `${d.normalizedCode} · ${d.description}`,
+            faultLevel: d.level,
+            isFault: !d.isNormal,
+          };
+        }),
+        stats: faultCodes.find(f => f.field === focused?.field),
+      };
+    } else if (def.semanticType === "cumulative_counter") {
+      focused = {
+        ...focused,
+        kind: "cumulative",
+        semanticType: "cumulative_counter",
+        definition: def,
+        stats: cumulative.find(c => c.field === focused?.field) || focused.stats,
+      };
+    } else if (def.semanticType === "definition_state") {
+      focused = {
+        ...focused,
+        kind: "state",
+        semanticType: "definition_state",
+        definition: def,
+        points: (focused.points || []).map(p => ({
+          ...p,
+          decodedValue: decodeStateValue(focused!.field, p.value),
+        })),
+        stats: states.find(s => s.field === focused?.field) || focused.stats,
+      };
+    } else {
+      focused = {
+        ...focused,
+        kind: "numeric",
+        semanticType: "continuous_trend",
+        definition: def,
+        stats: continuous.find(n => n.field === focused?.field) || focused.stats,
+      };
+    }
+  }
+
+  return {
+    ...analysis,
+    numericSignals: continuous,
+    stateSignals: states,
+    faultCodeSignals: faultCodes,
+    cumulativeSignals: cumulative,
+    focusedSignal: focused,
+  };
+}
