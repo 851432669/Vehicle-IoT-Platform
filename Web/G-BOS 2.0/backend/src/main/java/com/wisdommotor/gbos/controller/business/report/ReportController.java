@@ -31,6 +31,13 @@ public class ReportController {
         return R.ok(service.query(RequestIdentity.current(), report, query));
     }
 
+    /** 单车或车队图文体检报告聚合：汇总基础档案、里程趋势、速度分布与故障码排行。 */
+    @PostMapping("/vehicle-profile/query")
+    @SaCheckPermission("gbos2:report:read")
+    public R<Map<String, Object>> vehicleProfile(@RequestBody BusinessQueryBo query) {
+        return R.ok(service.vehicleProfile(RequestIdentity.current(), query));
+    }
+
     /** 运营和安全大屏读取同一时间范围的聚合。 */
     @PostMapping("/screen")
     @SaCheckPermission("gbos2:report:read")
