@@ -429,6 +429,7 @@ export function VehicleVisualReportModal({
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState("");
   const [report, setReport] = useState<VehicleProfileReport | null>(initialReport || null);
+  const charts = useMemo(() => report ? reportCharts(report) : null, [report]);
   const [insights, setInsights] = useState<AiReportInsights | null>(null);
   const [comparison, setComparison] = useState<PeriodComparison | null>(null);
   const [freezeMicro, setFreezeMicro] = useState<FreezeFrameMicroChart | null>(null);
@@ -829,8 +830,6 @@ export function VehicleVisualReportModal({
   const forecastAvailable = prediction?.status === "available";
   const healthScore = (summary.totalPoints ?? 0) > 0 || (summary.totalAlarms ?? 0) > 0 ? summary.healthScore ?? null : null;
   const healthGrade = summary.healthGrade || "A";
-  const charts = useMemo(() => report ? reportCharts(report) : null, [report]);
-
   const currentSystemFields =
     report?.subsystemAnalysis?.availableFields?.length
       ? report.subsystemAnalysis.availableFields
