@@ -29,3 +29,5 @@
 2026-11-10用户已明确选择按本次评估限期放行。security/approval.json绑定后端Git树58e31d6dcda702658b241a1d32b5f2ea200fc4e8，2026-12-10到期；任何后端代码或配置变动均要求重新核查。发布时生成实际镜像digest及Spring6.2.19子组件限定的OpenVEX，随发布包校验保存；不使用全局忽略或ignore-unfixed。真实本机摘要仓库集成测试已证明两项限定生效，其他高危依然失败。前端没有使用该评估。
 
 2026-11-18 复核 0.3.0 候选版本。后端 Maven 配置、SSE 实现和 MVC 视图配置与已审查版本一致。CAN 接口返回 JSON，异步提交使用 `DeferredResult<ResponseEntity<R<Integer>>>`，源码未出现 XSLT 视图或 SSE 视图片段。用户确认沿用这两项评估。发布配置绑定至后端树 `df46b02628e743e1f2f0ce302d24ec0ffeda68aa`，截止时间仍为 2026-12-10 00:00 UTC。
+
+2026-11-30 复核 0.6.1 候选版本。后端仅新增 `ReportController#vehicleProfile`（`POST /gbos2/reports/vehicle-profile/query`，受 `@SaCheckPermission("gbos2:report:read")` 保护，返回 `R<Map<String, Object>>` JSON）及相关聚合查询 `ReportService` / `AlarmEventMapper` / `TelemetryMapper`；后端依赖版本、SSE 实现与 MVC 视图配置均未变化，源码仍未引入 `XsltView`、通配视图映射或 SSE 视图片段。经用户确认沿用原两项限期评估（`2026-12-10T00:00:00Z` 到期），`approval.json` 绑定至后端树 `dbb795659b35df5a73bf06d9ae631ff027f147d0`。
