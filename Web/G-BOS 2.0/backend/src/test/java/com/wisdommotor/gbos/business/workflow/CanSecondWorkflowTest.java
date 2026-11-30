@@ -167,6 +167,9 @@ class CanSecondWorkflowTest {
         assertEquals(3, archive.runDue(sweep));
         assertEquals(1, rows(db));
         assertEquals(3, storage.objects.size());
+        String day = minute.atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate().toString();
+        assertTrue(storage.objects.keySet().stream().allMatch(key ->
+                key.contains("/SIM-SECONDS_" + vehicle + "/" + day + "/decoded/")));
         assertEquals(vcu, signals.query(OWNER, "vehicleControlUnit", query));
         assertEquals(battery, signals.query(OWNER, "PowerBattery", query));
         assertEquals(motor, signals.query(OWNER, "DrivingMotor", query));
@@ -225,7 +228,13 @@ class CanSecondWorkflowTest {
         assertEquals(0, maintenance.archiveFrames(minute.plusSeconds(660)));
         assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM gb2_can_frame", Integer.class));
         storage.unavailable = false;
-        assertEquals(2, rawArchive.archive(OWNER, vehicle, protocol, minute).frames());
+        var segment = rawArchive.archive(OWNER, vehicle, protocol, minute);
+        assertEquals(2, segment.frames());
+        String oldKey = "prod/telemetry-can/v1/legacy-segment.json.zst";
+        storage.objects.put(oldKey, storage.objects.remove(segment.key()));
+        db.update("UPDATE gb2_can_archive SET object_key=? WHERE vehicle_id=?", oldKey, vehicle);
+        assertEquals(oldKey, rawArchive.archive(OWNER, vehicle, protocol, minute).key());
+        assertEquals(beforeRaw, rawArchive.history(OWNER, raw));
         assertThrows(BusinessFault.class, () -> rawArchive.prunePilot(OWNER, vehicle, protocol, minute));
 
         storage.unavailable = true;

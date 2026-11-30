@@ -19,11 +19,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
@@ -125,8 +123,9 @@ public class CanSecondArchive {
     Segment writeVerified(Bucket bucket, Segment previous, TreeMap<Long, String> contents, Instant updated) {
         byte[] compressed = compress(contents.entrySet().stream().map(row -> new Archived(row.getKey(), row.getValue())).toList());
         String sha = digest(compressed);
-        String key = "prod/telemetry-can/seconds-v1/" + part(bucket.tenant()) + "/" + bucket.department() + "/"
-                + part(bucket.vehicle()) + "/" + part(bucket.system()) + "/" + bucket.minute() + "-" + sha + ".json.zst";
+        String key = previous != null && previous.sha256().equals(sha) ? previous.objectKey()
+                : CanArchiveObjectKey.named(bucket.tenant(), bucket.department(), bucket.vehicle(),
+                        mapper.vehicleName(bucket), Instant.ofEpochSecond(bucket.minute()), "decoded", bucket.system(), sha);
         var next = new Segment(bucket, key, sha, mask(bucket, contents),
                 updated);
         if (previous == null || !key.equals(previous.objectKey())) storage.put(key, compressed);
@@ -168,10 +167,6 @@ public class CanSecondArchive {
             throw new IllegalStateException("CAN 秒归档压缩失败", error);
         }
         return output.toByteArray();
-    }
-
-    private String part(String part) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(part.getBytes(StandardCharsets.UTF_8));
     }
 
     private String digest(byte[] bytes) {
