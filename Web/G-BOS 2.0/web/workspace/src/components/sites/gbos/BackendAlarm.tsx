@@ -12,7 +12,7 @@ import { vehicles, type DemoRow } from "./data";
 const labels: Record<string,string> = { UNPROCESSED: "未处理", PROCESSING: "处理中", HANDLED: "已处理", IGNORED: "已忽略", FALSE_POSITIVE: "误报" };
 
 /** 报警表格与处置状态机接通，五种状态保持服务端语义。 */
-export function BackendAlarm({ notify }: { notify: (message: string) => void }) {
+export function BackendAlarm({ notify, onOpenRepair }: { notify: (message: string) => void; onOpenRepair?: (alarmId: string) => void }) {
   useLocale();
   const writable = useAccess() === "admin";
   const [editing, setEditing] = useState<DemoRow | null>(null);
@@ -33,7 +33,16 @@ export function BackendAlarm({ notify }: { notify: (message: string) => void }) 
   const columns = ["车辆","组织名称","报警类型","报警等级","车速(km/h)","报警描述","报警来源","风险级别","报警开始时间","持续时长","处理状态","操作"].map(label => ({ key: label, label }));
   return <><DataPage title={"报警管理"} columns={columns} rows={[]} notify={notify} filters={[
     { kind: "range", label: "日期",from:businessDate(),to:businessDate() }, { kind: "select", label: "车辆", options: vehicles.map(vehicle => vehicle.name) }, { kind: "select", label: "处理状态", options: Object.values(labels) }, { kind: "input", label: "报警类型" }, {kind:"select",label:"处理方式",options:["人工处理","自动处理"]}, { kind: "select", label: "报警等级", options: ["一级","二级","三级"] },
-  ]} renderCell={(row, column) => column.label === "处理状态" ? labels[String(row.处理状态)] || row.处理状态 : column.label === "操作" && writable && ["UNPROCESSED","PROCESSING"].includes(String(row.处理状态)) ? <button className="text-link" onClick={() => { setEditing(row); setTarget(row.处理状态 === "PROCESSING" ? "HANDLED" : "PROCESSING"); setReason(""); setError(""); }}>{tr("处置")}</button> : undefined} />
+  ]} renderCell={(row, column) => {
+      if (column.label === "处理状态") return labels[String(row.处理状态)] || row.处理状态;
+      if (column.label !== "操作") return undefined;
+      return <div className="repair-actions">
+        {writable && ["UNPROCESSED","PROCESSING"].includes(String(row.处理状态)) &&
+          <button className="text-link" onClick={() => { setEditing(row); setTarget(row.处理状态 === "PROCESSING" ? "HANDLED" : "PROCESSING"); setReason(""); setError(""); }}>{tr("处置")}</button>}
+        {onOpenRepair && row.原始故障码 && typeof row._id === "string" &&
+          <button className="text-link" onClick={() => onOpenRepair(row._id as string)}>查看证据与派单</button>}
+      </div>;
+    }} />
     {editing && <GbosDialog title={"报警处置"} onClose={() => setEditing(null)} onSave={saving ? undefined : handle}>
       {error && <p className="form-error" role="alert">{tr(error)}</p>}
       <DialogField label="处理状态">{editing.处理状态 === "PROCESSING" ? <input aria-label={tr("处理状态")} value={tr("已处理")} readOnly /> : <select value={target} onChange={event => setTarget(event.target.value)}>{["PROCESSING","IGNORED","FALSE_POSITIVE"].map(value => <option key={value} value={value}>{tr(labels[value])}</option>)}</select>}</DialogField>

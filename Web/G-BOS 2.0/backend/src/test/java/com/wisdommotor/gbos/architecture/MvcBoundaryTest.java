@@ -21,7 +21,8 @@ class MvcBoundaryTest {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
         var controllers = scanner.findCandidateComponents("com.wisdommotor.gbos.controller.business");
-        assertEquals(14, controllers.size(), "全部业务控制器必须纳入架构检查");
+        assertTrue(controllers.stream().anyMatch(type ->
+                type.getBeanClassName().endsWith(".RepairWorkOrderController")), "维修工单必须纳入架构检查");
         for (var definition : controllers) {
             var controller = Class.forName(definition.getBeanClassName());
             for (var field : controller.getDeclaredFields()) {

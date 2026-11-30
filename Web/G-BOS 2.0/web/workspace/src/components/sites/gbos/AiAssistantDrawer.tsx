@@ -108,6 +108,7 @@ interface Props {
   pageContext?: UiPageContext;
   autoAskRequest?: { id: number; text: string } | null;
   onConsumeAutoAsk?: () => void;
+  onOpenRepair?: (alarmId: string) => void;
   onOpenReport: (params?: { vehicleId?: string; from?: string; to?: string; report?: VehicleProfileReport }) => void;
 }
 
@@ -601,6 +602,7 @@ export function AiAssistantDrawer({
   autoAskRequest,
   onConsumeAutoAsk,
   onOpenReport,
+  onOpenRepair,
 }: Props) {
   const [sessions, setSessions] = useState<AiSessionMeta[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -1830,6 +1832,8 @@ export function AiAssistantDrawer({
                             )}
                             {w.eventId && <AlarmEvidenceDetails eventId={w.eventId} />}
                             <div className="ai-widget-ops">
+                              {onOpenRepair && w.eventId && <button type="button"
+                                onClick={() => onOpenRepair(w.eventId!)}>查看证据与派单</button>}
                               {w.vehicleId && (
                                 <button
                                   type="button"

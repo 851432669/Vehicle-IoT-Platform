@@ -31,6 +31,13 @@ SQL
 PREVIOUS=$(readlink -f "$ROOT/current" 2>/dev/null || true)
 [[ -d $PREVIOUS ]] || PREVIOUS=''
 if [[ -n $PREVIOUS ]]; then verify_release "$PREVIOUS"; fi
+REPAIR_SCHEMA_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
+  'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -N "$MYSQL_DATABASE"' <<'SQL'
+SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
+  AND table_name IN ('gb2_repair_work_order','gb2_repair_work_log','gb2_repair_vehicle_access');
+SQL
+)
+[[ $REPAIR_SCHEMA_READY == 3 ]] || { echo 'Review and apply V025 before deployment' >&2; exit 1; }
 # 在改变应用前完成拉取；拉取失败时原服务保持运行。
 compose_at "$RELEASE" pull backend web
 if [[ -n $PREVIOUS && $PREVIOUS != "$RELEASE" ]]; then

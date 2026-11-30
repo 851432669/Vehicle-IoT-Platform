@@ -20,6 +20,9 @@ export async function packageRelease(output, values) {
   await fs.copyFile(path.resolve(source,'../../Web/G-BOS 2.0/backend/src/main/resources/db/migration',canMigration),path.join(output,'migrations',canMigration));
   // 随发布包保存当前镜像的限期评估，摘要同时覆盖该文件。
   if(reviewFile)await fs.copyFile(reviewFile,path.join(output,'backend.vex.json'));
+  const repairMigration='V025__repair_work_orders.sql';
+  await fs.copyFile(path.resolve(source,'../../Web/G-BOS 2.0/backend/src/main/resources/db/migration',repairMigration),
+    path.join(output,'migrations',repairMigration));
   await fs.writeFile(path.join(output,'commit.txt'),commit+'\n');
   await fs.writeFile(path.join(output,'release.id'),releaseId+'\n');
   await fs.writeFile(path.join(output,'images.env'),`GBOS2_BACKEND_IMAGE=${backendImage}\nGBOS2_WEB_IMAGE=${webImage}\n`);

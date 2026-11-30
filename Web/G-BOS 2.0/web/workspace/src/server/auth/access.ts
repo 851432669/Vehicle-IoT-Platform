@@ -5,6 +5,7 @@ import {
   type AccountIdentity,
 } from "@/lib/access-policy";
 import { accountRepository, BackendError } from "../accounts/repository";
+import { canWorkOrder, isWorkOrderEndpoint, workOrderRoute } from "@/lib/work-order-policy";
 /** 每次验证原生会话及实时账号状态，不缓存跨请求的权限结果。 */
 export async function requestIdentity(
   request: NextRequest,
@@ -36,6 +37,13 @@ export async function authorizeRequest(
   try {
     const identity = await requestIdentity(request);
     const level = accessLevel(identity);
+    if (isWorkOrderEndpoint(endpoint)) {
+      const actions = workOrderRoute(request.method, endpoint);
+      if (!actions) return new NextResponse(null, { status: 404 });
+      if (!canWorkOrder(identity.permissions || [], ...actions))
+        return NextResponse.json({ code: 403, message: "当前账号缺少相应工单权限" }, { status: 403 });
+      return identity;
+    }
     if (endpoint === "/system/user/getInfo" && request.method === "GET")
       return NextResponse.json(
         { code: 200, data: identity },

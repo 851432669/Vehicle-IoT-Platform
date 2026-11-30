@@ -166,6 +166,7 @@ interface Props {
   onClose: () => void;
   notify?: (message: string) => void;
   onAskAi?: (prompt: string) => void;
+  onOpenRepair?: (alarmId: string) => void;
   onNavigateWorkspace?: (target: { path: string; vehicleId?: string; plateNo?: string }) => void;
 }
 
@@ -412,6 +413,7 @@ export function VehicleVisualReportModal({
   onClose,
   notify,
   onAskAi,
+  onOpenRepair,
   onNavigateWorkspace,
 }: Props) {
   const backend = useBackendMode();
@@ -1197,6 +1199,8 @@ export function VehicleVisualReportModal({
                           <Activity size={15} />
                           <span>冻结帧微图：{freezeMicro.plateNo} · {freezeMicro.faultLabel}</span>
                         </h4>
+                        {onOpenRepair && freezeMicro.eventId && <button type="button" className="ai-drill-btn no-print"
+                          onClick={() => onOpenRepair(freezeMicro.eventId!)}>查看证据与派单</button>}
                         {onAskAi && (
                           <button
                             type="button"
