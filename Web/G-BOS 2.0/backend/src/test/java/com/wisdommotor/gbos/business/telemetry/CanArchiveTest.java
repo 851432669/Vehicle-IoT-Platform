@@ -10,6 +10,7 @@ import com.wisdommotor.gbos.mapper.business.telemetry.CanArchiveMapper;
 import com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper;
 import com.wisdommotor.gbos.service.business.document.BusinessDocuments;
 import com.wisdommotor.gbos.service.business.fleet.FleetService;
+import com.wisdommotor.gbos.domain.business.fleet.vo.VehicleVo;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveService;
 import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveStorage;
@@ -83,6 +84,8 @@ class CanArchiveTest {
         var json = new ObjectMapper();
         var documents = new BusinessDocuments(null, json);
         var who = new RequestIdentity(tenant, 100L, 1L);
+        org.mockito.Mockito.when(fleet.detail(who, "sim-a"))
+                .thenReturn(new VehicleVo("sim-a", "VIN-PILOT", "SIM-A", "EV", 0));
         var otherDept = new RequestIdentity(tenant, 101L, 2L);
         var otherTenant = new RequestIdentity("tenant-b", 100L, 1L);
         Instant minute = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(180);
