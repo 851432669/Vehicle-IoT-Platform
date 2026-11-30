@@ -2,12 +2,15 @@ package com.wisdommotor.gbos.service.business.report;
 
 import com.wisdommotor.gbos.domain.business.fleet.Vehicle;
 import com.wisdommotor.gbos.domain.business.geofence.FenceGeometry;
+import com.wisdommotor.gbos.domain.business.protocol.DbcSystem;
 import com.wisdommotor.gbos.domain.business.support.BusinessFault;
 import com.wisdommotor.gbos.domain.business.telemetry.QueryWindow;
 import com.wisdommotor.gbos.domain.business.telemetry.TelemetrySample;
 import com.wisdommotor.gbos.domain.business.telemetry.TelemetryTotals;
+import com.wisdommotor.gbos.mapper.business.alarm.AlarmEventMapper;
 import com.wisdommotor.gbos.mapper.business.asset.AssetReadMapper;
 import com.wisdommotor.gbos.mapper.business.fleet.FleetMapper;
+import com.wisdommotor.gbos.mapper.business.telemetry.TelemetryMapper;
 import com.wisdommotor.gbos.service.business.alarm.AlarmEventService;
 import com.wisdommotor.gbos.service.business.monitoring.MonitoringService;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
@@ -52,22 +55,28 @@ public class ReportService {
                     "急减速报警",
                     "急转弯报警");
     private final TelemetryService telemetry;
+    private final TelemetryMapper telemetryMapper;
     private final FleetMapper fleet;
     private final AssetReadMapper assets;
     private final AlarmEventService alarms;
+    private final AlarmEventMapper alarmMapper;
     private final MonitoringService monitoring;
 
     /** 所有读模型经领域服务或Mapper读取，不使用前端种子或静态演示趋势。 */
     public ReportService(
             TelemetryService telemetry,
+            TelemetryMapper telemetryMapper,
             FleetMapper fleet,
             AssetReadMapper assets,
             AlarmEventService alarms,
+            AlarmEventMapper alarmMapper,
             MonitoringService monitoring) {
         this.telemetry = telemetry;
+        this.telemetryMapper = telemetryMapper;
         this.fleet = fleet;
         this.assets = assets;
         this.alarms = alarms;
+        this.alarmMapper = alarmMapper;
         this.monitoring = monitoring;
     }
 
@@ -177,6 +186,733 @@ public class ReportService {
                 1,
                 query.pageSize(),
                 Map.of("trend", series(byDay), "mileage", BigDecimal.valueOf(total)));
+    }
+
+    /** 聚合单车或授权车队的里程趋势、速度分布、工况占比与故障码排行，用于图文报告展示。 */
+    public Map<String, Object> vehicleProfile(RequestIdentity who, BusinessQueryBo query) {
+        QueryWindow window = QueryWindow.from(query.filters());
+        if (Duration.between(window.from(), window.to()).compareTo(Duration.ofDays(31)) > 0)
+            throw new BusinessFault("QUERY_TOO_LARGE", "图文报告单次最多查询31天，请缩小时间范围");
+        var vehicles = visibleVehicles(who, query);
+        String vehicleId = query.value("vehicleId");
+        var requestedIds = parseVehicleIds(query);
+        Map<String, Object> profile = new LinkedHashMap<>();
+        String scope =
+                !vehicleId.isBlank() || requestedIds.size() == 1
+                        ? "vehicle"
+                        : !requestedIds.isEmpty() ? "subset" : "fleet";
+        String focusVehicleId =
+                !vehicleId.isBlank()
+                        ? vehicleId
+                        : requestedIds.size() == 1 ? requestedIds.iterator().next() : "";
+        profile.put("scope", scope);
+        profile.put("vehicleId", focusVehicleId);
+        profile.put("vehicleIds", List.copyOf(requestedIds));
+        profile.put("vehicleCount", vehicles.size());
+        profile.put("from", window.from().atZone(ZONE).toLocalDate().toString());
+        profile.put("to", window.to().minusSeconds(1).atZone(ZONE).toLocalDate().toString());
+        profile.put("generatedAt", Instant.now().toString());
+        if (!focusVehicleId.isBlank() && vehicles.containsKey(focusVehicleId)) {
+            profile.put("vehicle", vehicles.get(focusVehicleId));
+        }
+        if (vehicles.isEmpty()) {
+            profile.put("summary", Map.of("totalMileage", 0.0, "totalPoints", 0L, "totalAlarms", 0L, "totalFaults", 0L));
+            profile.put("dailyMileage", List.of());
+            profile.put("dailySpeed", List.of());
+            profile.put("speedBuckets", List.of());
+            profile.put("faultCodes", List.of());
+            profile.put("alarmTypes", List.of());
+            profile.put("recentEvents", List.of());
+            profile.put("highlights", List.of("当前筛选范围内未找到有权限访问的车辆。"));
+            profile.put("suggestions", List.of("请确认所选车辆或组织范围是否正确。"));
+            return profile;
+        }
+        List<String> ids = List.copyOf(vehicles.keySet());
+        var dailyMileage = new TreeMap<LocalDate, BigDecimal>();
+        var mileageRows = telemetryMapper.mileageTrend(who.tenantId(), who.deptId(), ids, window.from(), window.to());
+        for (var row : mileageRows) {
+            var asset = vehicles.get(row.vehicleId());
+            if (asset == null) continue;
+            var delta =
+                    "GPS里程".equals(asset.get("里程方案"))
+                            ? row.gpsMileage()
+                            : row.dashboardMileage();
+            dailyMileage.merge(row.businessDate(), delta == null ? BigDecimal.ZERO : delta, BigDecimal::add);
+        }
+        double totalMileage =
+                dailyMileage.values().stream()
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .setScale(2, RoundingMode.HALF_UP)
+                        .doubleValue();
+        var telemetrySummary =
+                telemetryMapper.speedAndEnergySummary(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to());
+        var speedTrendRows =
+                telemetryMapper.dailySpeedTrend(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to());
+        var alarmOverview =
+                alarmMapper.alarmOverview(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to());
+        var faultCodes =
+                alarmMapper.faultCodeSummary(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to(), 12);
+        var alarmTypes =
+                alarmMapper.alarmTypeBreakdown(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to(), 8);
+        var recentFilters = new LinkedHashMap<>(query.filters());
+        recentFilters.putIfAbsent("from", profile.get("from").toString());
+        recentFilters.putIfAbsent("to", profile.get("to").toString());
+        var recentEvents =
+                alarms.query(who, new BusinessQueryBo(1, 30, recentFilters)).rows().stream()
+                        .filter(row -> vehicles.containsKey(String.valueOf(row.get("vehicleId"))))
+                        .limit(12)
+                        .toList();
+
+        var hourlyTelemetryRows =
+                telemetryMapper.hourlyTelemetrySummary(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to());
+        var hourlyAlarmRows =
+                alarmMapper.hourlyAlarmSummary(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to());
+        var vehicleTelemetryRows =
+                telemetryMapper.vehicleTelemetrySummary(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to());
+        var vehicleAlarmRows =
+                alarmMapper.vehicleAlarmSummary(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to());
+        var dailyAlarmRows =
+                alarmMapper.dailyAlarmTrend(
+                        who.tenantId(), who.deptId(), ids, window.from(), window.to());
+        var vehicleMileages = new HashMap<String, Double>();
+        for (var row : mileageRows) {
+            var asset = vehicles.get(row.vehicleId());
+            if (asset == null) continue;
+            var delta =
+                    "GPS里程".equals(asset.get("里程方案"))
+                            ? row.gpsMileage()
+                            : row.dashboardMileage();
+            vehicleMileages.merge(
+                    row.vehicleId(),
+                    delta == null ? 0.0 : delta.doubleValue(),
+                    Double::sum);
+        }
+
+        long totalPoints = asLong(telemetrySummary.get("total_points"));
+        long movingPoints = asLong(telemetrySummary.get("moving_points"));
+        long idlePoints = asLong(telemetrySummary.get("idle_points"));
+        long parkedPoints = asLong(telemetrySummary.get("parked_points"));
+        long acPoints = asLong(telemetrySummary.get("ac_points"));
+        long overspeedPoints = asLong(telemetrySummary.get("overspeed_points"));
+        double avgSpeed = round2(asDouble(telemetrySummary.get("avg_speed")));
+        double movingAvgSpeed = round2(asDouble(telemetrySummary.get("moving_avg_speed")));
+        double maxSpeed = round2(asDouble(telemetrySummary.get("max_speed")));
+        Double avgSoc = telemetrySummary.get("avg_soc") == null ? null : round2(asDouble(telemetrySummary.get("avg_soc")));
+
+        long totalAlarms = asLong(alarmOverview.get("totalAlarms"));
+        long totalFaults = asLong(alarmOverview.get("totalFaults"));
+        long unprocessedAlarms = asLong(alarmOverview.get("unprocessedAlarms"));
+        long level3 = asLong(alarmOverview.get("level3"));
+        long level2 = asLong(alarmOverview.get("level2"));
+        long level1 = asLong(alarmOverview.get("level1"));
+        double idleRate = totalPoints > 0 ? round2(100.0 * idlePoints / totalPoints) : 0.0;
+        double overspeedRate = totalPoints > 0 ? round2(100.0 * overspeedPoints / totalPoints) : 0.0;
+        double acUsageRate = totalPoints > 0 ? round2(100.0 * acPoints / totalPoints) : 0.0;
+        double alarmsPer100Km = totalMileage > 0.5 ? round2(totalAlarms * 100.0 / totalMileage) : 0.0;
+        double mtbfKm = totalFaults > 0 ? round2(totalMileage / totalFaults) : round2(totalMileage);
+        int healthScore =
+                computeHealthScore(
+                        vehicles.size(),
+                        level3,
+                        level2,
+                        level1,
+                        unprocessedAlarms,
+                        overspeedRate);
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("totalMileage", totalMileage);
+        summary.put("totalPoints", totalPoints);
+        summary.put("movingPoints", movingPoints);
+        summary.put("idlePoints", idlePoints);
+        summary.put("parkedPoints", parkedPoints);
+        summary.put("avgSpeed", avgSpeed);
+        summary.put("movingAvgSpeed", movingAvgSpeed);
+        summary.put("maxSpeed", maxSpeed);
+        summary.put("avgSoc", avgSoc);
+        summary.put("idleRate", idleRate);
+        summary.put("overspeedRate", overspeedRate);
+        summary.put("acUsageRate", acUsageRate);
+        summary.put("alarmsPer100Km", alarmsPer100Km);
+        summary.put("mtbfKm", mtbfKm);
+        summary.put("healthScore", healthScore);
+        summary.put("healthGrade", healthGrade(healthScore));
+        summary.put("totalAlarms", totalAlarms);
+        summary.put("totalFaults", totalFaults);
+        summary.put("unprocessedAlarms", unprocessedAlarms);
+        summary.put(
+                "levelCounts",
+                Map.of(
+                        "level3", level3,
+                        "level2", level2,
+                        "level1", level1,
+                        "level0", asLong(alarmOverview.get("level0"))));
+
+        var dailyMileageList =
+                dailyMileage.entrySet().stream()
+                        .map(
+                                e ->
+                                        Map.<String, Object>of(
+                                                "date",
+                                                e.getKey().toString(),
+                                                "mileage",
+                                                e.getValue().setScale(2, RoundingMode.HALF_UP).doubleValue()))
+                        .toList();
+        var hourlyProfile = buildHourlyProfile(hourlyTelemetryRows, hourlyAlarmRows);
+        var vehicleRanking =
+                buildVehicleRanking(vehicles, vehicleMileages, vehicleTelemetryRows, vehicleAlarmRows);
+        var dailyAlarmsList =
+                dailyAlarmRows.stream()
+                        .map(
+                                row ->
+                                        Map.<String, Object>of(
+                                                "date", String.valueOf(row.get("business_date")),
+                                                "alarms", asLong(row.get("alarms")),
+                                                "faults", asLong(row.get("faults"))))
+                        .toList();
+        var prediction =
+                buildForecast(
+                        dailyMileageList,
+                        dailyAlarmsList,
+                        hourlyProfile,
+                        vehicleRanking,
+                        summary,
+                        window.to().minusSeconds(1).atZone(ZONE).toLocalDate());
+
+        profile.put("summary", summary);
+        profile.put("dailyMileage", dailyMileageList);
+        profile.put("dailyAlarms", dailyAlarmsList);
+        profile.put(
+                "dailySpeed",
+                speedTrendRows.stream()
+                        .map(
+                                row ->
+                                        Map.<String, Object>of(
+                                                "date", String.valueOf(row.get("business_date")),
+                                                "avgSpeed", round2(asDouble(row.get("avg_speed"))),
+                                                "maxSpeed", round2(asDouble(row.get("max_speed"))),
+                                                "points", asLong(row.get("points"))))
+                        .toList());
+        profile.put(
+                "speedBuckets",
+                List.of(
+                        Map.of("label", "0 (停车/怠速)", "count", asLong(telemetrySummary.get("bucket_zero"))),
+                        Map.of("label", "1-30 km/h", "count", asLong(telemetrySummary.get("bucket_low"))),
+                        Map.of("label", "30-60 km/h", "count", asLong(telemetrySummary.get("bucket_mid"))),
+                        Map.of("label", "60-80 km/h", "count", asLong(telemetrySummary.get("bucket_high"))),
+                        Map.of("label", ">80 km/h", "count", asLong(telemetrySummary.get("bucket_overspeed")))));
+        profile.put("hourlyProfile", hourlyProfile);
+        profile.put("vehicleRanking", vehicleRanking);
+        profile.put("prediction", prediction);
+        profile.put("faultCodes", faultCodes);
+        profile.put("alarmTypes", alarmTypes);
+        profile.put("recentEvents", recentEvents);
+        String subsystem = query.value("subsystem");
+        if (!subsystem.isBlank()) {
+            profile.put(
+                    "subsystemAnalysis",
+                    buildSubsystemAnalysis(
+                            who,
+                            ids,
+                            vehicles,
+                            subsystem,
+                            query.value("signalField"),
+                            profile.get("from").toString(),
+                            profile.get("to").toString()));
+        }
+        populateInsights(profile, summary, faultCodes, vehicles.size());
+        return profile;
+    }
+
+    private Map<String, Object> buildSubsystemAnalysis(
+            RequestIdentity who,
+            List<String> ids,
+            Map<String, Map<String, Object>> vehicles,
+            String subsystemRaw,
+            String signalField,
+            String fromDate,
+            String toDate) {
+        String systemPath = DbcSystem.resolve(subsystemRaw).path();
+        List<Map<String, Object>> collected = new ArrayList<>();
+        if (ids.size() <= 8) {
+            for (String vid : ids) {
+                var page =
+                        telemetry.signals(
+                                who,
+                                systemPath,
+                                new BusinessQueryBo(
+                                        1, 60, Map.of("vehicleId", vid, "from", fromDate, "to", toDate)));
+                collected.addAll(page.rows());
+            }
+        } else {
+            var page =
+                    telemetry.signals(
+                            who,
+                            systemPath,
+                            new BusinessQueryBo(1, 200, Map.of("from", fromDate, "to", toDate)));
+            for (var row : page.rows()) {
+                if (vehicles.containsKey(String.valueOf(row.get("vehicleId")))) {
+                    collected.add(row);
+                }
+            }
+        }
+        collected.sort(Comparator.comparing(row -> String.valueOf(row.getOrDefault("数据时间", ""))));
+
+        Set<String> metaKeys = Set.of("_id", "vehicleId", "车牌号", "生产序号", "数据时间", "source");
+        Set<String> availableFields = new LinkedHashSet<>();
+        Map<String, List<Map<String, Object>>> numericSamples = new LinkedHashMap<>();
+        Map<String, List<String>> stateSamples = new LinkedHashMap<>();
+
+        for (var row : collected) {
+            String time = String.valueOf(row.getOrDefault("数据时间", ""));
+            String vid = String.valueOf(row.getOrDefault("vehicleId", ""));
+            String plate = String.valueOf(row.getOrDefault("车牌号", vid));
+            for (var entry : row.entrySet()) {
+                String key = entry.getKey();
+                if (metaKeys.contains(key) || entry.getValue() == null) continue;
+                availableFields.add(key);
+                Object val = entry.getValue();
+                Double numeric = parseNumericValue(val);
+                if (numeric != null) {
+                    numericSamples
+                            .computeIfAbsent(key, ignored -> new ArrayList<>())
+                            .add(
+                                    Map.of(
+                                            "time", time,
+                                            "vehicleId", vid,
+                                            "plateNo", plate,
+                                            "value", round2(numeric)));
+                } else {
+                    String text = String.valueOf(val).trim();
+                    if (!text.isEmpty() && !text.equals("—")) {
+                        stateSamples.computeIfAbsent(key, ignored -> new ArrayList<>()).add(text);
+                    }
+                }
+            }
+        }
+
+        List<Map<String, Object>> numericSignals = new ArrayList<>();
+        for (var entry : numericSamples.entrySet()) {
+            var pts = entry.getValue();
+            if (pts.isEmpty()) continue;
+            double first = asDouble(pts.getFirst().get("value"));
+            double last = asDouble(pts.getLast().get("value"));
+            double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY, sum = 0;
+            for (var pt : pts) {
+                double v = asDouble(pt.get("value"));
+                if (v < min) min = v;
+                if (v > max) max = v;
+                sum += v;
+            }
+            Map<String, Object> stat = new LinkedHashMap<>();
+            stat.put("field", entry.getKey());
+            stat.put("count", pts.size());
+            stat.put("first", round2(first));
+            stat.put("last", round2(last));
+            stat.put("delta", round2(last - first));
+            stat.put("min", round2(min));
+            stat.put("max", round2(max));
+            stat.put("avg", round2(sum / pts.size()));
+            stat.put("range", round2(max - min));
+            numericSignals.add(stat);
+        }
+        numericSignals.sort(Comparator.comparingDouble((Map<String, Object> s) -> -Math.abs(asDouble(s.get("range")))));
+
+        List<Map<String, Object>> stateSignals = new ArrayList<>();
+        for (var entry : stateSamples.entrySet()) {
+            var vals = entry.getValue();
+            Map<String, Long> counts = new LinkedHashMap<>();
+            int transitions = 0;
+            String prev = null;
+            for (String v : vals) {
+                counts.merge(v, 1L, Long::sum);
+                if (prev != null && !prev.equals(v)) transitions++;
+                prev = v;
+            }
+            var topValues =
+                    counts.entrySet().stream()
+                            .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                            .limit(5)
+                            .map(e -> Map.<String, Object>of("value", e.getKey(), "count", e.getValue()))
+                            .toList();
+            Map<String, Object> stat = new LinkedHashMap<>();
+            stat.put("field", entry.getKey());
+            stat.put("count", vals.size());
+            stat.put("distinctCount", counts.size());
+            stat.put("transitions", transitions);
+            stat.put("topValues", topValues);
+            stateSignals.add(stat);
+        }
+        stateSignals.sort(Comparator.comparingInt((Map<String, Object> s) -> -asInt(s.get("transitions"))));
+
+        String targetField =
+                !signalField.isBlank()
+                        ? signalField
+                        : !numericSignals.isEmpty()
+                                ? String.valueOf(numericSignals.getFirst().get("field"))
+                                : !stateSignals.isEmpty()
+                                        ? String.valueOf(stateSignals.getFirst().get("field"))
+                                        : "";
+        Map<String, Object> focused = new LinkedHashMap<>();
+        focused.put("field", targetField);
+        if (!targetField.isBlank()) {
+            if (numericSamples.containsKey(targetField)) {
+                focused.put("kind", "numeric");
+                focused.put("points", numericSamples.get(targetField));
+                focused.put(
+                        "stats",
+                        numericSignals.stream()
+                                .filter(s -> targetField.equals(s.get("field")))
+                                .findFirst()
+                                .orElse(Map.of()));
+            } else {
+                List<Map<String, Object>> timeline = new ArrayList<>();
+                for (var row : collected) {
+                    Object rawVal = row.get(targetField);
+                    if (rawVal != null) {
+                        timeline.add(
+                                Map.of(
+                                        "time", String.valueOf(row.getOrDefault("数据时间", "")),
+                                        "vehicleId", String.valueOf(row.getOrDefault("vehicleId", "")),
+                                        "plateNo", String.valueOf(row.getOrDefault("车牌号", "")),
+                                        "value", String.valueOf(rawVal)));
+                    }
+                }
+                focused.put("kind", "state");
+                focused.put("points", timeline);
+                focused.put(
+                        "stats",
+                        stateSignals.stream()
+                                .filter(s -> targetField.equals(s.get("field")))
+                                .findFirst()
+                                .orElse(Map.of()));
+            }
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("system", systemPath);
+        result.put("sampleCount", collected.size());
+        result.put("availableFields", List.copyOf(availableFields));
+        result.put("numericSignals", numericSignals.size() > 16 ? numericSignals.subList(0, 16) : numericSignals);
+        result.put("stateSignals", stateSignals.size() > 16 ? stateSignals.subList(0, 16) : stateSignals);
+        result.put("focusedSignal", focused);
+        return result;
+    }
+
+    private Double parseNumericValue(Object val) {
+        if (val instanceof Number number) return number.doubleValue();
+        if (val instanceof String text) {
+            String trimmed = text.trim();
+            if (trimmed.matches("^-?\\d+(\\.\\d+)?$")) {
+                try {
+                    return Double.parseDouble(trimmed);
+                } catch (NumberFormatException ignored) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    private Set<String> parseVehicleIds(BusinessQueryBo query) {
+        String multi = query.value("vehicleIds");
+        if (multi.isBlank()) return Set.of();
+        Set<String> set = new LinkedHashSet<>();
+        for (String part : multi.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) set.add(trimmed);
+        }
+        return set;
+    }
+
+    private List<Map<String, Object>> buildHourlyProfile(
+            List<Map<String, Object>> telemetryRows, List<Map<String, Object>> alarmRows) {
+        Map<Integer, Map<String, Object>> teleByHour = new HashMap<>();
+        for (var row : telemetryRows) {
+            int bjHour = (asInt(row.get("utc_hour")) + 8) % 24;
+            teleByHour.put(bjHour, row);
+        }
+        Map<Integer, Map<String, Object>> alarmByHour = new HashMap<>();
+        for (var row : alarmRows) {
+            int bjHour = (asInt(row.get("utc_hour")) + 8) % 24;
+            alarmByHour.put(bjHour, row);
+        }
+        List<Map<String, Object>> hours = new ArrayList<>(24);
+        for (int hour = 0; hour < 24; hour++) {
+            var t = teleByHour.getOrDefault(hour, Map.of());
+            var a = alarmByHour.getOrDefault(hour, Map.of());
+            hours.add(
+                    Map.of(
+                            "hour", hour,
+                            "label", String.format(Locale.ROOT, "%02d:00", hour),
+                            "points", asLong(t.get("points")),
+                            "avgSpeed", round2(asDouble(t.get("avg_speed"))),
+                            "maxSpeed", round2(asDouble(t.get("max_speed"))),
+                            "alarms", asLong(a.get("alarmCount")),
+                            "faults", asLong(a.get("faultCount"))));
+        }
+        return hours;
+    }
+
+    private List<Map<String, Object>> buildVehicleRanking(
+            Map<String, Map<String, Object>> vehicles,
+            Map<String, Double> mileages,
+            List<Map<String, Object>> telemetryRows,
+            List<Map<String, Object>> alarmRows) {
+        Map<String, Map<String, Object>> teleMap = new HashMap<>();
+        for (var row : telemetryRows) teleMap.put(String.valueOf(row.get("vehicleId")), row);
+        Map<String, Map<String, Object>> alarmMap = new HashMap<>();
+        for (var row : alarmRows) alarmMap.put(String.valueOf(row.get("vehicleId")), row);
+
+        List<Map<String, Object>> ranking = new ArrayList<>();
+        for (var entry : vehicles.entrySet()) {
+            String vid = entry.getKey();
+            var asset = entry.getValue();
+            var t = teleMap.getOrDefault(vid, Map.of());
+            var a = alarmMap.getOrDefault(vid, Map.of());
+            long points = asLong(t.get("points"));
+            long overspeed = asLong(t.get("overspeed_points"));
+            double overspeedPct = points > 0 ? round2(100.0 * overspeed / points) : 0.0;
+            long l3 = asLong(a.get("level3"));
+            long l2 = asLong(a.get("level2"));
+            long l1 = asLong(a.get("level1"));
+            long unprocessed = asLong(a.get("unprocessedAlarms"));
+            int score = computeHealthScore(1, l3, l2, l1, unprocessed, overspeedPct);
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("vehicleId", vid);
+            item.put("plateNo", String.valueOf(asset.getOrDefault("车牌号", vid)));
+            item.put("group", String.valueOf(asset.getOrDefault("组织名称", "")));
+            item.put("mileage", round2(mileages.getOrDefault(vid, 0.0)));
+            item.put("points", points);
+            item.put("avgSpeed", round2(asDouble(t.get("moving_avg_speed"))));
+            item.put("maxSpeed", round2(asDouble(t.get("max_speed"))));
+            item.put("avgSoc", t.get("avg_soc") == null ? null : round2(asDouble(t.get("avg_soc"))));
+            item.put("alarms", asLong(a.get("totalAlarms")));
+            item.put("faults", asLong(a.get("totalFaults")));
+            item.put("unprocessed", unprocessed);
+            item.put("healthScore", score);
+            item.put("healthGrade", healthGrade(score));
+            ranking.add(item);
+        }
+        ranking.sort(
+                Comparator.comparingInt((Map<String, Object> r) -> asInt(r.get("healthScore")))
+                        .thenComparing(r -> -asLong(r.get("faults")))
+                        .thenComparing(r -> -asDouble(r.get("mileage"))));
+        return ranking.size() > 15 ? ranking.subList(0, 15) : ranking;
+    }
+
+    private Map<String, Object> buildForecast(
+            List<Map<String, Object>> dailyMileage,
+            List<Map<String, Object>> dailyAlarms,
+            List<Map<String, Object>> hourlyProfile,
+            List<Map<String, Object>> vehicleRanking,
+            Map<String, Object> summary,
+            LocalDate anchorDate) {
+        int n = dailyMileage.size();
+        double[] values = new double[n];
+        for (int i = 0; i < n; i++) values[i] = asDouble(dailyMileage.get(i).get("mileage"));
+
+        double mean = 0;
+        for (double v : values) mean += v;
+        mean = n > 0 ? mean / n : 0.0;
+
+        double slope = 0.0;
+        double intercept = mean;
+        if (n >= 2) {
+            double sumX = 0, sumY = 0, sumXX = 0, sumXY = 0;
+            for (int i = 0; i < n; i++) {
+                sumX += i;
+                sumY += values[i];
+                sumXX += i * (double) i;
+                sumXY += i * values[i];
+            }
+            double denom = n * sumXX - sumX * sumX;
+            if (denom > 0) {
+                slope = (n * sumXY - sumX * sumY) / denom;
+                intercept = (sumY - slope * sumX) / n;
+            }
+        }
+        double variance = 0;
+        for (double v : values) variance += (v - mean) * (v - mean);
+        double stdDev = n > 1 ? Math.sqrt(variance / (n - 1)) : mean * 0.15;
+
+        List<Map<String, Object>> next7 = new ArrayList<>(7);
+        double projected7 = 0.0;
+        for (int step = 1; step <= 7; step++) {
+            double pred = Math.max(0.0, intercept + slope * (n - 1 + step));
+            double band = Math.max(pred * 0.12, stdDev * (1.0 + step * 0.08));
+            double val = round2(pred);
+            projected7 += val;
+            next7.add(
+                    Map.of(
+                            "date", anchorDate.plusDays(step).toString(),
+                            "predictedMileage", val,
+                            "lowerBound", round2(Math.max(0.0, val - band)),
+                            "upperBound", round2(val + band)));
+        }
+
+        double projected30 = round2((projected7 / 7.0) * 30.0);
+        String trendDirection = slope > Math.max(1.0, mean * 0.04) ? "上升" : slope < -Math.max(1.0, mean * 0.04) ? "下降" : "平稳";
+
+        double alarmTrendDeltaPct = 0.0;
+        if (dailyAlarms.size() >= 2) {
+            int mid = dailyAlarms.size() / 2;
+            double firstHalf = dailyAlarms.subList(0, mid).stream().mapToLong(r -> asLong(r.get("alarms"))).average().orElse(0);
+            double secondHalf = dailyAlarms.subList(mid, dailyAlarms.size()).stream().mapToLong(r -> asLong(r.get("alarms"))).average().orElse(0);
+            if (firstHalf > 0) alarmTrendDeltaPct = round2(((secondHalf - firstHalf) / firstHalf) * 100.0);
+        }
+
+        var peakHourRow =
+                hourlyProfile.stream()
+                        .max(Comparator.comparingLong((Map<String, Object> h) -> asLong(h.get("alarms")))
+                                .thenComparingLong(h -> asLong(h.get("points"))))
+                        .orElse(Map.of("label", "—", "alarms", 0L));
+        int score = asInt(summary.get("healthScore"));
+        long unprocessed = asLong(summary.get("unprocessedAlarms"));
+        String riskLevel = (score < 70 || unprocessed >= 10 || alarmTrendDeltaPct > 30) ? "高风险" : (score < 88 || unprocessed > 0) ? "中风险" : "低风险";
+
+        List<String> highRiskVehicles =
+                vehicleRanking.stream()
+                        .filter(v -> asInt(v.get("healthScore")) < 85 || asLong(v.get("faults")) > 0)
+                        .limit(5)
+                        .map(v -> String.valueOf(v.get("plateNo")))
+                        .toList();
+
+        Map<String, Object> forecast = new LinkedHashMap<>();
+        forecast.put("next7DaysMileage", next7);
+        forecast.put("projected7DayTotal", round2(projected7));
+        forecast.put("projected30DayMileage", projected30);
+        forecast.put("dailyAvgMileage", round2(mean));
+        forecast.put("mileageSlopePerDay", round2(slope));
+        forecast.put("mileageTrendDirection", trendDirection);
+        forecast.put("alarmTrendDeltaPct", alarmTrendDeltaPct);
+        forecast.put("peakRiskHour", String.valueOf(peakHourRow.get("label")));
+        forecast.put("peakRiskHourAlarms", asLong(peakHourRow.get("alarms")));
+        forecast.put("riskLevel", riskLevel);
+        forecast.put("highRiskVehicles", highRiskVehicles);
+        return forecast;
+    }
+
+    private int computeHealthScore(
+            int vehicleCount, long l3, long l2, long l1, long unprocessed, double overspeedRate) {
+        double scale = Math.max(1.0, vehicleCount * 0.65);
+        double penalty = (l3 * 14.0 + l2 * 7.0 + l1 * 2.5 + unprocessed * 3.0) / scale + overspeedRate * 0.45;
+        return (int) Math.max(20, Math.min(100, Math.round(100.0 - penalty)));
+    }
+
+    private String healthGrade(int score) {
+        return score >= 90 ? "A" : score >= 78 ? "B" : score >= 62 ? "C" : "D";
+    }
+
+    private int asInt(Object value) {
+        return value instanceof Number number ? number.intValue() : 0;
+    }
+
+    private void populateInsights(
+            Map<String, Object> profile,
+            Map<String, Object> summary,
+            List<Map<String, Object>> faultCodes,
+            int vehicleCount) {
+        List<String> highlights = new ArrayList<>();
+        List<String> suggestions = new ArrayList<>();
+        double totalMileage = asDouble(summary.get("totalMileage"));
+        long totalPoints = asLong(summary.get("totalPoints"));
+        long totalAlarms = asLong(summary.get("totalAlarms"));
+        long totalFaults = asLong(summary.get("totalFaults"));
+        long unprocessed = asLong(summary.get("unprocessedAlarms"));
+        double maxSpeed = asDouble(summary.get("maxSpeed"));
+        double movingAvg = asDouble(summary.get("movingAvgSpeed"));
+
+        highlights.add(
+                String.format(
+                        Locale.ROOT,
+                        "统计范围覆盖 %d 辆授权车辆，累计记录有效遥测 %d 条，行驶里程 %.2f km。",
+                        vehicleCount,
+                        totalPoints,
+                        totalMileage));
+        if (totalPoints > 0) {
+            highlights.add(
+                    String.format(
+                            Locale.ROOT,
+                            "行驶工况平均车速 %.2f km/h，最高车速 %.2f km/h。",
+                            movingAvg,
+                            maxSpeed));
+        } else {
+            highlights.add("当前数据库时间窗口内暂无有效实时遥测采样点。");
+        }
+        highlights.add(
+                String.format(
+                        Locale.ROOT,
+                        "区间内累计触发报警事件 %d 次（其中含故障码事件 %d 次，尚有 %d 条待处理）。",
+                        totalAlarms,
+                        totalFaults,
+                        unprocessed));
+
+        if (!faultCodes.isEmpty()) {
+            var top = faultCodes.getFirst();
+            highlights.add(
+                    String.format(
+                            Locale.ROOT,
+                            "最高频故障码为 %s（%s），累计发生 %d 次，持续 %d 秒。",
+                            top.get("faultCode"),
+                            top.get("eventType") == null ? "未分类" : top.get("eventType"),
+                            asLong(top.get("occurrences")),
+                            asLong(top.get("durationSeconds"))));
+            suggestions.add("建议优先排查高频故障码 " + top.get("faultCode") + " 对应的子系统与协议字典解释。");
+        }
+        if (unprocessed > 0) {
+            suggestions.add("仍有 " + unprocessed + " 条未处理报警/故障事件，建议前往「报警管理」核查并闭环处置。");
+        }
+        if (maxSpeed >= 80) {
+            suggestions.add(String.format(Locale.ROOT, "区间峰值车速达到 %.1f km/h，建议关注高速运行路段与驾驶评分变化。", maxSpeed));
+        }
+        if (suggestions.isEmpty()) {
+            suggestions.add("当前统计区间内车辆运行平稳，未发现突出故障或超速风险。");
+        }
+        profile.put("highlights", highlights);
+        profile.put("suggestions", suggestions);
+    }
+
+    private long asLong(Object value) {
+        return value instanceof Number number ? number.longValue() : 0L;
+    }
+
+    private double asDouble(Object value) {
+        return value instanceof Number number ? number.doubleValue() : 0.0;
+    }
+
+    private double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    private Map<String, Map<String, Object>> visibleVehicles(
+            RequestIdentity who, BusinessQueryBo query) {
+        var core = fleet.search(who.tenantId(), who.deptId(), "", "", 5001, 0);
+        if (core.size() > 5000) throw new BusinessFault("QUERY_TOO_LARGE", "报表最多5000辆车，请筛选车辆范围");
+        var rows =
+                assets.metadata(
+                        who.tenantId(), who.deptId(), core.stream().map(Vehicle::id).toList());
+        var requestedIds = parseVehicleIds(query);
+        String singleId = query.value("vehicleId");
+        var vehicles = new LinkedHashMap<String, Map<String, Object>>();
+        for (var row : rows) {
+            String vid = String.valueOf(row.get("vehicleId"));
+            boolean idMatched =
+                    requestedIds.isEmpty()
+                            ? (singleId.isEmpty() || singleId.equals(vid))
+                            : requestedIds.contains(vid);
+            if (matches(row, query.filters()) && idMatched) vehicles.put(vid, row);
+        }
+        return vehicles;
     }
 
     /** 资产资料一次批量投影，计算集有界，图片和无关机务字段不进入报表内存。 */

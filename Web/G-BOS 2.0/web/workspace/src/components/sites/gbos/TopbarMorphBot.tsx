@@ -40,15 +40,13 @@ function ensureMorphBotScript(): Promise<void> {
 /** 顶栏交互式 AI Bot 动态图标（位于主导航与报警管理之间）。 */
 export function TopbarMorphBot() {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLSpanElement | null>(null);
   const botRef = useRef<MorphBotElementInstance | null>(null);
   const stateIndexRef = useRef(0);
   const [open, setOpen] = useState(false);
-  const [requested, setRequested] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!requested) return;
     let active = true;
     ensureMorphBotScript()
       .then(() => {
@@ -77,7 +75,7 @@ export function TopbarMorphBot() {
       botRef.current?.remove();
       botRef.current = null;
     };
-  }, [requested]);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -106,7 +104,6 @@ export function TopbarMorphBot() {
   }
 
   function handleClick() {
-    setRequested(true);
     const nextState = INTERACTIVE_STATES[stateIndexRef.current % INTERACTIVE_STATES.length];
     stateIndexRef.current += 1;
     const bot = botRef.current;
@@ -142,7 +139,7 @@ export function TopbarMorphBot() {
           }
         }}
       >
-        {!ready && <Bot size={20} aria-hidden="true" />}
+        {!ready && <img src="/morph-bot/grok-idle.svg" width={38} height={38} alt="" />}
         <span ref={containerRef} />
       </div>
       {open && (
