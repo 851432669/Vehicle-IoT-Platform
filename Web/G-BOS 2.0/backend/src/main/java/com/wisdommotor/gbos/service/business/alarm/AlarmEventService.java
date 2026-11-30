@@ -113,13 +113,32 @@ public class AlarmEventService {
             levels.merge(
                     String.valueOf(group.getOrDefault("event_level", "未知等级")), count, Long::sum);
         }
+        var summary = new LinkedHashMap<String, Object>();
+        summary.put("types", series(types));
+        summary.put("levels", series(levels));
+        if ("true".equals(query.value("includeRepeatGroups"))) {
+            summary.put("repeatGroups", mapper.repeatedFaults(who.tenantId(), who.deptId(), query.filters(), window.from(), window.to())
+                    .stream().map(row -> Map.of(
+                            "vehicleId", row.get("vehicle_id"),
+                            "plateNo", java.util.Objects.toString(row.get("plate_no"), ""),
+                            "faultCode", row.get("fault_code"),
+                            "occurrences", row.get("occurrences"),
+                            "latestAt", ((java.sql.Timestamp) row.get("latest_at")).toInstant())).toList());
+        }
         return new BusinessPageVo(
                 rows,
                 mapper.count(
                         who.tenantId(), who.deptId(), query.filters(), window.from(), window.to()),
                 query.page(),
                 query.pageSize(),
-                Map.of("types", series(types), "levels", series(levels)));
+                summary);
+    }
+
+    /** 读取单条报警的真实触发时刻和车辆信息。 */
+    public Map<String, Object> detail(RequestIdentity who, String id) {
+        var row = mapper.detail(who.tenantId(), who.deptId(), id);
+        if (row == null) throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "找不到有权查看的报警事件");
+        return view(row, assets.organizationName(who));
     }
 
     /** 报表一次读取有界事件集，避免每页反复执行总数和分布聚合。 */

@@ -23,6 +23,30 @@ export interface KnowledgeHit {
   score: number;
 }
 
+export interface MaintenanceSopScope {
+  vehicleModel?: string;
+  protocolVersion?: string;
+  subsystem?: string;
+  faultCode?: string;
+}
+
+function sopScopeFromTitle(title: string) {
+  if (!/^SOP[|｜]/i.test(title)) return null;
+  return title.replace(/ \(\d+\/\d+\)$/, "").split(/[|｜]/).slice(1).map(part => part.trim().toLowerCase());
+}
+
+/** 维修 SOP 按车型、协议版本、子系统和故障码完整匹配，避免模糊命中其他版本。 */
+export function findMaintenanceSop(tenantId: string, scope: MaintenanceSopScope): KnowledgeHit[] {
+  const expected = [scope.vehicleModel, scope.protocolVersion, scope.subsystem, scope.faultCode]
+    .map(value => value?.trim().toLowerCase() || "");
+  if (expected.some(value => !value)) return [];
+  return listCustomKnowledgeDocs(tenantId).flatMap(doc => {
+    const key = sopScopeFromTitle(doc.title);
+    return key?.length === expected.length && key.every((value, i) => value === expected[i])
+      ? [{ doc, score: 100 }] : [];
+  });
+}
+
 const STATIC_DOCS = knowledgeIndex as KnowledgeDoc[];
 
 /** 车联网口语 -> CAN/协议专业术语扩展映射（Hybrid RAG 语义召回层）。 */
@@ -91,6 +115,10 @@ export function addCustomKnowledgeDoc(
 ): { addedCount: number; docIds: string[] } {
   const cleanTitle = input.title.trim().slice(0, 80) || "自定义文档";
   const cleanSource = input.source.trim().slice(0, 80) || "用户上传";
+  const sopScope = sopScopeFromTitle(cleanTitle);
+  if (sopScope && (sopScope.length !== 4 || sopScope.some(value => !value) || /^用户上传/.test(cleanSource))) {
+    throw new Error("维修 SOP 标题需填车型、协议版本、子系统、故障码，来源需填写手册名称及版本。");
+  }
   const cleanText = input.content.replace(/\r\n/g, "\n").trim();
   if (!cleanText) throw new Error("文档内容不能为空");
 
@@ -284,6 +312,7 @@ export function searchKnowledge(
 
   const candidates: KnowledgeHit[] = [];
   for (const doc of allDocs) {
+    if (sopScopeFromTitle(doc.title)) continue;
     if (category !== "all" && doc.category !== category) continue;
     if (doc.scope !== "public_protocol" && (!options?.tenantId || doc.scope !== `tenant:${options.tenantId}`)) {
       continue;
