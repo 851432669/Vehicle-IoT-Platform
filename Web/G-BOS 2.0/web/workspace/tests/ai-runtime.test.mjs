@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import dns from "node:dns";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -36,14 +37,37 @@ test("only administrators holding the maintenance permission can manage shared k
   assert.equal(canManageAiKnowledge({ ...admin, permissions: ["gbos2:maintenance:read"] }), false);
 });
 
-test("model requests use approved destinations and never follow redirects", async t => {
+test("model requests allow public HTTPS custom endpoints, block SSRF targets, and never follow redirects", async t => {
   const base = "https://api.deepseek.com/v1";
   assert.equal(allowedModelBaseUrl(base + "/chat/completions"), base);
-  assert.equal(allowedModelBaseUrl("https://other-provider.example/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://other-provider.example/v1"), "https://other-provider.example/v1");
+  assert.equal(allowedModelBaseUrl("https://openrouter.ai/api/v1/chat/completions"), "https://openrouter.ai/api/v1");
+  // Reject non-HTTPS, credentials, internal hostnames, loopback/private/metadata IPs
+  assert.equal(allowedModelBaseUrl("http://other-provider.example/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://user:pass@api.deepseek.com/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://localhost/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://backend:8082/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://model.internal/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://127.0.0.1/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://10.0.0.5/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://172.18.0.2/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://192.168.1.10/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://169.254.169.254/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://[::1]/v1"), null);
+  assert.equal(allowedModelBaseUrl("https://[::ffff:127.0.0.1]/v1"), null);
+
   const fetch = t.mock.method(globalThis, "fetch", async () => new Response());
   await modelFetch(base, "/embeddings", { method: "POST" });
   assert.equal(fetch.mock.calls[0].arguments[0], base + "/embeddings");
   assert.equal(fetch.mock.calls[0].arguments[1].redirect, "error");
+
+  // DNS rebinding to private IP must be blocked before calling fetch
+  t.mock.method(dns.promises, "lookup", async () => [{ address: "127.0.0.1", family: 4 }]);
+  await assert.rejects(
+    () => modelFetch("https://rebind.example.com/v1", "/chat/completions", { method: "POST" }),
+    /内网或保留地址/,
+  );
+  assert.equal(fetch.mock.callCount(), 1);
 });
 
 test("a saved personal model key is scoped to its endpoint and the platform key stays platform-owned", async t => {
