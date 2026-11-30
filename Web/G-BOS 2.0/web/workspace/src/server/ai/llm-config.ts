@@ -1,4 +1,6 @@
+import dns from "node:dns";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 
 export interface LlmRuntimeConfig {
@@ -116,21 +118,146 @@ export function isLocalOllamaUrl(url: string): boolean {
   return base !== null && base === localOllamaUrl();
 }
 
+function stripHostBrackets(hostname: string): string {
+  const clean = hostname.trim().replace(/\.+$/, "").toLowerCase();
+  return clean.startsWith("[") && clean.endsWith("]") ? clean.slice(1, -1) : clean;
+}
+
+function expandIpv6(ipRaw: string): number[] | null {
+  const clean = ipRaw.split("%")[0].toLowerCase();
+  const doubleColon = clean.split("::");
+  if (doubleColon.length > 2) return null;
+  const parseSide = (part: string): number[] | null => {
+    if (!part) return [];
+    const tokens = part.split(":");
+    const groups: number[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (tok.includes(".")) {
+        if (i !== tokens.length - 1 || net.isIPv4(tok) === false) return null;
+        const octets = tok.split(".").map(Number);
+        groups.push((octets[0] << 8) | octets[1], (octets[2] << 8) | octets[3]);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        groups.push(Number.parseInt(tok, 16));
+      }
+    }
+    return groups;
+  };
+  const left = parseSide(doubleColon[0]);
+  const right = doubleColon.length === 2 ? parseSide(doubleColon[1]) : [];
+  if (!left || !right) return null;
+  if (doubleColon.length === 1) return left.length === 8 ? left : null;
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
+function isPublicIpv4Octets(a: number, b: number, c: number): boolean {
+  if (a === 0 || a === 10 || a === 127) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT 100.64.0.0/10
+  if (a === 169 && b === 254) return false; // Link-local & cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return false; // RFC1918 / Docker bridge
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return false;
+  if (a === 192 && b === 168) return false; // RFC1918
+  if (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) return false;
+  if (a === 203 && b === 0 && c === 113) return false;
+  if (a >= 224) return false; // Multicast & reserved
+  return true;
+}
+
+/** 校验 IP 是否为可公开路由地址，拦截回环、内网、链路本地、云元数据及保留段。 */
+export function isPublicIpAddress(ipRaw: string): boolean {
+  const clean = stripHostBrackets(ipRaw.split("%")[0]);
+  const family = net.isIP(clean);
+  if (family === 4) {
+    const [a, b, c] = clean.split(".").map(Number);
+    return isPublicIpv4Octets(a, b, c);
+  }
+  if (family === 6) {
+    const groups = expandIpv6(clean);
+    if (!groups) return false;
+    const allZeroPrefix5 = groups.slice(0, 5).every(g => g === 0);
+    if (allZeroPrefix5 && groups[5] === 0 && groups[6] === 0 && (groups[7] === 0 || groups[7] === 1)) {
+      return false; // :: 或 ::1
+    }
+    if ((allZeroPrefix5 && groups[5] === 0xffff) || (allZeroPrefix5 && groups[5] === 0)) {
+      const a = (groups[6] >> 8) & 0xff;
+      const b = groups[6] & 0xff;
+      const c = (groups[7] >> 8) & 0xff;
+      return isPublicIpv4Octets(a, b, c);
+    }
+    const g0 = groups[0];
+    if ((g0 & 0xfe00) === 0xfc00) return false; // fc00::/7 ULA
+    if ((g0 & 0xffc0) === 0xfe80 || (g0 & 0xffc0) === 0xfec0) return false; // fe80::/10, fec0::/10
+    if ((g0 & 0xff00) === 0xff00) return false; // ff00::/8 multicast
+    if (g0 === 0x0100 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0) return false; // 100::/64 discard
+    if (g0 === 0x2001 && groups[1] === 0x0db8) return false; // 2001:db8::/32 documentation
+    return true;
+  }
+  return false;
+}
+
+function isAllowedRemoteModelHostname(hostnameRaw: string): boolean {
+  const host = stripHostBrackets(hostnameRaw);
+  if (!host) return false;
+  if (net.isIP(host) !== 0) return isPublicIpAddress(host);
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".localdomain") ||
+    host.endsWith(".arpa") ||
+    !host.includes(".")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function isExplicitlyApprovedBaseUrl(base: string): boolean {
+  return (
+    PROVIDER_PRESETS.some(p => p.baseUrl === base) ||
+    /^https:\/\/ws-[a-z0-9-]+\.maas\.aliyuncs\.com\/compatible-mode\/v1$/.test(base) ||
+    [process.env.GBOS2_AI_BASE_URL, ...(process.env.GBOS2_AI_ALLOWED_BASE_URLS || "").split(",")]
+      .some(url => url && parseBaseUrl(url) === base)
+  );
+}
+
+/** 放行预置厂商、环境变量显式配置及所有公网 HTTPS 自定义网关，严禁内网/回环/元数据地址（防 SSRF）。 */
 export function allowedModelBaseUrl(raw: string): string | null {
   const base = parseBaseUrl(raw);
   if (!base) return null;
   if (isLocalOllamaUrl(base)) return base;
   if (!base.startsWith("https://")) return null;
-  const allowed = PROVIDER_PRESETS.some(p => p.baseUrl === base) ||
-    /^https:\/\/ws-[a-z0-9-]+\.maas\.aliyuncs\.com\/compatible-mode\/v1$/.test(base) ||
-    [process.env.GBOS2_AI_BASE_URL, ...(process.env.GBOS2_AI_ALLOWED_BASE_URLS || "").split(",")]
-      .some(url => url && parseBaseUrl(url) === base);
-  return allowed ? base : null;
+  if (isExplicitlyApprovedBaseUrl(base)) return base;
+  return isAllowedRemoteModelHostname(new URL(base).hostname) ? base : null;
 }
 
-export function modelFetch(baseUrl: string, endpoint: string, options: RequestInit): Promise<Response> {
+async function assertPublicDnsResolution(hostnameRaw: string): Promise<void> {
+  const host = stripHostBrackets(hostnameRaw);
+  if (net.isIP(host) !== 0) {
+    if (!isPublicIpAddress(host)) throw new Error("此模型地址解析到内网或保留地址，已拦截");
+    return;
+  }
+  let records: dns.LookupAddress[] = [];
+  try {
+    records = await dns.promises.lookup(host, { all: true });
+  } catch {
+    return;
+  }
+  if (records.some(rec => !isPublicIpAddress(rec.address))) {
+    throw new Error("此模型地址解析到内网或保留地址，已拦截");
+  }
+}
+
+export async function modelFetch(baseUrl: string, endpoint: string, options: RequestInit): Promise<Response> {
   const base = allowedModelBaseUrl(baseUrl);
   if (!base) throw new Error("此模型地址未获平台允许");
+  if (!isLocalOllamaUrl(base) && !isExplicitlyApprovedBaseUrl(base)) {
+    await assertPublicDnsResolution(new URL(base).hostname);
+  }
   const root = endpoint === "/api/tags" || endpoint === "/api/chat" ? base.replace(/\/v1$/i, "") : base;
   return fetch(root + endpoint, { ...options, redirect: "error" });
 }
