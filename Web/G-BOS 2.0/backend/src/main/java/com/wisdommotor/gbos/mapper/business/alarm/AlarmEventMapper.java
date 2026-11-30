@@ -183,4 +183,170 @@ public class AlarmEventMapper {
                 .addValue("source", filters.getOrDefault("报警来源", ""))
                 .addValue("faultOnly", filters.getOrDefault("faultOnly", "false").equals("true"));
     }
+    /** 汇总授权车辆区间内的故障码频次排行与累计持续时长。 */
+    public List<Map<String, Object>> faultCodeSummary(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to, int limit) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                new MapSqlParameterSource("tenant", tenant)
+                        .addValue("dept", dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to))
+                        .addValue("now", Timestamp.from(Instant.now()))
+                        .addValue("limit", limit);
+        return jdbc.queryForList(
+                """
+                SELECT d.fault_code AS faultCode,
+                       MAX(d.event_type) AS eventType,
+                       MAX(d.description) AS description,
+                       MAX(d.event_level) AS eventLevel,
+                       COUNT(*) AS occurrences,
+                       COUNT(DISTINCT a.vehicle_id) AS vehicleCount,
+                       SUM(CASE WHEN a.handle_state='UNPROCESSED' THEN 1 ELSE 0 END) AS unprocessedCount,
+                       COALESCE(SUM(TIMESTAMPDIFF(SECOND, a.started_at, COALESCE(a.ended_at, :now))), 0) AS durationSeconds
+                FROM gb2_alarm a
+                JOIN gb2_alarm_detail d ON d.id=a.id AND d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id
+                WHERE a.tenant_id=:tenant AND a.dept_id=:dept AND a.vehicle_id IN (:vehicles)
+                  AND a.started_at>=:from AND a.started_at<:to
+                  AND d.fault_code IS NOT NULL AND d.fault_code<>''
+                GROUP BY d.fault_code
+                ORDER BY occurrences DESC, durationSeconds DESC
+                LIMIT :limit
+                """,
+                args);
+    }
+
+    /** 汇总授权车辆区间内的报警总数、等级构成和类型分布。 */
+    public Map<String, Object> alarmOverview(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return Map.of();
+        var args =
+                new MapSqlParameterSource("tenant", tenant)
+                        .addValue("dept", dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        var rows =
+                jdbc.queryForList(
+                        """
+                        SELECT COUNT(*) AS totalAlarms,
+                               SUM(CASE WHEN d.fault_code IS NOT NULL AND d.fault_code<>'' THEN 1 ELSE 0 END) AS totalFaults,
+                               SUM(CASE WHEN a.handle_state='UNPROCESSED' THEN 1 ELSE 0 END) AS unprocessedAlarms,
+                               SUM(CASE WHEN d.event_level=3 THEN 1 ELSE 0 END) AS level3,
+                               SUM(CASE WHEN d.event_level=2 THEN 1 ELSE 0 END) AS level2,
+                               SUM(CASE WHEN d.event_level=1 THEN 1 ELSE 0 END) AS level1,
+                               SUM(CASE WHEN COALESCE(d.event_level,0)=0 THEN 1 ELSE 0 END) AS level0
+                        FROM gb2_alarm a
+                        LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id
+                        WHERE a.tenant_id=:tenant AND a.dept_id=:dept AND a.vehicle_id IN (:vehicles)
+                          AND a.started_at>=:from AND a.started_at<:to
+                        """,
+                        args);
+        return rows.isEmpty() ? Map.of() : rows.getFirst();
+    }
+
+    /** 按报警类型统计授权车辆区间分布，按频次降序返回。 */
+    public List<Map<String, Object>> alarmTypeBreakdown(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to, int limit) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                new MapSqlParameterSource("tenant", tenant)
+                        .addValue("dept", dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to))
+                        .addValue("limit", limit);
+        return jdbc.queryForList(
+                """
+                SELECT COALESCE(NULLIF(d.event_type,''), '未分类事件') AS eventType,
+                       COUNT(*) AS count
+                FROM gb2_alarm a
+                LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id
+                WHERE a.tenant_id=:tenant AND a.dept_id=:dept AND a.vehicle_id IN (:vehicles)
+                  AND a.started_at>=:from AND a.started_at<:to
+                GROUP BY COALESCE(NULLIF(d.event_type,''), '未分类事件')
+                ORDER BY count DESC
+                LIMIT :limit
+                """,
+                args);
+    }
+
+    /** 按UTC小时聚合报警与故障发生分布，供服务层换算北京时间24小时风险曲线。 */
+    public List<Map<String, Object>> hourlyAlarmSummary(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                new MapSqlParameterSource("tenant", tenant)
+                        .addValue("dept", dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        return jdbc.queryForList(
+                """
+                SELECT HOUR(a.started_at) AS utc_hour,
+                       COUNT(*) AS alarmCount,
+                       SUM(CASE WHEN d.fault_code IS NOT NULL AND d.fault_code<>'' THEN 1 ELSE 0 END) AS faultCount
+                FROM gb2_alarm a
+                LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id
+                WHERE a.tenant_id=:tenant AND a.dept_id=:dept AND a.vehicle_id IN (:vehicles)
+                  AND a.started_at>=:from AND a.started_at<:to
+                GROUP BY HOUR(a.started_at)
+                ORDER BY utc_hour
+                """,
+                args);
+    }
+
+    /** 按车辆聚合报警/故障等级与未处理积压，用于计算单车健康评分。 */
+    public List<Map<String, Object>> vehicleAlarmSummary(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                new MapSqlParameterSource("tenant", tenant)
+                        .addValue("dept", dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        return jdbc.queryForList(
+                """
+                SELECT a.vehicle_id AS vehicleId,
+                       COUNT(*) AS totalAlarms,
+                       SUM(CASE WHEN d.fault_code IS NOT NULL AND d.fault_code<>'' THEN 1 ELSE 0 END) AS totalFaults,
+                       SUM(CASE WHEN a.handle_state='UNPROCESSED' THEN 1 ELSE 0 END) AS unprocessedAlarms,
+                       SUM(CASE WHEN d.event_level=3 THEN 1 ELSE 0 END) AS level3,
+                       SUM(CASE WHEN d.event_level=2 THEN 1 ELSE 0 END) AS level2,
+                       SUM(CASE WHEN d.event_level=1 THEN 1 ELSE 0 END) AS level1
+                FROM gb2_alarm a
+                LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id
+                WHERE a.tenant_id=:tenant AND a.dept_id=:dept AND a.vehicle_id IN (:vehicles)
+                  AND a.started_at>=:from AND a.started_at<:to
+                GROUP BY a.vehicle_id
+                """,
+                args);
+    }
+
+    /** 按自然日聚合报警与故障发生趋势，支撑风险趋势研判。 */
+    public List<Map<String, Object>> dailyAlarmTrend(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                new MapSqlParameterSource("tenant", tenant)
+                        .addValue("dept", dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        return jdbc.queryForList(
+                """
+                SELECT DATE(a.started_at) AS business_date,
+                       COUNT(*) AS alarms,
+                       SUM(CASE WHEN d.fault_code IS NOT NULL AND d.fault_code<>'' THEN 1 ELSE 0 END) AS faults
+                FROM gb2_alarm a
+                LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id
+                WHERE a.tenant_id=:tenant AND a.dept_id=:dept AND a.vehicle_id IN (:vehicles)
+                  AND a.started_at>=:from AND a.started_at<:to
+                GROUP BY DATE(a.started_at)
+                ORDER BY business_date
+                """,
+                args);
+    }
 }

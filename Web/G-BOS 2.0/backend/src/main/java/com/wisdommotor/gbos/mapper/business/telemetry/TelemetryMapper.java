@@ -142,6 +142,177 @@ public class TelemetryMapper {
                 this::sample);
     }
 
+    public record MileageTrendRow(
+            String vehicleId, java.time.LocalDate businessDate,
+            java.math.BigDecimal dashboardMileage, java.math.BigDecimal gpsMileage) {}
+    /** 数据库窗口聚合相邻有效点，按北京自然日返回仪表和GPS里程，不把原始点载入应用。 */
+    public List<MileageTrendRow> mileageTrend(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                scope(tenant, dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        return jdbc.query(
+                """
+                WITH valid_points AS (
+                    SELECT vehicle_id,event_key,recorded_at,mileage,longitude,latitude,
+                           DATE(recorded_at) AS business_date
+                    FROM gb2_telemetry
+                    WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
+                      AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                ), adjacent AS (
+                    SELECT *,
+                           LAG(recorded_at) OVER (PARTITION BY vehicle_id ORDER BY recorded_at,event_key) AS previous_at,
+                           LAG(mileage) OVER (PARTITION BY vehicle_id ORDER BY recorded_at,event_key) AS previous_mileage,
+                           LAG(longitude) OVER (PARTITION BY vehicle_id ORDER BY recorded_at,event_key) AS previous_longitude,
+                           LAG(latitude) OVER (PARTITION BY vehicle_id ORDER BY recorded_at,event_key) AS previous_latitude
+                    FROM valid_points
+                ), deltas AS (
+                    SELECT vehicle_id,business_date,
+                           CASE WHEN previous_mileage IS NOT NULL AND mileage IS NOT NULL
+                                     AND DATE(previous_at)=business_date AND recorded_at>previous_at
+                                     AND mileage>previous_mileage
+                                THEN mileage-previous_mileage ELSE 0 END AS dashboard_delta,
+                           CASE WHEN previous_at IS NOT NULL AND DATE(previous_at)=business_date
+                                     AND recorded_at>previous_at
+                                     AND TIMESTAMPDIFF(SECOND,previous_at,recorded_at)<=300
+                                THEN 6371000*2*ASIN(LEAST(1,SQRT(
+                                     POWER(SIN(RADIANS(latitude-previous_latitude)/2),2)
+                                     +COS(RADIANS(previous_latitude))*COS(RADIANS(latitude))
+                                     *POWER(SIN(RADIANS(longitude-previous_longitude)/2),2))))
+                                ELSE 0 END AS gps_delta
+                    FROM adjacent
+                )
+                SELECT vehicle_id,business_date,
+                       SUM(dashboard_delta) AS dashboard_mileage,
+                       SUM(gps_delta)/1000 AS gps_mileage
+                FROM deltas
+                GROUP BY vehicle_id,business_date
+                ORDER BY business_date,vehicle_id
+                """,
+                args,
+                (result, index) ->
+                        new MileageTrendRow(
+                                result.getString("vehicle_id"),
+                                result.getDate("business_date").toLocalDate(),
+                                result.getBigDecimal("dashboard_mileage"),
+                                result.getBigDecimal("gps_mileage")));
+    }
+
+    /** 按租户与授权车辆聚合区间速度分布、工况点位和SOC极值，不拉取原始遥测进内存。 */
+    public Map<String, Object> speedAndEnergySummary(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return Map.of();
+        var args =
+                scope(tenant, dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        var rows =
+                jdbc.queryForList(
+                        """
+                        SELECT COUNT(*) AS total_points,
+                               SUM(CASE WHEN speed > 0 THEN 1 ELSE 0 END) AS moving_points,
+                               SUM(CASE WHEN speed = 0 AND acc_on = true THEN 1 ELSE 0 END) AS idle_points,
+                               SUM(CASE WHEN speed = 0 AND acc_on = false THEN 1 ELSE 0 END) AS parked_points,
+                               AVG(speed) AS avg_speed,
+                               AVG(CASE WHEN speed > 0 THEN speed ELSE NULL END) AS moving_avg_speed,
+                               MAX(speed) AS max_speed,
+                               AVG(soc) AS avg_soc,
+                               MIN(soc) AS min_soc,
+                               MAX(soc) AS max_soc,
+                               SUM(CASE WHEN ac_on = true THEN 1 ELSE 0 END) AS ac_points,
+                               SUM(CASE WHEN speed > 80 THEN 1 ELSE 0 END) AS overspeed_points,
+                               SUM(CASE WHEN speed = 0 THEN 1 ELSE 0 END) AS bucket_zero,
+                               SUM(CASE WHEN speed > 0 AND speed <= 30 THEN 1 ELSE 0 END) AS bucket_low,
+                               SUM(CASE WHEN speed > 30 AND speed <= 60 THEN 1 ELSE 0 END) AS bucket_mid,
+                               SUM(CASE WHEN speed > 60 AND speed <= 80 THEN 1 ELSE 0 END) AS bucket_high,
+                               SUM(CASE WHEN speed > 80 THEN 1 ELSE 0 END) AS bucket_overspeed
+                        FROM gb2_telemetry
+                        WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
+                          AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                        """,
+                        args);
+        return rows.isEmpty() ? Map.of() : rows.getFirst();
+    }
+
+    /** 按自然日聚合区间速度均值与峰值，供图文报告速度趋势图使用。 */
+    public List<Map<String, Object>> dailySpeedTrend(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                scope(tenant, dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        return jdbc.queryForList(
+                """
+                SELECT DATE(recorded_at) AS business_date,
+                       COUNT(*) AS points,
+                       ROUND(AVG(speed), 2) AS avg_speed,
+                       ROUND(MAX(speed), 2) AS max_speed
+                FROM gb2_telemetry
+                WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
+                  AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                GROUP BY DATE(recorded_at)
+                ORDER BY business_date
+                """,
+                args);
+    }
+
+    /** 按UTC小时聚合遥测点数与车速，服务层再统一转换为北京时间0-23时以兼容H2与MySQL。 */
+    public List<Map<String, Object>> hourlyTelemetrySummary(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                scope(tenant, dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        return jdbc.queryForList(
+                """
+                SELECT HOUR(recorded_at) AS utc_hour,
+                       COUNT(*) AS points,
+                       SUM(CASE WHEN speed > 0 THEN 1 ELSE 0 END) AS moving_points,
+                       ROUND(AVG(speed), 2) AS avg_speed,
+                       ROUND(MAX(speed), 2) AS max_speed
+                FROM gb2_telemetry
+                WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
+                  AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                GROUP BY HOUR(recorded_at)
+                ORDER BY utc_hour
+                """,
+                args);
+    }
+
+    /** 按车辆汇总遥测活跃度、速度极值、SOC及超速占比，供单车健康排行使用。 */
+    public List<Map<String, Object>> vehicleTelemetrySummary(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                scope(tenant, dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        return jdbc.queryForList(
+                """
+                SELECT vehicle_id AS vehicleId,
+                       COUNT(*) AS points,
+                       SUM(CASE WHEN speed > 0 THEN 1 ELSE 0 END) AS moving_points,
+                       SUM(CASE WHEN speed > 80 THEN 1 ELSE 0 END) AS overspeed_points,
+                       ROUND(AVG(CASE WHEN speed > 0 THEN speed ELSE NULL END), 2) AS moving_avg_speed,
+                       ROUND(MAX(speed), 2) AS max_speed,
+                       ROUND(AVG(soc), 2) AS avg_soc
+                FROM gb2_telemetry
+                WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
+                  AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                GROUP BY vehicle_id
+                """,
+                args);
+    }
+
     /** 概览只看日汇总：按北京自然日算每车仪表里程增量再求和，不加载原始定位点。 */
     public List<Map<String, Object>> dailyMileage(
             String tenant, Long dept, String vehicle, Instant from, Instant to) {
