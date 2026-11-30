@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { canManageAiKnowledge } from "../src/lib/ai-action-policy.ts";
+import {
+  allowedModelBaseUrl, getMaskedLlmConfig, modelFetch, saveLlmConfig, testLlmConnection,
+} from "../src/server/ai/llm-config.ts";
+import {
+  appendAiSessionMessages, claimAiConfirmation, createAiSession, finishAiConfirmation, getAiSessionDetail,
+} from "../src/server/ai/session-store.ts";
+import { buildReportCacheKey } from "../src/server/ai/report-cache-key.ts";
+
+const admin = {
+  user: { tenantId: "test", deptId: 5, userId: 1, userName: "admin", status: "0",
+    roles: [{ roleKey: "gbos_admin", status: "0" }] },
+  permissions: ["gbos2:maintenance:write"],
+};
+const viewer = { ...admin, user: { ...admin.user, userId: 2, roles: [] } };
+
+function withDataDir(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "gbos-ai-test-"));
+  const previous = process.env.GBOS2_AI_DIR;
+  process.env.GBOS2_AI_DIR = path.join(directory, "sessions");
+  t.after(() => {
+    if (previous === undefined) delete process.env.GBOS2_AI_DIR;
+    else process.env.GBOS2_AI_DIR = previous;
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+}
+
+test("only administrators holding the maintenance permission can manage shared knowledge", () => {
+  assert.equal(canManageAiKnowledge(admin), true);
+  assert.equal(canManageAiKnowledge(viewer), false);
+  assert.equal(canManageAiKnowledge({ ...admin, permissions: ["gbos2:maintenance:read"] }), false);
+});
+
+test("model requests use approved destinations and never follow redirects", async t => {
+  const base = "https://api.deepseek.com/v1";
+  assert.equal(allowedModelBaseUrl(base + "/chat/completions"), base);
+  assert.equal(allowedModelBaseUrl("https://other-provider.example/v1"), null);
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response());
+  await modelFetch(base, "/embeddings", { method: "POST" });
+  assert.equal(fetch.mock.calls[0].arguments[0], base + "/embeddings");
+  assert.equal(fetch.mock.calls[0].arguments[1].redirect, "error");
+});
+
+test("a saved personal model key is scoped to its endpoint and the platform key stays platform-owned", async t => {
+  withDataDir(t);
+  const owner = { tenantId: "test", userId: "1" };
+  const base = "https://api.deepseek.com/v1";
+  const other = "https://api.siliconflow.cn/v1";
+  const previous = process.env.GBOS2_AI_API_KEY;
+  process.env.GBOS2_AI_API_KEY = "placeholder-platform-key";
+  t.after(() => {
+    if (previous === undefined) delete process.env.GBOS2_AI_API_KEY;
+    else process.env.GBOS2_AI_API_KEY = previous;
+  });
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response("{}"));
+  assert.equal(getMaskedLlmConfig(owner).maskedKey, "");
+  assert.equal((await testLlmConnection(owner, { baseUrl: base, model: "deepseek-chat" })).ok, false);
+  assert.throws(() => saveLlmConfig(owner, { baseUrl: base, model: "deepseek-chat" }), /API Key/);
+  saveLlmConfig(owner, { baseUrl: base, model: "deepseek-chat", apiKey: "placeholder-personal-key" });
+  assert.equal((await testLlmConnection(owner, { baseUrl: other, model: "other" })).ok, false);
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal((await testLlmConnection(owner)).ok, true);
+  assert.equal(fetch.mock.calls[0].arguments[1].headers.Authorization, "Bearer placeholder-personal-key");
+});
+
+test("report identities and independently changing diagnostics get distinct cache keys", () => {
+  const scope = { tenantId: "one", deptId: "a", userId: "3", permissions: ["read"], roles: ["viewer"] };
+  const input = { vehicleIds: ["one"], summary: { maxSpeed: 42 } };
+  const key = buildReportCacheKey(input, scope, null);
+  assert.notEqual(key, buildReportCacheKey({ ...input, vehicleIds: ["two"] }, scope, null));
+  assert.notEqual(key, buildReportCacheKey({ ...input, summary: { maxSpeed: 82 } }, scope, null));
+  assert.notEqual(key, buildReportCacheKey(input, { ...scope, deptId: "b" }, null));
+  assert.notEqual(key, buildReportCacheKey(input, { ...scope, userId: "4" }, null));
+  assert.equal(key, buildReportCacheKey({ ...input, forceRefresh: true }, scope, null));
+});
+
+test("a confirmation is consumed once and remains settled when the session is reread", async t => {
+  withDataDir(t);
+  const session = createAiSession(admin);
+  const id = "cfm-fixture01";
+  appendAiSessionMessages(admin, session.id, [{
+    id: "assistant-test", role: "assistant", content: "maintenance plan",
+    createdAt: "2026-11-30T00:00:00Z", confirmations: [{ id, status: "pending" }],
+  }]);
+  const results = await Promise.all([1, 2].map(async () =>
+    claimAiConfirmation(admin, session.id, id, "executing", "in progress")));
+  assert.deepEqual(results, [true, false]);
+  assert.equal(getAiSessionDetail(admin, session.id).messages[0].confirmations[0].status, "executing");
+  assert.equal(getAiSessionDetail(viewer, session.id), null);
+  finishAiConfirmation(admin, session.id, id, "approved", "saved");
+  assert.equal(getAiSessionDetail(admin, session.id).messages[0].confirmations[0].status, "approved");
+  assert.equal(claimAiConfirmation(admin, session.id, id, "executing", "retry"), false);
+});
