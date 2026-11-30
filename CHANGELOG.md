@@ -2,6 +2,11 @@
 
 由Codex协调者统一维护。dev-rNNNN是开发集成编号，不是正式软件版本；正式版本以VERSION及vX.Y.Z附注标签为准。记录在合并前由协调者核对，本次发布授权来源为用户明确要求提交并发布到master。
 
+## 0.6.2 — 2026-11-30
+
+- 优化图文体检报告与里程趋势查询性能：`TelemetryMapper.mileageTrend` 改为单趟读取后按车排序增量统计，`CanSecondPipeline.query` 并发预取 COS 秒级归档分段，`/api/gbos/[...path]` 对 `/gbos2/reports/` 启用 `60s` 超时预算，解决大车队图文报告 30s 超时 503 问题。
+- 复核本次后端改动仅涉及 `TelemetryMapper` JDBC 查询与 `CanSecondPipeline` 内部归档读取，未新增控制器入口、XSLT 视图或 SSE 视图片段，沿用 `CVE-2026-47884` / `CVE-2026-47890` 至 `2026-12-10` 的限期评估。详见 [发布说明](docs/releases/v0.6.2.md)。
+
 ## 0.6.1 — 2026-11-30
 
 - 修复车辆及授权车队图文体检报告后端入口 `/gbos2/reports/vehicle-profile/query` 与关联故障/遥测聚合，消除 `0.6.0`「未知报表入口」报错；修复顶栏 Grok 图标首屏默认渲染。
