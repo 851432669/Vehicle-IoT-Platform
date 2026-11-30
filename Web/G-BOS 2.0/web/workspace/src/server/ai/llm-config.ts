@@ -1,0 +1,449 @@
+import fs from "node:fs";
+import path from "node:path";
+
+export interface LlmRuntimeConfig {
+  provider: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  fastModel?: string;
+  hybridEnabled?: boolean;
+  localTierUrl?: string;
+  localTierModel?: string;
+  disabled?: boolean;
+  updatedAt?: string;
+}
+
+export interface MaskedLlmConfig {
+  configured: boolean;
+  disconnected?: boolean;
+  source: "tenant-file" | "env" | "none";
+  provider: string;
+  baseUrl: string;
+  model: string;
+  fastModel: string;
+  hybridEnabled?: boolean;
+  localTierUrl?: string;
+  localTierModel?: string;
+  maskedKey: string;
+  updatedAt?: string;
+}
+
+export const PROVIDER_PRESETS = [
+  {
+    id: "deepseek",
+    label: "DeepSeek (高性价比 / 推荐)",
+    baseUrl: "https://api.deepseek.com/v1",
+    model: "deepseek-chat",
+    fastModel: "deepseek-chat",
+  },
+  {
+    id: "dashscope",
+    label: "阿里通义千问 DashScope",
+    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: "qwen-plus",
+    fastModel: "qwen-turbo",
+  },
+  {
+    id: "zhipu",
+    label: "智谱 GLM",
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-4-plus",
+    fastModel: "glm-4-flash",
+  },
+  {
+    id: "siliconflow",
+    label: "硅基流动 SiliconFlow (Qwen3)",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    model: "Qwen/Qwen3-32B",
+    fastModel: "Qwen/Qwen2.5-7B-Instruct",
+  },
+  {
+    id: "openai",
+    label: "OpenAI / 兼容网关",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o",
+    fastModel: "gpt-4o-mini",
+  },
+  {
+    id: "ollama",
+    label: "本地 Ollama (本机 GPU)",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    model: "qwen2.5:3b",
+    fastModel: "qwen2.5:3b",
+  },
+  {
+    id: "custom",
+    label: "自定义",
+    baseUrl: "",
+    model: "",
+    fastModel: "",
+  },
+] as const;
+
+export function isLocalOllamaUrl(url: string): boolean {
+  return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):11434(\/|$)/i.test(url.trim());
+}
+
+function normalizeBaseUrl(raw: string): string {
+  let cleaned = raw
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/chat\/completions$/i, "");
+  // 兼容阿里云百炼专有网关（无论粘贴 API Host、DashScope /api/v1 还是 /compatible-mode/v1 都能直连 OpenAI 协议）
+  const maasBare = cleaned.match(/^(?:https?:\/\/)?(ws-[^/]+\.maas\.aliyuncs\.com)(?:\/api\/v1)?$/i);
+  if (maasBare) {
+    cleaned = `https://${maasBare[1]}/compatible-mode/v1`;
+  }
+  return cleaned;
+}
+
+export type LlmOwner =
+  | string
+  | { tenantId?: string; userId?: string | number; isAdmin?: boolean };
+
+function resolveConfigDir(): string {
+  if (process.env.GBOS2_AI_DIR) {
+    return path.resolve(process.env.GBOS2_AI_DIR, "../ai-config");
+  }
+  const candidates = [
+    path.resolve(process.cwd(), "../.local/ai-config"),
+    path.resolve(process.cwd(), ".local/ai-config"),
+    path.resolve(process.cwd(), "../../.local/ai-config"),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.dirname(dir))) return dir;
+  }
+  return candidates[0];
+}
+
+function configFile(owner?: LlmOwner): string {
+  const tenantId = typeof owner === "string" ? owner : owner?.tenantId;
+  const userId = typeof owner === "object" ? owner?.userId : undefined;
+  const isAdmin = typeof owner === "object" ? Boolean(owner?.isAdmin) : false;
+
+  const safeTenant = String(tenantId || "default").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const dir = resolveConfigDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const legacyFile = path.join(dir, `${safeTenant}.json`);
+  if (userId == null || userId === "") return legacyFile;
+
+  const safeUser = String(userId).replace(/[^a-zA-Z0-9_-]/g, "_");
+  const userFile = path.join(dir, `${safeTenant}__${safeUser}.json`);
+  // 若旧版存在单租户配置，仅在原管理员首次读取时迁移到其专属账号文件，不共享给其他用户
+  if (!fs.existsSync(userFile) && isAdmin && fs.existsSync(legacyFile)) {
+    try {
+      fs.renameSync(legacyFile, userFile);
+    } catch {
+      // 忽略并发迁移竞争
+    }
+  }
+  return userFile;
+}
+
+function maskApiKey(key: string): string {
+  const clean = key.trim();
+  if (!clean) return "";
+  if (clean.length <= 10) return `${clean.slice(0, 2)}****${clean.slice(-2)}`;
+  return `${clean.slice(0, 4)}****${clean.slice(-4)}`;
+}
+
+/** 读取磁盘中已记住的用户配置（包含已断开暂停状态的记录，绝不自动抛出解析异常）。 */
+function readStoredRecord(owner?: LlmOwner): Partial<LlmRuntimeConfig> | null {
+  try {
+    const file = configFile(owner);
+    if (!fs.existsSync(file)) return null;
+    return JSON.parse(fs.readFileSync(file, "utf8")) as Partial<LlmRuntimeConfig>;
+  } catch {
+    return null;
+  }
+}
+
+/** 读取当前用户专属的云端 LLM 配置（用户自带 API Key 绑定当前账号，已断开返回 null）。 */
+export function getLlmConfig(owner?: LlmOwner): (LlmRuntimeConfig & { source: "tenant-file" | "env" }) | null {
+  const parsed = readStoredRecord(owner);
+  if (parsed) {
+    if (parsed.disabled) return null;
+    if (parsed.apiKey && parsed.baseUrl && parsed.model) {
+      return {
+        provider: parsed.provider || "custom",
+        baseUrl: parsed.baseUrl.replace(/\/$/, ""),
+        apiKey: parsed.apiKey.trim(),
+        model: parsed.model.trim(),
+        fastModel: (parsed.fastModel || parsed.model).trim(),
+        hybridEnabled: Boolean(parsed.hybridEnabled),
+        localTierUrl: parsed.localTierUrl?.trim() || "http://127.0.0.1:11434/v1",
+        localTierModel: parsed.localTierModel?.trim() || "qwen2.5:3b",
+        updatedAt: parsed.updatedAt,
+        source: "tenant-file",
+      };
+    }
+  }
+
+  const envKey = process.env.GBOS2_AI_API_KEY?.trim();
+  if (!envKey) return null;
+  const model = (process.env.GBOS2_AI_MODEL || "gpt-4o-mini").trim();
+  return {
+    provider: "env",
+    baseUrl: (process.env.GBOS2_AI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""),
+    apiKey: envKey,
+    model,
+    fastModel: (process.env.GBOS2_AI_FAST_MODEL || model).trim(),
+    source: "env",
+  };
+}
+
+/** 对外暴露脱敏后的模型连接状态（绝不回传明文 API Key；断开后保留已记忆的配置供界面回显）。 */
+export function getMaskedLlmConfig(owner?: LlmOwner): MaskedLlmConfig {
+  const active = getLlmConfig(owner);
+  if (!active) {
+    const stored = readStoredRecord(owner);
+    const hasRemembered = Boolean(stored && (stored.baseUrl || stored.model || stored.apiKey));
+    return {
+      configured: false,
+      disconnected: Boolean(stored?.disabled),
+      source: hasRemembered ? "tenant-file" : "none",
+      provider: stored?.provider || "custom",
+      baseUrl: stored?.baseUrl ? stored.baseUrl.replace(/\/$/, "") : "",
+      model: stored?.model?.trim() || "",
+      fastModel: (stored?.fastModel || stored?.model || "").trim(),
+      hybridEnabled: Boolean(stored?.hybridEnabled),
+      localTierUrl: stored?.localTierUrl?.trim() || "http://127.0.0.1:11434/v1",
+      localTierModel: stored?.localTierModel?.trim() || "qwen2.5:3b",
+      maskedKey: stored?.apiKey ? maskApiKey(stored.apiKey) : "",
+      updatedAt: stored?.updatedAt,
+    };
+  }
+  return {
+    configured: true,
+    disconnected: false,
+    source: active.source,
+    provider: active.provider,
+    baseUrl: active.baseUrl,
+    model: active.model,
+    fastModel: active.fastModel || active.model,
+    hybridEnabled: Boolean(active.hybridEnabled),
+    localTierUrl: active.localTierUrl || "http://127.0.0.1:11434/v1",
+    localTierModel: active.localTierModel || "qwen2.5:3b",
+    maskedKey: maskApiKey(active.apiKey),
+    updatedAt: active.updatedAt,
+  };
+}
+
+/** 保存当前用户自己的云端 API 配置（仅绑定本人账号，不修改 Key 时保留原密钥）。 */
+export function saveLlmConfig(
+  owner: LlmOwner | undefined,
+  input: {
+    provider?: string;
+    baseUrl: string;
+    model: string;
+    fastModel?: string;
+    apiKey?: string;
+    hybridEnabled?: boolean;
+    localTierUrl?: string;
+    localTierModel?: string;
+  },
+): MaskedLlmConfig {
+  const cleanUrl = normalizeBaseUrl(input.baseUrl);
+  if (!/^https?:\/\/.+/i.test(cleanUrl)) {
+    throw new Error("Base URL 必须以 http:// 或 https:// 开头");
+  }
+  const cleanModel = input.model.trim();
+  if (!cleanModel) {
+    throw new Error("请填写主模型名称（如 deepseek-chat / qwen3.8-flash）");
+  }
+
+  const stored = readStoredRecord(owner);
+  const existing = getLlmConfig(owner);
+  const resolvedKey =
+    input.apiKey?.trim() ||
+    existing?.apiKey ||
+    stored?.apiKey?.trim() ||
+    (isLocalOllamaUrl(cleanUrl) || input.provider === "ollama" ? "ollama" : "");
+  if (!resolvedKey) {
+    throw new Error("请填写你自己的 API Key");
+  }
+
+  const record: LlmRuntimeConfig = {
+    provider: (input.provider || "custom").trim(),
+    baseUrl: cleanUrl,
+    apiKey: resolvedKey,
+    model: cleanModel,
+    fastModel: (input.fastModel || cleanModel).trim(),
+    hybridEnabled:
+      typeof input.hybridEnabled === "boolean"
+        ? input.hybridEnabled
+        : Boolean(stored?.hybridEnabled ?? existing?.hybridEnabled),
+    localTierUrl: normalizeBaseUrl(
+      input.localTierUrl || stored?.localTierUrl || existing?.localTierUrl || "http://127.0.0.1:11434/v1",
+    ),
+    localTierModel: (input.localTierModel || stored?.localTierModel || existing?.localTierModel || "qwen2.5:3b").trim(),
+    disabled: false,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const file = configFile(owner);
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(record, null, 2), "utf8");
+  fs.renameSync(tmp, file);
+  return getMaskedLlmConfig(owner);
+}
+
+/** 断开当前账号的云端大模型连接，立即切回本地 Hybrid RAG 模式。 */
+export function disconnectLlmConfig(owner?: LlmOwner): MaskedLlmConfig {
+  const file = configFile(owner);
+  const prev = readStoredRecord(owner) || {};
+  const record: Partial<LlmRuntimeConfig> = {
+    ...prev,
+    disabled: true,
+    updatedAt: new Date().toISOString(),
+  };
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(record, null, 2), "utf8");
+  fs.renameSync(tmp, file);
+  return getMaskedLlmConfig(owner);
+}
+
+/** 彻底移除当前账号保存的自定义配置与密钥。 */
+export function clearLlmConfig(owner?: LlmOwner): MaskedLlmConfig {
+  const file = configFile(owner);
+  if (fs.existsSync(file)) fs.unlinkSync(file);
+  return getMaskedLlmConfig(owner);
+}
+
+/** 实测云端 OpenAI 兼容接口连通性（发送最小 1-token 验证请求，验证鉴权与模型名可用）。 */
+export async function testLlmConnection(
+  owner: LlmOwner | undefined,
+  override?: { baseUrl?: string; model?: string; apiKey?: string },
+): Promise<{ ok: boolean; latencyMs: number; model: string; replyPreview?: string; error?: string }> {
+  const existing = getLlmConfig(owner);
+  const stored = existing ? null : readStoredRecord(owner);
+  const baseUrl = normalizeBaseUrl(override?.baseUrl || existing?.baseUrl || stored?.baseUrl || "");
+  const model = (override?.model || existing?.model || stored?.model || "").trim();
+  const apiKey = (
+    override?.apiKey ||
+    existing?.apiKey ||
+    stored?.apiKey ||
+    (isLocalOllamaUrl(baseUrl) ? "ollama" : "")
+  ).trim();
+
+  if (!baseUrl || !model || !apiKey) {
+    return { ok: false, latencyMs: 0, model: model || "", error: "请先填写 Base URL、模型名与 API Key" };
+  }
+
+  const started = Date.now();
+  try {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: "Reply with OK only." }],
+        max_tokens: 16,
+        temperature: 0,
+      }),
+      signal: AbortSignal.timeout(isLocalOllamaUrl(baseUrl) ? 30_000 : 15_000),
+    });
+    const latencyMs = Date.now() - started;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      let availableHint = "";
+      if (res.status === 400 || res.status === 404) {
+        try {
+          const mRes = await fetch(`${baseUrl}/models`, {
+            headers: { Authorization: `Bearer ${apiKey}` },
+            signal: AbortSignal.timeout(3_500),
+          });
+          if (mRes.ok) {
+            const mBody = (await mRes.json()) as { data?: { id?: string }[] };
+            const ids = (mBody.data || []).map(d => d.id).filter(Boolean).slice(0, 6);
+            if (ids.length) availableHint = `；该网关可用模型参考: ${ids.join(", ")}`;
+          }
+        } catch {
+          // 忽略可选 /models 探测错误
+        }
+      }
+      return {
+        ok: false,
+        latencyMs,
+        model,
+        error: `HTTP ${res.status}: ${errText.slice(0, 180) || "鉴权或模型名错误"}${availableHint}`,
+      };
+    }
+    const payload = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const text = payload.choices?.[0]?.message?.content?.trim() || "OK";
+    return { ok: true, latencyMs, model, replyPreview: text.slice(0, 80) };
+  } catch (err) {
+    return {
+      ok: false,
+      latencyMs: Date.now() - started,
+      model,
+      error: err instanceof Error ? err.message : "连接超时或网络不可达",
+    };
+  }
+}
+
+/** 端云协同探测：在 350ms 内检测本地 Ollama 及目标轻量模型是否就绪，就绪则返回可执行配置。 */
+export async function probeLocalOllamaTier(llm: LlmRuntimeConfig): Promise<LlmRuntimeConfig | null> {
+  if (!llm.hybridEnabled || isLocalOllamaUrl(llm.baseUrl)) return null;
+  const localBase = normalizeBaseUrl(llm.localTierUrl || "http://127.0.0.1:11434/v1");
+  if (!isLocalOllamaUrl(localBase)) return null;
+  const localModel = (llm.localTierModel || "qwen2.5:3b").trim();
+  const rootUrl = localBase.replace(/\/v1$/i, "");
+  try {
+    const res = await fetch(`${rootUrl}/api/tags`, { signal: AbortSignal.timeout(400) });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { models?: { name?: string }[] };
+    const names = (data.models || []).map(m => m.name || "");
+    if (!names.some(n => n === localModel || n.startsWith(`${localModel}:`))) return null;
+    return {
+      provider: "ollama-hybrid",
+      baseUrl: localBase,
+      apiKey: "ollama",
+      model: localModel,
+      fastModel: localModel,
+      source: "tenant-file",
+    } as LlmRuntimeConfig;
+  } catch {
+    return null;
+  }
+}
+
+/** 静默预热本地 Ollama 模型进 GPU 显存（10 分钟保活），减少首轮交互冷加载等待。 */
+export async function warmupLocalOllama(
+  baseUrl?: string,
+  model?: string,
+): Promise<{ ok: boolean; model: string; loadMs: number; error?: string }> {
+  const cleanUrl = normalizeBaseUrl(baseUrl || "http://127.0.0.1:11434/v1");
+  const targetModel = (model || "qwen2.5:3b").trim();
+  const rootUrl = cleanUrl.replace(/\/v1$/i, "");
+  const started = Date.now();
+  try {
+    const res = await fetch(`${rootUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: targetModel,
+        messages: [{ role: "user", content: "OK" }],
+        stream: false,
+        keep_alive: "10m",
+        options: { num_predict: 1 },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!res.ok) {
+      return { ok: false, model: targetModel, loadMs: Date.now() - started, error: `HTTP ${res.status}` };
+    }
+    return { ok: true, model: targetModel, loadMs: Date.now() - started };
+  } catch (err) {
+    return {
+      ok: false,
+      model: targetModel,
+      loadMs: Date.now() - started,
+      error: err instanceof Error ? err.message : "预热失败",
+    };
+  }
+}
