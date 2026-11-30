@@ -20,6 +20,9 @@ test('release contains immutable images, verifiable content and no private files
   const repair=await fs.readFile(path.join(output,'migrations','V025__repair_work_orders.sql'),'utf8');
   assert.match(repair,/uk_repair_active/);
   assert.match(repair,/gbos2:workorder:review/);
+  const messagingMigration=await fs.readFile(path.join(output,'migrations','V024__direct_messages.sql'),'utf8');
+  assert.match(messagingMigration,/CREATE TABLE IF NOT EXISTS gb2_direct_message/);
+  assert.match(messagingMigration,/agent_reply TEXT/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
 /** 生产HTTPS必须启用多路复用和会话复用，且只对指纹静态资源设置长期缓存。 */

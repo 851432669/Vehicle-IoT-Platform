@@ -21,6 +21,8 @@ if [[ $* == *'mysql -uroot -N '* ]]; then
     printf '%s\n' "${REPAIR_SCHEMA_READY:-3}"
   elif [[ $sql == *gb2_can_frame* ]]; then
     printf '%s\n' "${CAN_SCHEMA_READY:-2}"
+  elif [[ $sql == *gb2_direct_message* ]]; then
+    printf '%s\n' "${MESSAGE_SCHEMA_READY:-1}"
   else
     printf '1\n'
   fi
@@ -46,6 +48,7 @@ FIRST=$(make_release a)
 SECOND=$(make_release b)
 if CAN_SCHEMA_READY=1 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V018 rejection' >&2; exit 1; fi
 if REPAIR_SCHEMA_READY=2 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V025 rejection' >&2; exit 1; fi
+if MESSAGE_SCHEMA_READY=0 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V024 rejection' >&2; exit 1; fi
 [[ ! -e "$ROOT/current" ]]
 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"
 [[ $(basename "$(readlink -f "$ROOT/current")") == "$FIRST" ]]

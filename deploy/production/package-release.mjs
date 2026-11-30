@@ -16,8 +16,9 @@ export async function packageRelease(output, values) {
   await fs.cp(path.join(source,'systemd'),path.join(output,'systemd'),{recursive:true});
   await fs.cp(path.join(source,'security'),path.join(output,'security'),{recursive:true});
   await fs.mkdir(path.join(output,'migrations'));
-  const canMigration='V018__can_reception.sql';
-  await fs.copyFile(path.resolve(source,'../../Web/G-BOS 2.0/backend/src/main/resources/db/migration',canMigration),path.join(output,'migrations',canMigration));
+  for(const name of ['V018__can_reception.sql','V024__direct_messages.sql']){
+   await fs.copyFile(path.resolve(source,'../../Web/G-BOS 2.0/backend/src/main/resources/db/migration',name),path.join(output,'migrations',name));
+  }
   // 随发布包保存当前镜像的限期评估，摘要同时覆盖该文件。
   if(reviewFile)await fs.copyFile(reviewFile,path.join(output,'backend.vex.json'));
   const repairMigration='V025__repair_work_orders.sql';

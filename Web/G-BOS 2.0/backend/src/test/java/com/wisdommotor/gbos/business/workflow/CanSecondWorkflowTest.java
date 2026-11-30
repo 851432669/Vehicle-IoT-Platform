@@ -171,6 +171,10 @@ class CanSecondWorkflowTest {
         assertTrue(storage.objects.keySet().stream().allMatch(key ->
                 key.contains("/SIM-SECONDS_" + vehicle + "/" + day + "/decoded/")));
         assertEquals(vcu, signals.query(OWNER, "vehicleControlUnit", query));
+        var reportWindow = com.wisdommotor.gbos.domain.business.telemetry.QueryWindow.from(query.filters());
+        var reportRows = signals.reportSamples(OWNER, "vehicleControlUnit", List.of(vehicle), reportWindow);
+        assertEquals(vcu.rows().reversed(), reportRows);
+        assertTrue(signals.reportSamples(OTHER, "vehicleControlUnit", List.of(vehicle), reportWindow).isEmpty());
         assertEquals(battery, signals.query(OWNER, "PowerBattery", query));
         assertEquals(motor, signals.query(OWNER, "DrivingMotor", query));
         assertEquals(0, signals.query(OTHER, "vehicleControlUnit", query).total());

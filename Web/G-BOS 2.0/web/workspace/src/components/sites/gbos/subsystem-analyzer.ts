@@ -52,6 +52,9 @@ export interface NumericSignalStat {
   max: number;
   avg: number;
   range: number;
+  distinctCount?: number;
+  transitions?: number;
+  topValues?: StateValueEntry[];
 }
 
 export interface StateValueEntry {
@@ -68,7 +71,7 @@ export interface StateSignalStat {
   protocolRange?: string;
   count: number;
   distinctCount: number;
-  transitions: number;
+  transitions?: number;
   topValues: StateValueEntry[];
 }
 
@@ -116,6 +119,8 @@ export interface SignalTimelinePoint {
 export interface SubsystemAnalysis {
   system: string;
   sampleCount: number;
+  sampledVehicleCount?: number;
+  targetVehicleCount?: number;
   availableFields: string[];
   numericSignals: NumericSignalStat[];
   stateSignals: StateSignalStat[];
@@ -488,11 +493,12 @@ export function analyzeSubsystemRows(
     const def = getSignalDefinition(field);
     const counts = new Map<string, number>();
     let transitions = 0;
-    let prev: string | null = null;
+    const previousByVehicle = new Map<string, string>();
     for (const v of vals) {
       counts.set(v.text, (counts.get(v.text) || 0) + 1);
-      if (prev !== null && prev !== v.text) transitions++;
-      prev = v.text;
+      const previous = previousByVehicle.get(v.vehicleId);
+      if (previous !== undefined && previous !== v.text) transitions++;
+      previousByVehicle.set(v.vehicleId, v.text);
     }
     const topValues: StateValueEntry[] = [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
@@ -517,7 +523,7 @@ export function analyzeSubsystemRows(
       topValues,
     });
   }
-  stateSignals.sort((a, b) => b.transitions - a.transitions || b.distinctCount - a.distinctCount);
+  stateSignals.sort((a, b) => (b.transitions ?? 0) - (a.transitions ?? 0) || b.distinctCount - a.distinctCount);
 
   // 自动聚焦优先级：有真实非零故障的故障码 > 高波动连续物理量 > 跳变状态 > 累计量
   const activeFaultField = faultCodeSignals.find(f => f.faultSamples > 0)?.field;
@@ -595,6 +601,7 @@ export function analyzeSubsystemRows(
   return {
     system,
     sampleCount: sorted.length,
+    sampledVehicleCount: new Set(sorted.map(row => String(row.vehicleId || "")).filter(Boolean)).size,
     availableFields: [...availableFields],
     numericSignals: numericSignals.slice(0, 18),
     stateSignals: stateSignals.slice(0, 18),
@@ -618,7 +625,14 @@ export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): Su
   const faultCodes: FaultSignalStat[] = [...(analysis.faultCodeSignals || [])];
   const states: StateSignalStat[] = [];
 
-  for (const sig of analysis.numericSignals || []) {
+  const numericSignals = [...(analysis.numericSignals || [])];
+  const focusedNumeric = analysis.focusedSignal;
+  if (focusedNumeric?.kind === "numeric" && focusedNumeric.stats && "range" in focusedNumeric.stats &&
+      !numericSignals.some(sig => sig.field === focusedNumeric.field)) {
+    numericSignals.push(focusedNumeric.stats);
+  }
+
+  for (const sig of numericSignals) {
     const def = getSignalDefinition(sig.field);
     if (def.semanticType === "fault_code") {
       // 若焦点正好是此字段，用真实点位；否则用起止最值恢复可见故障码
@@ -640,11 +654,6 @@ export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): Su
         max: sig.max,
       });
     } else if (def.semanticType === "definition_state") {
-      const vals = [sig.first, sig.last, sig.min, sig.max].map(v =>
-        Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2))),
-      );
-      const counts = new Map<string, number>();
-      for (const v of vals) counts.set(v, (counts.get(v) || 0) + 1);
       states.push({
         field: sig.field,
         semanticType: "definition_state",
@@ -652,9 +661,9 @@ export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): Su
         valueMap: def.valueMap,
         protocolRange: def.range,
         count: sig.count,
-        distinctCount: counts.size,
-        transitions: sig.min === sig.max ? 0 : 1,
-        topValues: [...counts.entries()].map(([value, count]) => ({
+        distinctCount: sig.distinctCount ?? 0,
+        transitions: sig.transitions,
+        topValues: (sig.topValues ?? []).map(({ value, count }) => ({
           value,
           decodedLabel: decodeStateValue(sig.field, value),
           count,
@@ -697,7 +706,7 @@ export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): Su
 
   faultCodes.sort((a, b) => b.faultSamples - a.faultSamples || b.distinctFaultCodes - a.distinctFaultCodes);
   cumulative.sort((a, b) => Math.abs(b.increment) - Math.abs(a.increment));
-  states.sort((a, b) => b.transitions - a.transitions);
+  states.sort((a, b) => (b.transitions ?? 0) - (a.transitions ?? 0));
 
   let focused = analysis.focusedSignal;
   if (focused?.field) {
