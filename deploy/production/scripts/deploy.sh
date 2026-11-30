@@ -30,8 +30,8 @@ SQL
 [[ $CAN_SCHEMA_READY == 2 ]] || { echo 'Review and apply V018 before deployment' >&2; exit 1; }
 MESSAGE_SCHEMA_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
   'MYSQL_PWD=$(cat /run/secrets/mysql_root_password) mysql -uroot -N "$MYSQL_DATABASE"' <<'SQL'
-SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
-  AND table_name='gb2_direct_message';
+SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+  AND table_name='gb2_direct_message' AND column_name='agent_reply';
 SQL
 )
 [[ $MESSAGE_SCHEMA_READY == 1 ]] || { echo 'Review and apply V024 before deployment' >&2; exit 1; }

@@ -90,7 +90,12 @@ class DirectMessageWorkflowTest {
 
     @Test
     void isolatesOrganizationAndSharesOnlyAnAuthenticatedReference() {
-        assertEquals(List.of("200", "300"), messages.contacts(FIRST, "").stream().map(c -> c.id()).sorted().toList());
+        assertTrue(messages.contacts(FIRST, "").isEmpty());
+        assertTrue(messages.contacts(FIRST, "sec").isEmpty());
+        assertTrue(messages.contacts(FIRST, "乙").isEmpty());
+        assertTrue(messages.contacts(FIRST, "other-dept").isEmpty());
+        assertTrue(messages.contacts(FIRST, "other-tenant").isEmpty());
+        assertEquals(List.of("200"), messages.contacts(FIRST, " SECOND ").stream().map(c -> c.id()).toList());
         for (long unavailable : List.of(100L, 400L, 500L, 600L)) {
             assertThrows(BusinessFault.class,
                     () -> writes.execute(status -> messages.sendText(FIRST, unavailable, UUID.randomUUID().toString(), "不可送达")));
@@ -103,5 +108,26 @@ class DirectMessageWorkflowTest {
         assertEquals("vehicle-a", messages.reportFilters(SECOND, id).get("vehicleIds"));
         assertThrows(BusinessFault.class, () -> messages.reportFilters(STRANGER, id));
         assertThrows(BusinessFault.class, () -> messages.reportFilters(OTHER, id));
+    }
+
+    @Test
+    void storesOnlyTheSelectedAgentAnswerInTheTwoParticipantsHistory() {
+        String key = UUID.randomUUID().toString();
+        String reply = "结论：先核对重复报警。\n\n- 证据：同车报码三次。";
+        var saved = writes.execute(status -> messages.sendAgentReply(FIRST, 200, key, reply));
+        var retry = writes.execute(status -> messages.sendAgentReply(FIRST, 200, key, reply));
+        assertEquals(saved.id(), retry.id());
+        var received = messages.history(SECOND, 100, null).messages().getFirst();
+        assertEquals(reply, received.agentReply());
+        assertNull(received.text());
+        assertFalse(received.sharedReport());
+        assertEquals(1, messages.unread(SECOND));
+        assertEquals(List.of("200"), messages.contacts(FIRST, "").stream().map(c -> c.id()).toList());
+        assertEquals(List.of("100"), messages.contacts(SECOND, "").stream().map(c -> c.id()).toList());
+        assertTrue(messages.contacts(STRANGER, "").isEmpty());
+        assertTrue(messages.history(STRANGER, 100, null).messages().isEmpty());
+        assertThrows(BusinessFault.class, () -> messages.reportFilters(SECOND, Long.parseLong(received.id())));
+        assertThrows(BusinessFault.class, () -> writes.execute(status ->
+                messages.sendAgentReply(FIRST, 400, UUID.randomUUID().toString(), reply)));
     }
 }

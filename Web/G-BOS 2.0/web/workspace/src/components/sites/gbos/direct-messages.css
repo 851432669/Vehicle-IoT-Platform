@@ -104,3 +104,25 @@
   .direct-message-search svg { display: none; }
   .direct-message-thread, .direct-message-compose { padding-inline: 8px; }
 }
+
+.direct-message-search button { border: 0; background: transparent; color: #245779; padding: 2px; cursor: pointer; }
+.direct-message-agent, .direct-message-agent-preview {
+  max-width: 95%;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid #c0d7e4;
+  border-radius: 8px;
+  background: #f3f8fc;
+  overflow-wrap: anywhere;
+}
+.direct-message-agent summary { cursor: pointer; color: #245779; }
+.direct-message-agent summary svg { margin-inline: 3px 6px; vertical-align: middle; }
+.direct-message-agent > div, .direct-message-agent-preview > div { margin-top: 6px; max-height: 26dvh; overflow: auto; }
+.direct-message-agent-preview { flex: 1; font-size: 13px; }
+.direct-message-agent-preview small { display: block; }
+.direct-message-agent p { background: transparent; max-width: none; padding: 0; }
+.direct-message-agent pre, .direct-message-agent-preview pre { white-space: pre-wrap; }
+@media (max-width: 580px) {
+  .direct-message-search button svg { display: inline-block; }
+}

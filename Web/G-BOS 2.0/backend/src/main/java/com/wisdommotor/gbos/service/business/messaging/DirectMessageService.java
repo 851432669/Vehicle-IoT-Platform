@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -51,7 +52,10 @@ public class DirectMessageService {
     public List<Contact> contacts(RequestIdentity who, String keyword) {
         requireActive(who);
         if (keyword.length() > 80) throw new BusinessFault("QUERY_INVALID", "搜索最多 80 个字符");
-        return mapper.contacts(who, keyword.strip());
+        String account = keyword.strip().toLowerCase(Locale.ROOT);
+        var matches = mapper.contacts(who, account);
+        if (account.isEmpty()) return matches;
+        return matches.stream().filter(contact -> contact.account().toLowerCase(Locale.ROOT).equals(account)).toList();
     }
 
     public int unread(RequestIdentity who) {
@@ -84,16 +88,23 @@ public class DirectMessageService {
         String body = text == null ? "" : text.strip();
         if (body.isBlank() || body.codePointCount(0, body.length()) > 2000)
             throw new BusinessFault("QUERY_INVALID", "消息须包含 1 至 2000 个字符");
-        return send(who, peer, key, body, null);
+        return send(who, peer, key, body, null, null);
     }
 
     @Transactional
     public Message sendReport(RequestIdentity who, long peer, String key, Map<String, String> filters) {
         try {
-            return send(who, peer, key, null, json.writeValueAsString(new java.util.TreeMap<>(filters)));
+            return send(who, peer, key, null, json.writeValueAsString(new java.util.TreeMap<>(filters)), null);
         } catch (JsonProcessingException error) {
             throw new IllegalStateException("报告条件无法保存", error);
         }
+    }
+
+    @Transactional
+    public Message sendAgentReply(RequestIdentity who, long peer, String key, String reply) {
+        if (reply == null || reply.isBlank() || reply.codePointCount(0, reply.length()) > 12_000)
+            throw new BusinessFault("QUERY_INVALID", "分享的 Agent 答复须包含 1 至 12000 个字符");
+        return send(who, peer, key, null, null, reply);
     }
 
     public Map<String, String> reportFilters(RequestIdentity who, long messageId) {
@@ -109,13 +120,13 @@ public class DirectMessageService {
         }
     }
 
-    private Message send(RequestIdentity who, long peer, String key, String text, String report) {
+    private Message send(RequestIdentity who, long peer, String key, String text, String report, String agentReply) {
         requirePeer(who, peer);
         if (key == null || !CLIENT_KEY.matcher(key).matches())
             throw new BusinessFault("QUERY_INVALID", "消息请求编号无效");
-        var saved = mapper.save(who, peer, key, text, report);
+        var saved = mapper.save(who, peer, key, text, report, agentReply);
         if (saved.recipient() != peer || !Objects.equals(saved.body(), text)
-                || !Objects.equals(saved.reportFilters(), report))
+                || !Objects.equals(saved.reportFilters(), report) || !Objects.equals(saved.agentReply(), agentReply))
             throw new BusinessFault("MESSAGE_CONFLICT", "该请求编号已用于另一条消息");
         changed(who.userId(), peer);
         return view(who, saved);
@@ -132,7 +143,7 @@ public class DirectMessageService {
 
     private static Message view(RequestIdentity who, Stored data) {
         return new Message(Long.toString(data.id()), data.sender() == who.userId(), data.body(),
-                data.reportFilters() != null, data.createdAt(), data.read());
+                data.reportFilters() != null, data.agentReply(), data.createdAt(), data.read());
     }
 
     private void changed(long first, long second) {

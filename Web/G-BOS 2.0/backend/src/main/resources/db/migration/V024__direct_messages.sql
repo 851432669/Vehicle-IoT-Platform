@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS gb2_direct_message (
   client_key CHAR(36) NOT NULL,
   body VARCHAR(2000),
   report_filters MEDIUMTEXT,
+  agent_reply TEXT,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   read_at DATETIME(3),
   PRIMARY KEY (id),

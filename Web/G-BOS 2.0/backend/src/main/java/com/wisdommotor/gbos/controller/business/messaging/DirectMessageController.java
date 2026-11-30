@@ -32,6 +32,7 @@ public class DirectMessageController {
 
     public record TextRequest(String clientKey, String text) {}
     public record ShareRequest(String clientKey, Map<String, String> filters) {}
+    public record AgentShareRequest(String clientKey, String reply) {}
     public record ReadRequest(String through) {}
 
     public DirectMessageController(DirectMessageService messages, ReportService reports,
@@ -72,6 +73,12 @@ public class DirectMessageController {
     public R<Message> share(@PathVariable long peer, @RequestBody ShareRequest body) {
         var who = RequestIdentity.current();
         return R.ok(messages.sendReport(who, peer, body.clientKey(), reports.profileShareFilters(who, body.filters())));
+    }
+
+    /** 工作台服务端从发送者已保存的 Agent 会话取出答复后调用。 */
+    @PostMapping("/threads/{peer}/agent-shares")
+    public R<Message> shareAgent(@PathVariable long peer, @RequestBody AgentShareRequest body) {
+        return R.ok(messages.sendAgentReply(RequestIdentity.current(), peer, body.clientKey(), body.reply()));
     }
 
     @GetMapping("/shared-reports/{id}")

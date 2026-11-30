@@ -868,7 +868,7 @@ export function VehicleVisualReportModal({
     if (ids.length) filters.vehicleIds = ids.join(",");
     if (report.subsystemAnalysis?.system) filters.subsystem = report.subsystemAnalysis.system;
     if (report.subsystemAnalysis?.focusedSignal?.field) filters.signalField = report.subsystemAnalysis.focusedSignal.field;
-    onShare({ filters });
+    onShare({ kind: "report", filters });
   }
 
   async function exportPdf() {

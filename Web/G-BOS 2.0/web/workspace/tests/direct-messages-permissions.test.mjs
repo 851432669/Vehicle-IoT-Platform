@@ -9,7 +9,7 @@ test("viewer can use direct messages, but gains no unrelated write endpoints", (
   for (const action of ["text", "read", "shares"]) {
     assert.equal(viewerRequest("POST", "/gbos2/messages/threads/200/" + action), true);
   }
-  for (const path of ["threads/0/text", "threads/200/remove", "shared-reports/1"]) {
+  for (const path of ["threads/0/text", "threads/200/remove", "threads/200/agent-shares", "shared-reports/1"]) {
     assert.equal(viewerRequest("POST", "/gbos2/messages/" + path), false);
   }
   assert.equal(viewerRequest("PUT", "/gbos2/messages/threads/200/text"), false);

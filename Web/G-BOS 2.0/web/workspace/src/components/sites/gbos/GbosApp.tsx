@@ -18,7 +18,7 @@ import { MenuMorph } from "./MenuMorph";
 import { TopbarMorphBot } from "./TopbarMorphBot";
 import { VehicleDetailModal } from "./VehicleDetailModal";
 import type { VehicleProfileReport } from "./VehicleVisualReportModal";
-import { DirectMessages, type ReportShareDraft } from "./DirectMessages";
+import { DirectMessages, type ConversationShareDraft } from "./DirectMessages";
 import { Waiting } from "./Waiting";
 import { setBusinessSnapshotDate } from "./simulation-context";
 import { beijingTime } from "./beijing-time";
@@ -130,7 +130,7 @@ export function GbosApp() {
     plateNo: string;
     regionName?: string;
   } | null>(null);
-  const [shareDraft, setShareDraft] = useState<ReportShareDraft | null>(null);
+  const [shareDraft, setShareDraft] = useState<ConversationShareDraft | null>(null);
   const [reportModal, setReportModal] = useState<{
     open: boolean;
     vehicleId?: string;
@@ -305,6 +305,7 @@ export function GbosApp() {
       }}
       autoAskRequest={aiAutoAskRequest}
       onConsumeAutoAsk={() => setAiAutoAskRequest(null)}
+      onShareReply={backend && sessionReady ? setShareDraft : undefined}
       onOpenReport={params => {
         setAiDrawerOpen(false);
         setReportModal({ open: true, ...params });
