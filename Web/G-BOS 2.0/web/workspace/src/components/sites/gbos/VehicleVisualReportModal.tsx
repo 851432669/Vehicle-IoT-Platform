@@ -14,6 +14,7 @@ import {
   Printer,
   RefreshCw,
   Route,
+  Share2,
   ShieldAlert,
   Sparkles,
   TrendingUp,
@@ -22,6 +23,7 @@ import {
 import { api, type BusinessPage, useBackendMode } from "./business-api";
 import { beijingDate, beijingTime } from "./beijing-time";
 import type { Vehicle } from "./data";
+import type { ReportShareDraft } from "./DirectMessages";
 import type { AiReportInsights } from "@/server/ai/report-analyzer";
 import { buildReportPdf } from "./report-pdf";
 import { ReportChartCard } from "./ReportChartCard";
@@ -164,6 +166,7 @@ interface Props {
   initialTo?: string;
   initialReport?: VehicleProfileReport | null;
   onClose: () => void;
+  onShare?: (draft: ReportShareDraft) => void;
   notify?: (message: string) => void;
   onAskAi?: (prompt: string) => void;
   onNavigateWorkspace?: (target: { path: string; vehicleId?: string; plateNo?: string }) => void;
@@ -410,6 +413,7 @@ export function VehicleVisualReportModal({
   initialTo,
   initialReport,
   onClose,
+  onShare,
   notify,
   onAskAi,
   onNavigateWorkspace,
@@ -417,10 +421,10 @@ export function VehicleVisualReportModal({
   const backend = useBackendMode();
   const today = useMemo(() => beijingDate(), []);
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    initialVehicleId ? [initialVehicleId] : [],
+    initialReport?.vehicleIds?.length ? initialReport.vehicleIds : initialVehicleId ? [initialVehicleId] : [],
   );
-  const [subsystem, setSubsystem] = useState<string>("vehicleControlUnit");
-  const [signalField, setSignalField] = useState<string>("");
+  const [subsystem, setSubsystem] = useState(initialReport?.subsystemAnalysis?.system || "vehicleControlUnit");
+  const [signalField, setSignalField] = useState(initialReport?.subsystemAnalysis?.focusedSignal?.field || "");
   const [from, setFrom] = useState(initialFrom || shiftBeijingDate(-6));
   const [to, setTo] = useState(initialTo || today);
   const [loading, setLoading] = useState(false);
@@ -857,6 +861,16 @@ export function VehicleVisualReportModal({
     }
   }
 
+  function shareReport() {
+    if (!onShare || !report) return;
+    const filters: Record<string, string> = { from: report.from, to: report.to };
+    const ids = report.vehicleIds?.length ? report.vehicleIds : report.vehicleId ? [report.vehicleId] : [];
+    if (ids.length) filters.vehicleIds = ids.join(",");
+    if (report.subsystemAnalysis?.system) filters.subsystem = report.subsystemAnalysis.system;
+    if (report.subsystemAnalysis?.focusedSignal?.field) filters.signalField = report.subsystemAnalysis.focusedSignal.field;
+    onShare({ kind: "report", filters });
+  }
+
   async function exportPdf() {
     if (!report || exportingPdf) return;
     setExportingPdf(true);
@@ -927,11 +941,16 @@ export function VehicleVisualReportModal({
           <div>
             <h2>{title}</h2>
             <p>
-              分文件夹多选车辆 · 子系统全信号/单信号变化透视 · 24h 工况 · 趋势与故障分析
-              {report?.dataSourceNote ? ` · ${report.dataSourceNote}` : ""}
+              {report
+                ? `${report.from} 至 ${report.to} · ${report.vehicleCount} 辆车${report.dataSourceNote ? ` · ${report.dataSourceNote}` : ""}`
+                : "选择车辆和日期生成报告"}
             </p>
           </div>
           <div className="ai-report-actions no-print">
+            {onShare && <button type="button" onClick={shareReport} disabled={!report?.vehicleCount || loading}>
+              <Share2 size={15} />
+              <span>分享报告</span>
+            </button>}
             <button
               type="button"
               onClick={() => report && exportReportPng(report, insights, title, comparison, freezeMicro)}
@@ -1077,6 +1096,24 @@ export function VehicleVisualReportModal({
                 <div>
                   <h3>优先关注</h3>
                   <p>{insights?.executiveSummary || (aiLoading ? "正在提炼报警与故障重点…" : report.highlights[0] || "当前暂无分析结论。")}</p>
+                  {report.recentEvents.some(event => typeof event._id === "string") && (
+                    <details className="ai-report-evidence no-print">
+                      <summary>查看报警证据</summary>
+                      <ul>{report.recentEvents.filter(event => typeof event._id === "string").slice(0, 3).map(event => {
+                        const id = String(event._id);
+                        const title = String(event.车辆 || event.车牌号 || event.vehicleId || "车辆");
+                        const alarm = String(event.报警类型 || event.eventType || event.故障码 || "报警事件");
+                        const time = String(event.报警开始时间 || event.开始时间 || event.occurredAt || "");
+                        return <li key={id}>
+                          <span><strong>{title} · {alarm}</strong>{time && <small>{time}</small>}</span>
+                          {onAskAi && <button type="button" className="ai-drill-btn" onClick={() =>
+                            onAskAi(`查报警事件 ID ${id}。只给关键证据、缺失数据和首要核查动作。`)}>
+                            <Bot size={13} /> 分析此事件
+                          </button>}
+                        </li>;
+                      })}</ul>
+                    </details>
+                  )}
                 </div>
                 <dl>
                   <div><dt>有效定位</dt><dd>{(summary.totalPoints ?? 0).toLocaleString()} 点</dd></div>

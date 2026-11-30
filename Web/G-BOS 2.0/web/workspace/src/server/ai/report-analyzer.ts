@@ -179,11 +179,11 @@ function buildExpertInsights(input: ReportSummaryInput, matched: ReturnType<type
     topFault ? `最高频故障码 ${topFault.faultCode}，出现 ${topFault.occurrences} 次。` : "",
     activeSignal && activeCode && !topFault
       ? `${activeSignal.field}检出 ${activeCode.normalizedCode}，命中 ${activeCode.count} 个采样点。` : "",
-    !hasPoints ? "当前区间缺少有效定位样本，无法评估运行趋势。" : "",
-  ].filter(Boolean).join(" ") || "当前范围未发现需优先处理的报警或故障码。";
+  ].filter(Boolean).slice(0, 2).join(" ") ||
+    (!hasPoints ? "当前区间缺少有效定位样本，无法评估运行趋势。" : "当前范围未发现需优先处理的报警或故障码。");
   const observedDays = p.observedDays ?? 0;
   const riskForecast = p.status === "available" && p.projected7DayTotal != null
-    ? `基于 ${observedDays} 个有里程记录的日期，7 天里程外推约 ${p.projected7DayTotal.toFixed(1)} km。该数值用于排班参考。`
+    ? `未来 7 天里程约 ${p.projected7DayTotal.toFixed(1)} km（基于 ${observedDays} 个观测日外推）。`
     : p.reason || "没有足够的完整日样本与回测数据，暂不展示里程预测。";
 
   const faultDiagnostics: FaultDiagnosticItem[] = matched.map(({ fault, protocolRef, snippet }) => {
@@ -232,7 +232,7 @@ function buildExpertInsights(input: ReportSummaryInput, matched: ReturnType<type
     actionPlan.push({
       priority: "P2",
       target: "数据覆盖",
-      action: "核对车辆在线记录或改选有定位样本的日期。",
+      action: "优先核对车辆最后在线时间及定位上报。",
       expectedImpact: "确认可用于趋势分析的数据范围",
     });
   }
@@ -314,7 +314,7 @@ export async function analyzeVehicleReport(
     if (!raw) return expertFallback;
     const parsed = extractJsonObject(raw);
     if (!parsed) return expertFallback;
-    const executiveSummary = conciseText(parsed.executiveSummary, 110);
+    const executiveSummary = conciseText(parsed.executiveSummary, 80);
     if (!executiveSummary) return expertFallback;
     const result: AiReportInsights = {
       mode: "llm-rag",

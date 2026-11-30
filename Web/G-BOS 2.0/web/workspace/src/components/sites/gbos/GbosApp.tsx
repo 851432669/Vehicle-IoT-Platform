@@ -18,6 +18,7 @@ import { MenuMorph } from "./MenuMorph";
 import { TopbarMorphBot } from "./TopbarMorphBot";
 import { VehicleDetailModal } from "./VehicleDetailModal";
 import type { VehicleProfileReport } from "./VehicleVisualReportModal";
+import { DirectMessages, type ConversationShareDraft } from "./DirectMessages";
 import { Waiting } from "./Waiting";
 import { setBusinessSnapshotDate } from "./simulation-context";
 import { beijingTime } from "./beijing-time";
@@ -129,6 +130,7 @@ export function GbosApp() {
     plateNo: string;
     regionName?: string;
   } | null>(null);
+  const [shareDraft, setShareDraft] = useState<ConversationShareDraft | null>(null);
   const [reportModal, setReportModal] = useState<{
     open: boolean;
     vehicleId?: string;
@@ -204,10 +206,10 @@ export function GbosApp() {
       setConfigReady(true);
       if (config.enabled) void load();
     }).catch(()=>{if(!configRequest.signal.aborted)setBootstrapError("无法读取工作台配置，请重试");});
-    const changed = () => { reportPages.clear(); void load(); };
+    const changed = () => { reportPages.clear(); setShareDraft(null); setReportModal({ open: false }); void load(); };
     const dataChanged=()=>{reportPages.clear();void load(false);};
     window.addEventListener("gbos2:datachange",dataChanged);
-    const expired=()=>{loading?.abort();reportPages.clear();setSessionReady(false);vehicles.splice(0);orgs.splice(0);};
+    const expired=()=>{loading?.abort();reportPages.clear();setSessionReady(false);setShareDraft(null);setReportModal({open:false});vehicles.splice(0);orgs.splice(0);};
     window.addEventListener("gbos2:expired",expired);
     window.addEventListener("gbos2:session", changed);
     return () => {loading?.abort(); configRequest.abort();window.removeEventListener("gbos2:session", changed);window.removeEventListener("gbos2:expired",expired);window.removeEventListener("gbos2:datachange",dataChanged);};
@@ -257,7 +259,10 @@ export function GbosApp() {
       <a className={"v2-top-overview" + (route === "/overview" ? " nav-current" : "")} href="#/overview" onMouseEnter={()=>preloadPage("/overview")} onFocus={()=>preloadPage("/overview")} onClick={() => window.dispatchEvent(new Event("gbos2:overview:enter"))}>{tr("运营概览")}</a>
       <BusinessNavigation navigate={navigate} route={route}/>
       <TopbarMorphBot/>
-      <div className="header-actions"><AlarmCenter route={route} navigate={navigate} backend={backend} ready={configReady && (!backend || sessionReady)}/><V2Chrome navigate={navigate}/><div className="profile"><button onClick={() => setProfile(!profile)} aria-label={tr("用户菜单")} aria-expanded={profile}><img src={backend?"/api/profile/avatar?v="+avatarVersion:assets+"avatar.png"} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=assets+"avatar.png";}} alt={tr("用户头像")} /><MenuMorph open={profile}/></button>{profile && <div className="profile-menu"><a href="#/info/profile" onClick={() => setProfile(false)}>{tr("个人中心")}</a>{level === "admin" && <a href="#/info/habit" onClick={() => setProfile(false)}>{tr("使用习惯")}</a>}</div>}</div></div>
+      <div className="header-actions"><AlarmCenter route={route} navigate={navigate} backend={backend} ready={configReady && (!backend || sessionReady)}/>{backend && sessionReady && <DirectMessages shareDraft={shareDraft}
+        onClearShare={() => setShareDraft(null)}
+        onOpenReport={report => setReportModal({ open: true, report, vehicleId: report.vehicleId, from: report.from, to: report.to })} />}
+        <V2Chrome navigate={navigate}/><div className="profile"><button onClick={() => setProfile(!profile)} aria-label={tr("用户菜单")} aria-expanded={profile}><img src={backend?"/api/profile/avatar?v="+avatarVersion:assets+"avatar.png"} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=assets+"avatar.png";}} alt={tr("用户头像")} /><MenuMorph open={profile}/></button>{profile && <div className="profile-menu"><a href="#/info/profile" onClick={() => setProfile(false)}>{tr("个人中心")}</a>{level === "admin" && <a href="#/info/habit" onClick={() => setProfile(false)}>{tr("使用习惯")}</a>}</div>}</div></div>
     </header>
     {mobileMenu && <div className="all-menu-panel">{menu.map(section => <section key={section.title}><h3>{tr(section.title)}</h3>{section.groups.flatMap(group => [...(group.items || []), ...(group.subs || []).flatMap(sub => sub.items || [])]).map(item => <button key={item.path} onClick={() => navigate(item.path)}>{tr(item.title)}</button>)}</section>)}</div>}
     <div className="workspace-tabs" role="tablist">{opened.filter(tab => canOpenPage(level, tab.path)).map(tab => <div key={tab.path} className={route === tab.path ? "workspace-tab active" : "workspace-tab"}><button role="tab" aria-selected={route === tab.path} onMouseEnter={()=>preloadPage(tab.path)} onFocus={()=>preloadPage(tab.path)} onClick={() => navigate(tab.path)}>{tab.path!=="/index" && <TabIcon path={tab.path}/ >}{tr(tab.title)}</button>{tab.path !== "/index" && <button aria-label={tr(`关闭${tab.title}`)} onClick={() => closeTab(tab.path)}><X size={12} /></button>}</div>)}<button className="tabs-grid" title={tr("打开所有业务导航")} onClick={() => setMobileMenu(!mobileMenu)}><Grid2X2 size={18} /></button></div>
@@ -267,13 +272,14 @@ export function GbosApp() {
       onAskAi: askAiWithPrompt,
     }) : <main className="data-page"><section className="data-card not-found"><h2>{tr("此功能暂未开放")}</h2><p>{tr("当前身份仅可使用已授权入口。组织和角色细分将后续规划。")}</p><a href="#/index">{tr("返回监控中心")}</a></section></main>}</div>
     {reportModal.open && <VehicleVisualReportModal
-      key={`${reportModal.open}-${reportModal.vehicleId || ""}-${reportModal.from || ""}-${reportModal.to || ""}`}
+      key={`${reportModal.open}-${reportModal.vehicleId || ""}-${reportModal.from || ""}-${reportModal.to || ""}-${reportModal.report?.generatedAt || ""}`}
       open={reportModal.open}
       vehicles={vehicles}
       initialVehicleId={reportModal.vehicleId}
       initialFrom={reportModal.from}
       initialTo={reportModal.to}
       initialReport={reportModal.report}
+      onShare={backend && sessionReady ? setShareDraft : undefined}
       onClose={() => setReportModal({ open: false })}
       notify={notify}
       onAskAi={prompt => {
@@ -299,6 +305,7 @@ export function GbosApp() {
       }}
       autoAskRequest={aiAutoAskRequest}
       onConsumeAutoAsk={() => setAiAutoAskRequest(null)}
+      onShareReply={backend && sessionReady ? setShareDraft : undefined}
       onOpenReport={params => {
         setAiDrawerOpen(false);
         setReportModal({ open: true, ...params });

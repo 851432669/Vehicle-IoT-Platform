@@ -188,6 +188,46 @@ public class ReportService {
                 Map.of("trend", series(byDay), "mileage", BigDecimal.valueOf(total)));
     }
 
+    /** 固定发送当时的筛选范围，接收方打开时仍按其当时的权限取数。 */
+    public Map<String, String> profileShareFilters(RequestIdentity who, Map<String, String> input) {
+        if (input == null || input.get("from") == null || input.get("to") == null)
+            throw new BusinessFault("QUERY_INVALID", "请选择报告的起止日期");
+        var filters = new LinkedHashMap<String, String>();
+        filters.put("from", LocalDate.parse(input.get("from")).toString());
+        filters.put("to", LocalDate.parse(input.get("to")).toString());
+        var window = QueryWindow.from(filters);
+        if (Duration.between(window.from(), window.to()).compareTo(Duration.ofDays(31)) > 0)
+            throw new BusinessFault("QUERY_TOO_LARGE", "图文报告单次最多查询31天");
+        String rawVehicles = Objects.toString(input.get("vehicleIds"), "");
+        if (rawVehicles.length() > 325_000)
+            throw new BusinessFault("QUERY_TOO_LARGE", "报告最多包含5000辆车");
+        if (!rawVehicles.isBlank()) filters.put("vehicleIds", rawVehicles);
+        var query = new BusinessQueryBo(1, 20, filters);
+        var requested = parseVehicleIds(query);
+        var allowed = visibleVehicles(who, query);
+        if (allowed.isEmpty() || !allowed.keySet().containsAll(requested))
+            throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "报告车辆不可访问");
+        filters.put("vehicleIds", String.join(",", allowed.keySet().stream().sorted().toList()));
+        String subsystem = Objects.toString(input.get("subsystem"), "");
+        if (!subsystem.isBlank()) {
+            filters.put("subsystem", DbcSystem.resolve(subsystem).path());
+            String field = Objects.toString(input.get("signalField"), "").strip();
+            if (field.length() > 128) throw new BusinessFault("QUERY_INVALID", "信号名称过长");
+            if (!field.isBlank()) filters.put("signalField", field);
+        }
+        return Map.copyOf(filters);
+    }
+
+    public Map<String, Object> sharedVehicleProfile(RequestIdentity who, Map<String, String> shared) {
+        var filters = new LinkedHashMap<>(shared);
+        var requested = parseVehicleIds(new BusinessQueryBo(1, 20, filters));
+        var allowed = visibleVehicles(who, new BusinessQueryBo(1, 20, filters));
+        if (requested.isEmpty() || allowed.isEmpty())
+            throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "当前账号无权查看此报告涉及的车辆");
+        filters.put("vehicleIds", String.join(",", allowed.keySet()));
+        return vehicleProfile(who, new BusinessQueryBo(1, 20, filters));
+    }
+
     /** 聚合单车或授权车队的里程趋势、速度分布、工况占比与故障码排行，用于图文报告展示。 */
     public Map<String, Object> vehicleProfile(RequestIdentity who, BusinessQueryBo query) {
         QueryWindow window = QueryWindow.from(query.filters());
