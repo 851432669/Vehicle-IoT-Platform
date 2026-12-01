@@ -188,6 +188,46 @@ public class ReportService {
                 Map.of("trend", series(byDay), "mileage", BigDecimal.valueOf(total)));
     }
 
+    /** 固定发送当时的筛选范围，接收方打开时仍按其当时的权限取数。 */
+    public Map<String, String> profileShareFilters(RequestIdentity who, Map<String, String> input) {
+        if (input == null || input.get("from") == null || input.get("to") == null)
+            throw new BusinessFault("QUERY_INVALID", "请选择报告的起止日期");
+        var filters = new LinkedHashMap<String, String>();
+        filters.put("from", LocalDate.parse(input.get("from")).toString());
+        filters.put("to", LocalDate.parse(input.get("to")).toString());
+        var window = QueryWindow.from(filters);
+        if (Duration.between(window.from(), window.to()).compareTo(Duration.ofDays(31)) > 0)
+            throw new BusinessFault("QUERY_TOO_LARGE", "图文报告单次最多查询31天");
+        String rawVehicles = Objects.toString(input.get("vehicleIds"), "");
+        if (rawVehicles.length() > 325_000)
+            throw new BusinessFault("QUERY_TOO_LARGE", "报告最多包含5000辆车");
+        if (!rawVehicles.isBlank()) filters.put("vehicleIds", rawVehicles);
+        var query = new BusinessQueryBo(1, 20, filters);
+        var requested = parseVehicleIds(query);
+        var allowed = visibleVehicles(who, query);
+        if (allowed.isEmpty() || !allowed.keySet().containsAll(requested))
+            throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "报告车辆不可访问");
+        filters.put("vehicleIds", String.join(",", allowed.keySet().stream().sorted().toList()));
+        String subsystem = Objects.toString(input.get("subsystem"), "");
+        if (!subsystem.isBlank()) {
+            filters.put("subsystem", DbcSystem.resolve(subsystem).path());
+            String field = Objects.toString(input.get("signalField"), "").strip();
+            if (field.length() > 128) throw new BusinessFault("QUERY_INVALID", "信号名称过长");
+            if (!field.isBlank()) filters.put("signalField", field);
+        }
+        return Map.copyOf(filters);
+    }
+
+    public Map<String, Object> sharedVehicleProfile(RequestIdentity who, Map<String, String> shared) {
+        var filters = new LinkedHashMap<>(shared);
+        var requested = parseVehicleIds(new BusinessQueryBo(1, 20, filters));
+        var allowed = visibleVehicles(who, new BusinessQueryBo(1, 20, filters));
+        if (requested.isEmpty() || allowed.isEmpty())
+            throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "当前账号无权查看此报告涉及的车辆");
+        filters.put("vehicleIds", String.join(",", allowed.keySet()));
+        return vehicleProfile(who, new BusinessQueryBo(1, 20, filters));
+    }
+
     /** 聚合单车或授权车队的里程趋势、速度分布、工况占比与故障码排行，用于图文报告展示。 */
     public Map<String, Object> vehicleProfile(RequestIdentity who, BusinessQueryBo query) {
         QueryWindow window = QueryWindow.from(query.filters());
@@ -445,58 +485,31 @@ public class ReportService {
                     buildSubsystemAnalysis(
                             who,
                             ids,
-                            vehicles,
                             subsystem,
                             query.value("signalField"),
-                            profile.get("from").toString(),
-                            profile.get("to").toString()));
+                            window));
         }
         populateInsights(profile, summary, faultCodes, vehicles.size());
         return profile;
     }
 
     private Map<String, Object> buildSubsystemAnalysis(
-            RequestIdentity who,
-            List<String> ids,
-            Map<String, Map<String, Object>> vehicles,
-            String subsystemRaw,
-            String signalField,
-            String fromDate,
-            String toDate) {
+            RequestIdentity who, List<String> ids, String subsystemRaw, String signalField, QueryWindow window) {
         String systemPath = DbcSystem.resolve(subsystemRaw).path();
-        List<Map<String, Object>> collected = new ArrayList<>();
-        if (ids.size() <= 8) {
-            for (String vid : ids) {
-                var page =
-                        telemetry.signals(
-                                who,
-                                systemPath,
-                                new BusinessQueryBo(
-                                        1, 60, Map.of("vehicleId", vid, "from", fromDate, "to", toDate)));
-                collected.addAll(page.rows());
-            }
-        } else {
-            var page =
-                    telemetry.signals(
-                            who,
-                            systemPath,
-                            new BusinessQueryBo(1, 200, Map.of("from", fromDate, "to", toDate)));
-            for (var row : page.rows()) {
-                if (vehicles.containsKey(String.valueOf(row.get("vehicleId")))) {
-                    collected.add(row);
-                }
-            }
-        }
-        collected.sort(Comparator.comparing(row -> String.valueOf(row.getOrDefault("数据时间", ""))));
+        var collected = new ArrayList<>(telemetry.reportSignalSamples(who, systemPath, ids, window));
+        collected.sort(Comparator.comparing(row -> (Instant) row.get("数据时间")));
 
         Set<String> metaKeys = Set.of("_id", "vehicleId", "车牌号", "生产序号", "数据时间", "source");
         Set<String> availableFields = new LinkedHashSet<>();
         Map<String, List<Map<String, Object>>> numericSamples = new LinkedHashMap<>();
-        Map<String, List<String>> stateSamples = new LinkedHashMap<>();
+        Map<String, SignalStates> stateSamples = new LinkedHashMap<>();
+        Map<String, SignalStates> numericStates = new HashMap<>();
+        Set<String> coveredVehicles = new HashSet<>();
 
         for (var row : collected) {
             String time = String.valueOf(row.getOrDefault("数据时间", ""));
             String vid = String.valueOf(row.getOrDefault("vehicleId", ""));
+            coveredVehicles.add(vid);
             String plate = String.valueOf(row.getOrDefault("车牌号", vid));
             for (var entry : row.entrySet()) {
                 String key = entry.getKey();
@@ -505,6 +518,9 @@ public class ReportService {
                 Object val = entry.getValue();
                 Double numeric = parseNumericValue(val);
                 if (numeric != null) {
+                    if (!Double.isFinite(numeric)) continue;
+                    numericStates.computeIfAbsent(key, unused -> new SignalStates())
+                            .add(vid, BigDecimal.valueOf(numeric).stripTrailingZeros().toPlainString());
                     numericSamples
                             .computeIfAbsent(key, ignored -> new ArrayList<>())
                             .add(
@@ -516,7 +532,7 @@ public class ReportService {
                 } else {
                     String text = String.valueOf(val).trim();
                     if (!text.isEmpty() && !text.equals("—")) {
-                        stateSamples.computeIfAbsent(key, ignored -> new ArrayList<>()).add(text);
+                        stateSamples.computeIfAbsent(key, unused -> new SignalStates()).add(vid, text);
                     }
                 }
             }
@@ -545,33 +561,17 @@ public class ReportService {
             stat.put("max", round2(max));
             stat.put("avg", round2(sum / pts.size()));
             stat.put("range", round2(max - min));
+            numericStates.get(entry.getKey()).addStatistics(stat);
             numericSignals.add(stat);
         }
         numericSignals.sort(Comparator.comparingDouble((Map<String, Object> s) -> -Math.abs(asDouble(s.get("range")))));
 
         List<Map<String, Object>> stateSignals = new ArrayList<>();
         for (var entry : stateSamples.entrySet()) {
-            var vals = entry.getValue();
-            Map<String, Long> counts = new LinkedHashMap<>();
-            int transitions = 0;
-            String prev = null;
-            for (String v : vals) {
-                counts.merge(v, 1L, Long::sum);
-                if (prev != null && !prev.equals(v)) transitions++;
-                prev = v;
-            }
-            var topValues =
-                    counts.entrySet().stream()
-                            .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                            .limit(5)
-                            .map(e -> Map.<String, Object>of("value", e.getKey(), "count", e.getValue()))
-                            .toList();
             Map<String, Object> stat = new LinkedHashMap<>();
             stat.put("field", entry.getKey());
-            stat.put("count", vals.size());
-            stat.put("distinctCount", counts.size());
-            stat.put("transitions", transitions);
-            stat.put("topValues", topValues);
+            stat.put("count", entry.getValue().count);
+            entry.getValue().addStatistics(stat);
             stateSignals.add(stat);
         }
         stateSignals.sort(Comparator.comparingInt((Map<String, Object> s) -> -asInt(s.get("transitions"))));
@@ -623,11 +623,37 @@ public class ReportService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("system", systemPath);
         result.put("sampleCount", collected.size());
+        result.put("sampledVehicleCount", coveredVehicles.size());
+        result.put("targetVehicleCount", ids.size());
         result.put("availableFields", List.copyOf(availableFields));
         result.put("numericSignals", numericSignals.size() > 16 ? numericSignals.subList(0, 16) : numericSignals);
         result.put("stateSignals", stateSignals.size() > 16 ? stateSignals.subList(0, 16) : stateSignals);
         result.put("focusedSignal", focused);
         return result;
+    }
+
+    private static final class SignalStates {
+        private final Map<String, Long> counts = new LinkedHashMap<>();
+        private final Map<String, String> previousByVehicle = new HashMap<>();
+        private int count;
+        private int transitions;
+
+        private void add(String vehicle, String value) {
+            count++;
+            counts.merge(value, 1L, Long::sum);
+            String previous = previousByVehicle.put(vehicle, value);
+            if (previous != null && !previous.equals(value)) transitions++;
+        }
+
+        private void addStatistics(Map<String, Object> stat) {
+            stat.put("distinctCount", counts.size());
+            stat.put("transitions", transitions);
+            stat.put("topValues", counts.entrySet().stream()
+                    .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                    .limit(5)
+                    .map(entry -> Map.<String, Object>of("value", entry.getKey(), "count", entry.getValue()))
+                    .toList());
+        }
     }
 
     private Double parseNumericValue(Object val) {

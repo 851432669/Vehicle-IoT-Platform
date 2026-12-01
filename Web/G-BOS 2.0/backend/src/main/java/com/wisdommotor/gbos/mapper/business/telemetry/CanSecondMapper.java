@@ -1,5 +1,6 @@
 package com.wisdommotor.gbos.mapper.business.telemetry;
 
+import com.wisdommotor.gbos.domain.business.telemetry.SignalSampleWindow;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.*;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -67,12 +68,36 @@ public class CanSecondMapper {
                 (row, index) -> new Key(row.getString(1), system, row.getLong(2)));
     }
 
+    public List<Key> reportHotCandidates(RequestIdentity who, String system, List<String> vehicles,
+                                   SignalSampleWindow sampling) {
+        var params = vehicleRange(who, system, vehicles, sampling.fromSecond(), sampling.toSecond())
+                .addValue("bucketSeconds", sampling.bucketSeconds());
+        return jdbc.query("SELECT r.vehicle_id,MIN(sample_second),MAX(sample_second) FROM gb2_can_second r WHERE r."
+                        + SCOPE + " AND system_name=:system AND vehicle_id IN (:vehicles)"
+                        + " AND sample_second>=:from AND sample_second<:to" + visible()
+                        + " GROUP BY r.vehicle_id,(sample_second - :from) - MOD(sample_second - :from,:bucketSeconds)",
+                params, (row, index) -> {
+                    String vehicle = row.getString(1);
+                    long first = row.getLong(2), last = row.getLong(3);
+                    return first == last ? List.of(new Key(vehicle, system, last))
+                            : List.of(new Key(vehicle, system, first), new Key(vehicle, system, last));
+                }).stream().flatMap(Collection::stream).toList();
+    }
+
     public List<Segment> archives(RequestIdentity who, String system, String vehicle, long from, long to) {
+        return archives(who, system, "(:vehicle='' OR vehicle_id=:vehicle)", range(who, system, vehicle, from, to));
+    }
+
+    public List<Segment> archives(RequestIdentity who, String system, List<String> vehicles, long from, long to) {
+        return archives(who, system, "vehicle_id IN (:vehicles)", vehicleRange(who, system, vehicles, from, to));
+    }
+
+    private List<Segment> archives(RequestIdentity who, String system, String filter, MapSqlParameterSource params) {
         return jdbc.query("SELECT r.vehicle_id,bucket_second,object_key,sha256,present_mask,source_updated_at"
                         + " FROM gb2_can_second_archive r WHERE r." + SCOPE
-                        + " AND system_name=:system AND (:vehicle='' OR vehicle_id=:vehicle)"
+                        + " AND system_name=:system AND " + filter
                         + " AND bucket_second>=:from AND bucket_second<:to" + visible(),
-                range(who, system, vehicle, from, to), (row, index) ->
+                params, (row, index) ->
                         new Segment(new Bucket(who.tenantId(), who.deptId(), row.getString(1), system, row.getLong(2)),
                                 row.getString(3), row.getString(4), row.getLong(5), row.getTimestamp(6).toInstant()));
     }
@@ -159,6 +184,12 @@ public class CanSecondMapper {
     private MapSqlParameterSource range(RequestIdentity who, String system, String vehicle, long from, long to) {
         return scope(who.tenantId(), who.deptId()).addValue("system", system)
                 .addValue("vehicle", vehicle).addValue("from", from).addValue("to", to);
+    }
+
+    private MapSqlParameterSource vehicleRange(RequestIdentity who, String system, List<String> vehicles,
+                                                long from, long to) {
+        return scope(who.tenantId(), who.deptId()).addValue("system", system)
+                .addValue("vehicles", vehicles).addValue("from", from).addValue("to", to);
     }
 
     private MapSqlParameterSource scope(String tenant, long department) {

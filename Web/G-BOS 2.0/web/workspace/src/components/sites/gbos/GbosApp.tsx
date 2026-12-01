@@ -18,6 +18,7 @@ import { MenuMorph } from "./MenuMorph";
 import { TopbarMorphBot } from "./TopbarMorphBot";
 import { VehicleDetailModal } from "./VehicleDetailModal";
 import type { VehicleProfileReport } from "./VehicleVisualReportModal";
+import { DirectMessages, type ConversationShareDraft } from "./DirectMessages";
 import { Waiting } from "./Waiting";
 import { setBusinessSnapshotDate } from "./simulation-context";
 import { beijingTime } from "./beijing-time";
@@ -27,8 +28,11 @@ import { reportPages } from "./report-cache";
 
 import { AccessContext, useAccess, navigationFor } from "./AccessContext";
 import { accessLevel, canOpenPage, type AccessLevel, type AccountIdentity } from "@/lib/access-policy";
+import { canWorkOrder } from "@/lib/work-order-policy";
+import "./repair-work-orders.css";
 
 /** 业务页面按入口分块加载，监控首屏不下载回放、报表和管理表单。 */
+const RepairWorkOrderDesk = dynamic(() => import("./RepairWorkOrderDesk").then(module => module.RepairWorkOrderDesk), { loading: () => <Waiting/> });
 const AiAssistantDrawer = dynamic(() => import("./AiAssistantDrawer").then(module => module.AiAssistantDrawer), { loading: () => <Waiting/> });
 const VehicleVisualReportModal = dynamic(() => import("./VehicleVisualReportModal").then(module => module.VehicleVisualReportModal), { loading: () => <Waiting/> });
 const PhotoHistoryPage = dynamic(() => import("./MediaPages").then(module => module.PhotoHistoryPage), { loading: () => <Waiting/> });
@@ -108,6 +112,11 @@ export function GbosApp() {
   const menu = navigationFor(level);
   const [sessionReady, setSessionReady] = useState(false);
   const [bootstrapError, setBootstrapError] = useState("");
+  const [accountPermissions, setAccountPermissions] = useState<string[]>([]);
+  const [repairDesk, setRepairDesk] = useState<{ alarmId?: string } | null>(null);
+  const canReadOrders = backend && sessionReady && canWorkOrder(accountPermissions, "read");
+  const canDispatchOrder = canReadOrders && canWorkOrder(accountPermissions, "dispatch");
+  const openRepairAlarm = (alarmId: string) => setRepairDesk({ alarmId });
   const [, catalogChanged] = useState(0);
   const [route, setRoute] = useState("/index");
   const [opened, setOpened] = useState<{ path: string; title: string }[]>([{ path: "/index", title: "监控中心" }]);
@@ -129,6 +138,7 @@ export function GbosApp() {
     plateNo: string;
     regionName?: string;
   } | null>(null);
+  const [shareDraft, setShareDraft] = useState<ConversationShareDraft | null>(null);
   const [reportModal, setReportModal] = useState<{
     open: boolean;
     vehicleId?: string;
@@ -165,6 +175,15 @@ export function GbosApp() {
   }, []);
   useEffect(() => { document.title = locale === "en" ? "G-BOS · Wisdom Motor Workspace" : "G-BOS · 威驰腾车辆工作台"; }, [locale, route, configReady, sessionReady]);
   const notify = useCallback((message: string) => setNotice(message), []);
+  useEffect(() => {
+    const closeRepair = () => setRepairDesk(null);
+    window.addEventListener("gbos2:session", closeRepair);
+    window.addEventListener("gbos2:expired", closeRepair);
+    return () => {
+      window.removeEventListener("gbos2:session", closeRepair);
+      window.removeEventListener("gbos2:expired", closeRepair);
+    };
+  }, []);
 
   useEffect(() => {
     let loading: AbortController | undefined;
@@ -178,7 +197,9 @@ export function GbosApp() {
       try {
         const user = await api<AccountIdentity>("/system/user/getInfo", "GET", undefined,
           AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]));
+        if (controller.signal.aborted) return;
         setLevel(accessLevel(user));
+        setAccountPermissions(user.permissions || []);
         setSessionReady(true);
         const can=(permission:string)=>(user.permissions||[]).some(value=>value==="*:*:*"||value==="*"||value===permission);
         const endpoint=can("gbos2:monitor:read")?"/gbos2/monitor/query":can("gbos2:asset:read")?"/gbos2/assets/vehicles/query":null;
@@ -204,10 +225,10 @@ export function GbosApp() {
       setConfigReady(true);
       if (config.enabled) void load();
     }).catch(()=>{if(!configRequest.signal.aborted)setBootstrapError("无法读取工作台配置，请重试");});
-    const changed = () => { reportPages.clear(); void load(); };
+    const changed = () => { reportPages.clear(); setShareDraft(null); setReportModal({ open: false }); void load(); };
     const dataChanged=()=>{reportPages.clear();void load(false);};
     window.addEventListener("gbos2:datachange",dataChanged);
-    const expired=()=>{loading?.abort();reportPages.clear();setSessionReady(false);vehicles.splice(0);orgs.splice(0);};
+    const expired=()=>{loading?.abort();reportPages.clear();setSessionReady(false);setShareDraft(null);setReportModal({open:false});vehicles.splice(0);orgs.splice(0);};
     window.addEventListener("gbos2:expired",expired);
     window.addEventListener("gbos2:session", changed);
     return () => {loading?.abort(); configRequest.abort();window.removeEventListener("gbos2:session", changed);window.removeEventListener("gbos2:expired",expired);window.removeEventListener("gbos2:datachange",dataChanged);};
@@ -257,7 +278,12 @@ export function GbosApp() {
       <a className={"v2-top-overview" + (route === "/overview" ? " nav-current" : "")} href="#/overview" onMouseEnter={()=>preloadPage("/overview")} onFocus={()=>preloadPage("/overview")} onClick={() => window.dispatchEvent(new Event("gbos2:overview:enter"))}>{tr("运营概览")}</a>
       <BusinessNavigation navigate={navigate} route={route}/>
       <TopbarMorphBot/>
-      <div className="header-actions"><AlarmCenter route={route} navigate={navigate} backend={backend} ready={configReady && (!backend || sessionReady)}/><V2Chrome navigate={navigate}/><div className="profile"><button onClick={() => setProfile(!profile)} aria-label={tr("用户菜单")} aria-expanded={profile}><img src={backend?"/api/profile/avatar?v="+avatarVersion:assets+"avatar.png"} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=assets+"avatar.png";}} alt={tr("用户头像")} /><MenuMorph open={profile}/></button>{profile && <div className="profile-menu"><a href="#/info/profile" onClick={() => setProfile(false)}>{tr("个人中心")}</a>{level === "admin" && <a href="#/info/habit" onClick={() => setProfile(false)}>{tr("使用习惯")}</a>}</div>}</div></div>
+      {canReadOrders && <button className="repair-launch" type="button" aria-label="维修工单"
+        title="维修工单" onClick={() => setRepairDesk({})}><ClipboardList size={17} /><span>工单</span></button>}
+      <div className="header-actions"><AlarmCenter route={route} navigate={navigate} backend={backend} ready={configReady && (!backend || sessionReady)}/>{backend && sessionReady && <DirectMessages shareDraft={shareDraft}
+        onClearShare={() => setShareDraft(null)}
+        onOpenReport={report => setReportModal({ open: true, report, vehicleId: report.vehicleId, from: report.from, to: report.to })} />}
+        <V2Chrome navigate={navigate}/><div className="profile"><button onClick={() => setProfile(!profile)} aria-label={tr("用户菜单")} aria-expanded={profile}><img src={backend?"/api/profile/avatar?v="+avatarVersion:assets+"avatar.png"} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=assets+"avatar.png";}} alt={tr("用户头像")} /><MenuMorph open={profile}/></button>{profile && <div className="profile-menu"><a href="#/info/profile" onClick={() => setProfile(false)}>{tr("个人中心")}</a>{level === "admin" && <a href="#/info/habit" onClick={() => setProfile(false)}>{tr("使用习惯")}</a>}</div>}</div></div>
     </header>
     {mobileMenu && <div className="all-menu-panel">{menu.map(section => <section key={section.title}><h3>{tr(section.title)}</h3>{section.groups.flatMap(group => [...(group.items || []), ...(group.subs || []).flatMap(sub => sub.items || [])]).map(item => <button key={item.path} onClick={() => navigate(item.path)}>{tr(item.title)}</button>)}</section>)}</div>}
     <div className="workspace-tabs" role="tablist">{opened.filter(tab => canOpenPage(level, tab.path)).map(tab => <div key={tab.path} className={route === tab.path ? "workspace-tab active" : "workspace-tab"}><button role="tab" aria-selected={route === tab.path} onMouseEnter={()=>preloadPage(tab.path)} onFocus={()=>preloadPage(tab.path)} onClick={() => navigate(tab.path)}>{tab.path!=="/index" && <TabIcon path={tab.path}/ >}{tr(tab.title)}</button>{tab.path !== "/index" && <button aria-label={tr(`关闭${tab.title}`)} onClick={() => closeTab(tab.path)}><X size={12} /></button>}</div>)}<button className="tabs-grid" title={tr("打开所有业务导航")} onClick={() => setMobileMenu(!mobileMenu)}><Grid2X2 size={18} /></button></div>
@@ -265,17 +291,24 @@ export function GbosApp() {
       onNavigate: navigate,
       onOpenReport: vehicleId => setReportModal({ open: true, vehicleId }),
       onAskAi: askAiWithPrompt,
+      onOpenRepair: canDispatchOrder ? openRepairAlarm : undefined,
     }) : <main className="data-page"><section className="data-card not-found"><h2>{tr("此功能暂未开放")}</h2><p>{tr("当前身份仅可使用已授权入口。组织和角色细分将后续规划。")}</p><a href="#/index">{tr("返回监控中心")}</a></section></main>}</div>
+    {canReadOrders && repairDesk && <RepairWorkOrderDesk key={repairDesk.alarmId || "queue"}
+      permissions={accountPermissions} alarmId={repairDesk.alarmId} vehicles={vehicles}
+      onClose={() => setRepairDesk(null)}
+      onAskAgent={prompt => { setRepairDesk(null); setReportModal({ open: false }); askAiWithPrompt(prompt); }} />}
     {reportModal.open && <VehicleVisualReportModal
-      key={`${reportModal.open}-${reportModal.vehicleId || ""}-${reportModal.from || ""}-${reportModal.to || ""}`}
+      key={`${reportModal.open}-${reportModal.vehicleId || ""}-${reportModal.from || ""}-${reportModal.to || ""}-${reportModal.report?.generatedAt || ""}`}
       open={reportModal.open}
       vehicles={vehicles}
       initialVehicleId={reportModal.vehicleId}
       initialFrom={reportModal.from}
       initialTo={reportModal.to}
       initialReport={reportModal.report}
+      onShare={backend && sessionReady ? setShareDraft : undefined}
       onClose={() => setReportModal({ open: false })}
       notify={notify}
+      onOpenRepair={canDispatchOrder ? openRepairAlarm : undefined}
       onAskAi={prompt => {
         setReportModal({ open: false });
         askAiWithPrompt(prompt);
@@ -298,7 +331,9 @@ export function GbosApp() {
         ...(uiFocusVehicle || {}),
       }}
       autoAskRequest={aiAutoAskRequest}
+      onOpenRepair={canDispatchOrder ? openRepairAlarm : undefined}
       onConsumeAutoAsk={() => setAiAutoAskRequest(null)}
+      onShareReply={backend && sessionReady ? setShareDraft : undefined}
       onOpenReport={params => {
         setAiDrawerOpen(false);
         setReportModal({ open: true, ...params });
@@ -318,12 +353,13 @@ function renderRoute(
     onNavigate: (target: string) => void;
     onOpenReport: (vehicleId: string) => void;
     onAskAi: (prompt: string) => void;
+    onOpenRepair?: (alarmId: string) => void;
   },
 ) {
   switch (path) {
     case "/overview": return <Overview />;
     case "/index": return <Monitoring notify={notify} bridge={bridge} />;
-    case "/base/Irregular": return <AlarmPage notify={notify} />;
+    case "/base/Irregular": return <AlarmPage notify={notify} onOpenRepair={bridge?.onOpenRepair} />;
     case "/history/playline": return <PlaybackPage notify={notify} />;
     case "/history/video": return <MediaHistoryPage kind="video" />;
     case "/history/photo": return <PhotoHistoryPage notify={notify} />;
@@ -528,12 +564,12 @@ function Monitoring({
   </main>;
 }
 
-function AlarmPage({ notify }: { notify: (text: string) => void }) {
+function AlarmPage({ notify, onOpenRepair }: { notify: (text: string) => void; onOpenRepair?: (alarmId: string) => void }) {
   useLocale();
   const backend=useBackendMode();
   const [more, setMore] = useState(false); const [distribution, setDistribution] = useState(true); const [data, setData] = useState(true); const [searched, setSearched] = useState(false);
   function exportCsv() { const url = URL.createObjectURL(new Blob(["\ufeff车辆,组织名称,报警类型,处理状态\n"], { type: "text/csv;charset=utf-8" })); const a = document.createElement("a"); a.href = url; a.download = "报警数据-演示.csv"; a.click(); URL.revokeObjectURL(url); }
-  if(backend)return <BackendAlarm notify={notify}/>;
+  if(backend)return <BackendAlarm notify={notify} onOpenRepair={onOpenRepair}/>;
   return <main className="alarm-page"><form className="alarm-filters" onSubmit={e => { e.preventDefault(); setSearched(true); notify("查询完成，演示数据为空"); }} onReset={() => setSearched(false)}><label>{tr("日期 ")}<input type="date" defaultValue="2026-10-28" aria-label={tr("开始日期")} /> ~ <input type="date" defaultValue="2026-10-28" aria-label={tr("结束日期")} /></label><label>{tr("车辆 ")}<select defaultValue=""><option value="">{tr("请选择车辆")}</option>{vehicles.map(v => <option value={v.name} key={v.id}>{v.name}</option>)}</select></label><label>{tr("处理状态 ")}<select><option value={"全部"}>{tr("全部")}</option><option value={"未处理"}>{tr("未处理")}</option><option value={"已处理"}>{tr("已处理")}</option></select></label><label>{tr("报警类型 ")}<input placeholder={tr("请选择报警类型")} /></label><label>{tr("处理方式 ")}<select><option value={"全部"}>{tr("全部")}</option><option value={"人工处理"}>{tr("人工处理")}</option><option value={"自动处理"}>{tr("自动处理")}</option></select></label>{more && <label>{tr("报警等级 ")}<select><option value={"全部"}>{tr("全部")}</option><option value={"一级"}>{tr("一级")}</option><option value={"二级"}>{tr("二级")}</option><option value={"三级"}>{tr("三级")}</option></select></label>}<div className="filter-buttons"><MotionButton kind="query" className="primary"/><MotionButton kind="reset" type="reset"/><button type="button" onClick={() => setMore(!more)}>{tr(more ? "收起" : "展开")}<ChevronDown size={12} /></button></div></form><section className="alarm-section"><button className="section-title" onClick={() => setDistribution(!distribution)}><ShieldCheck size={24} />{tr("不规范报警分布")}<ChevronDown size={15} /></button>{distribution && <div className="empty-chart"><div className="empty-box">◇</div><span>{tr(searched ? "当前筛选下数据为空" : "数据为空")}</span></div>}</section><section className="alarm-section"><button className="section-title" onClick={() => setData(!data)}><ShieldCheck size={24} />{tr("不规范报警数据")}<ChevronDown size={15} /></button>{data && <><div className="export-bar"><MotionButton kind="export" onClick={exportCsv}/><span>{tr("本地演示 · 共 0 条")}</span></div><div className="alarm-table"><table><thead><tr>{["车辆", "组织名称", "报警类型", "报警等级", "车速(km/h)", "报警描述", "报警来源", "风险级别", "报警开始时间", "持续时长", "处理状态", "操作"].map(s => <th title={fullText(s)} key={s}>{tr(s)}</th>)}</tr></thead></table><div className="empty-table">{tr("暂无数据")}</div></div></>}</section></main>;
 }
 

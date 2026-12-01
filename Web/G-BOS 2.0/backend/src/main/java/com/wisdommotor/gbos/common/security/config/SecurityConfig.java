@@ -53,7 +53,8 @@ public class SecurityConfig implements WebMvcConfigurer {
         filter.setDispatcherTypes(DispatcherType.ASYNC);
         filter.setAsyncSupported(true);
         filter.setOrder(Ordered.HIGHEST_PRECEDENCE);
-        filter.addUrlPatterns("/gbos2/telemetry/ingest", "/gbos2/telemetry/can-frames", "/gbos2/telemetry/can-frames/queue");
+        filter.addUrlPatterns("/gbos2/telemetry/ingest", "/gbos2/telemetry/can-frames",
+                "/gbos2/telemetry/can-frames/queue", "/gbos2/messages/events");
         return filter;
     }
 
