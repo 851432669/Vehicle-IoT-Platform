@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, FileChartColumn, MessageSquare, Search, Send, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Bot, ChevronDown, FileChartColumn, MessageSquare, Search, X } from "lucide-react";
 import { renderAiMarkdown } from "./AiMarkdown";
 import { api } from "./business-api";
 import type { VehicleProfileReport } from "./VehicleVisualReportModal";
@@ -157,6 +157,12 @@ export function DirectMessages({ shareDraft, onClearShare, onOpenReport }: Props
     retry.current = null;
   }
 
+  function backToContacts() {
+    setPeer(null);
+    setError("");
+    requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>(".direct-message-list-heading")?.focus());
+  }
+
   async function older() {
     if (!history?.before || loadingOlder) return;
     const { before, peerId: requested } = history;
@@ -229,17 +235,19 @@ export function DirectMessages({ shareDraft, onClearShare, onOpenReport }: Props
       <MessageSquare size={19} />
       {unread > 0 && <span aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
     </button>
-    <dialog ref={dialog} className="direct-message-dialog" aria-labelledby="direct-message-title"
+    <dialog ref={dialog} className={"gbos-work-dialog direct-message-dialog"+(peer ? " has-peer" : "")} aria-labelledby="direct-message-title"
       onCancel={event => { event.preventDefault(); if (!pending) close(); }}>
       {open && <>
         <header className="direct-message-header">
           <h2 id="direct-message-title">
             {shareDraft?.kind === "agent" ? "分享 Agent 答复" : shareDraft ? "分享车队报告" : "用户消息"}
           </h2>
-          <button type="button" aria-label="关闭消息" disabled={pending} onClick={close}><X size={19} /></button>
+          <button type="button" className="workspace-dialog-dismiss" aria-label="关闭消息" disabled={pending} onClick={close}><X size={17} /></button>
         </header>
         <div className="direct-message-content">
-          <aside className="direct-message-contacts">
+          <aside className="direct-message-contacts" aria-label="联系人">
+            <div className="direct-message-list-heading" tabIndex={-1}><strong>{shareDraft ? "选择接收人" : "最近对话"}</strong>
+              {!shareDraft && unread > 0 && <span>{unread} 条未读</span>}</div>
             <form className="direct-message-search" onSubmit={event => {
               event.preventDefault();
               const account = q.trim();
@@ -252,7 +260,7 @@ export function DirectMessages({ shareDraft, onClearShare, onOpenReport }: Props
                 refresh(value => value + 1);
               }
             }}>
-              <input value={q} maxLength={80} autoFocus placeholder="输入对方完整账号" aria-label="对方完整账号"
+              <input value={q} maxLength={80} placeholder="输入对方完整账号" aria-label="对方完整账号"
                 onChange={event => {
                   setQ(event.target.value);
                   if (!event.target.value && lookup) {
@@ -269,13 +277,21 @@ export function DirectMessages({ shareDraft, onClearShare, onOpenReport }: Props
               <p className="direct-message-muted">{lookup ? "未找到此账号" : "暂无对话"}</p>}
             {contacts.map(contact => <button key={contact.id} type="button" disabled={pending}
               aria-pressed={peerId === contact.id} onClick={() => choose(contact)}>
-              <span><strong>{contact.name || contact.account}</strong><small>{contact.account}</small></span>
+              <ContactMark contact={contact} />
+              <span className="direct-message-contact-name"><strong>{contact.name || contact.account}</strong>
+                {contact.name && contact.name !== contact.account && <small>{contact.account}</small>}</span>
               {contact.unread > 0 && <b aria-label={`${contact.unread} 条未读`}>{contact.unread}</b>}
             </button>)}
           </aside>
           <section className="direct-message-main" aria-label={peer ? `与 ${peer.name || peer.account} 的对话` : "对话"}>
             {peer ? <>
-              <div className="direct-message-peer">{peer.name || peer.account}</div>
+              <div className="direct-message-peer">
+                <button className="direct-message-back" type="button" aria-label="返回会话列表" disabled={pending} onClick={backToContacts}>
+                  <ArrowLeft size={18} />
+                </button>
+                <span><strong>{peer.name || peer.account}</strong>
+                  {peer.name && peer.name !== peer.account && <small>{peer.account}</small>}</span>
+              </div>
               <div className="direct-message-thread" ref={thread} aria-live="polite" aria-relevant="additions">
                 {history?.before && <button type="button" className="direct-message-older"
                   disabled={loadingOlder} onClick={() => void older()}>加载更早消息</button>}
@@ -283,15 +299,21 @@ export function DirectMessages({ shareDraft, onClearShare, onOpenReport }: Props
                 {history?.messages.map(message => <article key={message.id} className={message.mine ? "is-mine" : ""}>
                   <time dateTime={message.createdAt}>{clock.format(new Date(message.createdAt))}
                     {message.mine && message.read ? " · 已读" : ""}</time>
-                  {message.sharedReport
-                    ? <button type="button" className="direct-message-report" disabled={pending}
-                      onClick={() => void viewReport(message.id)}><FileChartColumn size={18} />查看车辆体检报告</button>
-                    : message.agentReply
-                      ? <details className="direct-message-agent">
-                        <summary><Bot size={17} />Agent 答复</summary>
-                        <div>{renderAiMarkdown(message.agentReply)}</div>
-                      </details>
-                      : <p>{message.text}</p>}
+                  <div className="direct-message-entry">
+                    {message.mine ? <span className="direct-message-avatar is-self" aria-hidden="true">我</span>
+                      : <ContactMark contact={peer} />}
+                    {message.sharedReport
+                      ? <button type="button" className="direct-message-report" disabled={pending}
+                        onClick={() => void viewReport(message.id)}>
+                          <FileChartColumn size={17} />查看车辆体检报告 <ArrowUpRight size={14} />
+                        </button>
+                      : message.agentReply
+                        ? <details className="direct-message-agent">
+                          <summary><Bot size={16} /><span>Agent 答复</span><ChevronDown size={14} /></summary>
+                          <div>{renderAiMarkdown(message.agentReply)}</div>
+                        </details>
+                        : <p>{message.text}</p>}
+                  </div>
                 </article>)}
               </div>
               <form className="direct-message-compose" onSubmit={event => { event.preventDefault(); void send(); }}>
@@ -307,7 +329,7 @@ export function DirectMessages({ shareDraft, onClearShare, onOpenReport }: Props
                     : <textarea rows={2} maxLength={2000} value={draft} disabled={pending} aria-label="消息内容"
                     placeholder="输入消息" onChange={event => setDraft(event.target.value)} />}
                 <button className="primary" type="submit" disabled={pending || (!shareDraft && !draft.trim())}>
-                  <Send size={16} />{pending ? "处理中" : shareDraft?.kind === "agent" ? "发送答复"
+                  {pending ? "处理中" : shareDraft?.kind === "agent" ? "发送答复"
                     : shareDraft ? "发送报告" : "发送"}
                 </button>
               </form>
@@ -318,4 +340,9 @@ export function DirectMessages({ shareDraft, onClearShare, onOpenReport }: Props
       </>}
     </dialog>
   </>;
+}
+
+function ContactMark({ contact }: { contact: Contact }) {
+  const initial = Array.from((contact.name || contact.account).trim())[0] || "·";
+  return <span className="direct-message-avatar" aria-hidden="true">{initial.toLocaleUpperCase()}</span>;
 }
