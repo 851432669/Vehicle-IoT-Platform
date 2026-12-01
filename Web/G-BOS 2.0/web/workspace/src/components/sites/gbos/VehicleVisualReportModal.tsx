@@ -694,7 +694,15 @@ export function VehicleVisualReportModal({
               : 0;
             result.dailyMileage = dailyMileage;
             result.dailySpeed = dailySpeed;
-            result.prediction = undefined;
+            if (result.prediction) {
+              result.prediction = {
+                ...result.prediction,
+                status: "insufficient",
+                reason: "历史模拟补充数据只有运行汇总，缺少用于回测的完整日里程。",
+                projected7DayTotal: undefined,
+                next7DaysMileage: [],
+              };
+            }
             result.summary = {
               ...result.summary,
               totalMileage,
@@ -1164,6 +1172,34 @@ export function VehicleVisualReportModal({
                 </div>
               </section>
 
+              {charts && (
+                <section className="ai-mileage-forecast" aria-labelledby="ai-mileage-forecast-title">
+                  <header>
+                    <h3 id="ai-mileage-forecast-title">未来 7 天里程预测</h3>
+                    <span>{forecastAvailable ? "已计算" : "数据不足"}</span>
+                  </header>
+                  {forecastAvailable ? <>
+                    <p>
+                      {prediction.model === "weekday-median" ? "同星期几里程中位数" : "最近 7 天里程中位数"}
+                      {prediction.holdoutMaeKm != null && ` · 回测平均绝对误差 ${prediction.holdoutMaeKm} km`}
+                      {prediction.nominalCoverage != null && ` · 区间目标覆盖 ${prediction.nominalCoverage * 100}%`}
+                    </p>
+                    {prediction.minCalibrationSamples != null && <small>每个预测跨度至少使用了 {prediction.minCalibrationSamples} 个留出样本。</small>}
+                    <dl className="ai-forecast-days">
+                      {prediction.next7DaysMileage.map(day => <div key={day.date}>
+                        <dt>{day.date.slice(5)}</dt>
+                        <dd><strong>{day.predictedMileage} km</strong></dd>
+                        <dd>{day.lowerBound}–{day.upperBound} km</dd>
+                      </div>)}
+                    </dl>
+                  </> : <>
+                    <p>{prediction?.reason || "当前没有足够的完整日里程供模型回测。"}</p>
+                    <small>当前有 {observedDays} 个可比完整日，至少需要 21 个，并要满足回测样本要求。可选上方「近30天」，再生成报告。</small>
+                  </>}
+                  <ReportChartCard chart={charts.mileage} />
+                </section>
+              )}
+
               {/* 环比上周期 & 故障前后冻结帧多轴微图 */}
               {(comparison || (freezeMicro && freezeMicro.points.length > 1)) && (
                 <section className="ai-report-charts">
@@ -1293,11 +1329,7 @@ export function VehicleVisualReportModal({
                   <div className="ai-expert-grid">
                     <div className="ai-expert-block">
                       <h4>趋势判断</h4>
-                      {!forecastAvailable && prediction?.reason && <small>{prediction.reason}</small>}
                       <p>{insights.riskForecast}</p>
-                      {forecastAvailable && (
-                        <small>留出回测平均误差 {prediction.holdoutMaeKm} km · 每个预测跨度至少 {prediction.minCalibrationSamples} 个样本 · 区间目标覆盖 {(prediction.nominalCoverage ?? 0) * 100}%</small>
-                      )}
                     </div>
 
                     <div className="ai-expert-block">
@@ -1389,7 +1421,6 @@ export function VehicleVisualReportModal({
 
               {charts && (
                 <section className="ai-report-charts ai-report-plot-grid" aria-label="运营与报警图表">
-                  <ReportChartCard chart={charts.mileage} />
                   <ReportChartCard chart={charts.speed} />
                   <ReportChartCard chart={charts.hourlySamples} />
                   <ReportChartCard chart={charts.hourlyAlarms} />

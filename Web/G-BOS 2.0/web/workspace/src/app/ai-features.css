@@ -518,3 +518,17 @@ tr.is-focused-row { background: var(--v-selected); }
 .ai-report-evidence ul { list-style: none; padding: 0; margin: 6px 0 0; }
 .ai-report-evidence li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; margin: 5px 0; }
 .ai-report-evidence li small { display: inline-block; margin-inline-start: 6px; }
+
+.ai-mileage-forecast {
+  margin: 14px 0; padding: 16px; border: 1px solid #dbe7e1; border-radius: 12px; background: #f5f9f7;
+}
+.ai-mileage-forecast > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ai-mileage-forecast > header h3 { margin: 0; color: #203b32; font-size: 16px; font-weight: 700; }
+.ai-mileage-forecast > header span { padding: 4px 8px; border-radius: 999px; background: #e6eee9; color: #315a4e; font-size: 12px; white-space: nowrap; }
+.ai-mileage-forecast > p { margin: 7px 0 4px; color: #405d52; font-size: 13px; }
+.ai-mileage-forecast > small { color: #4f675e; }
+.ai-mileage-forecast > figure { margin-top: 12px; }
+.ai-forecast-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; margin: 12px 0; }
+.ai-forecast-days > div { padding: 7px 9px; border: 1px solid #dce7e0; border-radius: 8px; background: #fff; }
+.ai-forecast-days dt, .ai-forecast-days dd:last-child { font-size: 11px; color: #526c61; }
+.ai-forecast-days dd { margin: 0; }
