@@ -28,9 +28,13 @@
 }
 .topbar .business-navigation {
   min-width: 0;
+  height: auto;
 }
 .topbar .business-nav {
   min-width: 0;
+  height: auto;
+  flex-wrap: wrap;
+  overflow: visible;
 }
 .workspace-tabs {
   min-width: 0;
@@ -124,7 +128,7 @@
   overflow: auto;
 }
 /* 所有授权模块在顶栏换行展示，保留名称和展开按钮。 */
-@media (max-width: 1500px) {
+@media (max-width: 1680px) {
   .topbar {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content;
@@ -225,7 +229,7 @@
 }
 @media (max-width: 700px) {
   .topbar {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto auto auto;
     gap: 6px 8px;
     padding: 6px 10px;
@@ -244,16 +248,11 @@
     height: 40px;
   }
   .topbar .header-actions {
-    display: contents;
-  }
-  .topbar .atlas-header-tools {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .topbar .profile {
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
+    grid-column: 1/-1;
+    grid-row: 2;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
   }
   .topbar .profile img {
     width: 28px;
@@ -264,16 +263,12 @@
     gap: 4px;
   }
   .topbar .v2-top-overview {
-    grid-column: 1;
-    grid-row: 2;
-    width: 100%;
-    min-width: 0;
-    justify-self: stretch;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
   }
   .topbar .header-actions > .atlas-alarm {
-    grid-column: 2/4;
-    grid-row: 2;
-    width: 100%;
+    width: auto;
     min-width: 0;
   }
   .topbar .business-navigation {

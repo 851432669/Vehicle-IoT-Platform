@@ -277,13 +277,17 @@ export function GbosApp() {
       <button className="mobile-toggle" aria-label={tr("展开导航")} onClick={() => setMobileMenu(!mobileMenu)}><Menu /></button>
       <a className={"v2-top-overview" + (route === "/overview" ? " nav-current" : "")} href="#/overview" onMouseEnter={()=>preloadPage("/overview")} onFocus={()=>preloadPage("/overview")} onClick={() => window.dispatchEvent(new Event("gbos2:overview:enter"))}>{tr("运营概览")}</a>
       <BusinessNavigation navigate={navigate} route={route}/>
-      <TopbarMorphBot/>
-      {canReadOrders && <button className="repair-launch" type="button" aria-label="维修工单"
-        title="维修工单" onClick={() => setRepairDesk({})}><ClipboardList size={17} /><span>工单</span></button>}
-      <div className="header-actions"><AlarmCenter route={route} navigate={navigate} backend={backend} ready={configReady && (!backend || sessionReady)}/>{backend && sessionReady && <DirectMessages shareDraft={shareDraft}
-        onClearShare={() => setShareDraft(null)}
-        onOpenReport={report => setReportModal({ open: true, report, vehicleId: report.vehicleId, from: report.from, to: report.to })} />}
-        <V2Chrome navigate={navigate}/><div className="profile"><button onClick={() => setProfile(!profile)} aria-label={tr("用户菜单")} aria-expanded={profile}><img src={backend?"/api/profile/avatar?v="+avatarVersion:assets+"avatar.png"} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=assets+"avatar.png";}} alt={tr("用户头像")} /><MenuMorph open={profile}/></button>{profile && <div className="profile-menu"><a href="#/info/profile" onClick={() => setProfile(false)}>{tr("个人中心")}</a>{level === "admin" && <a href="#/info/habit" onClick={() => setProfile(false)}>{tr("使用习惯")}</a>}</div>}</div></div>
+      <div className="header-actions">
+        <TopbarMorphBot/>
+        {canReadOrders && <button className="repair-launch" type="button" aria-label="维修工单"
+          title="维修工单" onClick={() => setRepairDesk({})}><ClipboardList size={17} /><span>工单</span></button>}
+        <AlarmCenter route={route} navigate={navigate} backend={backend} ready={configReady && (!backend || sessionReady)}/>
+        {backend && sessionReady && <DirectMessages shareDraft={shareDraft}
+          onClearShare={() => setShareDraft(null)}
+          onOpenReport={report => setReportModal({ open: true, report, vehicleId: report.vehicleId, from: report.from, to: report.to })} />}
+        <V2Chrome navigate={navigate}/>
+        <div className="profile"><button onClick={() => setProfile(!profile)} aria-label={tr("用户菜单")} aria-expanded={profile}><img src={backend?"/api/profile/avatar?v="+avatarVersion:assets+"avatar.png"} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=assets+"avatar.png";}} alt={tr("用户头像")} /><MenuMorph open={profile}/></button>{profile && <div className="profile-menu"><a href="#/info/profile" onClick={() => setProfile(false)}>{tr("个人中心")}</a>{level === "admin" && <a href="#/info/habit" onClick={() => setProfile(false)}>{tr("使用习惯")}</a>}</div>}</div>
+      </div>
     </header>
     {mobileMenu && <div className="all-menu-panel">{menu.map(section => <section key={section.title}><h3>{tr(section.title)}</h3>{section.groups.flatMap(group => [...(group.items || []), ...(group.subs || []).flatMap(sub => sub.items || [])]).map(item => <button key={item.path} onClick={() => navigate(item.path)}>{tr(item.title)}</button>)}</section>)}</div>}
     <div className="workspace-tabs" role="tablist">{opened.filter(tab => canOpenPage(level, tab.path)).map(tab => <div key={tab.path} className={route === tab.path ? "workspace-tab active" : "workspace-tab"}><button role="tab" aria-selected={route === tab.path} onMouseEnter={()=>preloadPage(tab.path)} onFocus={()=>preloadPage(tab.path)} onClick={() => navigate(tab.path)}>{tab.path!=="/index" && <TabIcon path={tab.path}/ >}{tr(tab.title)}</button>{tab.path !== "/index" && <button aria-label={tr(`关闭${tab.title}`)} onClick={() => closeTab(tab.path)}><X size={12} /></button>}</div>)}<button className="tabs-grid" title={tr("打开所有业务导航")} onClick={() => setMobileMenu(!mobileMenu)}><Grid2X2 size={18} /></button></div>
