@@ -101,7 +101,10 @@ function detailPage(report: VehicleProfileReport, title: string) {
   const charts = reportCharts(report);
   chartCard(ctx, charts.speedBuckets, 229);
   chartCard(ctx, charts.vehicleAlarms, 511);
-  label(ctx, `子系统采样 · ${subsystem?.system || "未选"} · ${subsystem?.sampleCount ?? 0} 条`, 68, 825, 25);
+  const coverage = subsystem?.targetVehicleCount !== undefined
+    ? ` · 覆盖 ${subsystem.sampledVehicleCount ?? 0}/${subsystem.targetVehicleCount} 辆`
+    : "";
+  label(ctx, `子系统采样 · ${subsystem?.system || "未选"} · ${subsystem?.sampleCount ?? 0} 条${coverage}`, 68, 825, 25);
   let y = 873;
   for (const signal of subsystem?.numericSignals.slice(0, 4) || []) {
     y = paragraph(ctx, `${signal.field}    最低 ${signal.min}  ·  最高 ${signal.max}  ·  平均 ${signal.avg} ${signal.unit || ""}`, y);

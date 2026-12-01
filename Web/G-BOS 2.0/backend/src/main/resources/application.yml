@@ -226,6 +226,10 @@ lock4j:
 
 --- # Actuator 监控端点的配置项
 management:
+  metrics:
+    distribution:
+      percentiles:
+        gbos.repair.workflow: 0.95
   endpoints:
     web:
       exposure:

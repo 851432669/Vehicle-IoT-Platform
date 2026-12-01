@@ -161,6 +161,11 @@ public class TelemetryService {
         return signals.query(who, system, query);
     }
 
+    public List<Map<String, Object>> reportSignalSamples(
+            RequestIdentity who, String system, List<String> vehicles, QueryWindow window) {
+        return signals.reportSamples(who, system, vehicles, window);
+    }
+
     /** 对已限制规模的计算结果分页；数据库事实查询另有时间与行数上限。 */
     public BusinessPageVo page(List<Map<String, Object>> rows, BusinessQueryBo query) {
         int from = (int) Math.min(query.offset(), rows.size()),

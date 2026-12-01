@@ -9,6 +9,7 @@ import com.wisdommotor.gbos.domain.business.support.BusinessFault;
 import com.wisdommotor.gbos.domain.business.protocol.DbcSystem;
 import com.wisdommotor.gbos.domain.business.support.vo.BusinessPageVo;
 import com.wisdommotor.gbos.domain.business.telemetry.QueryWindow;
+import com.wisdommotor.gbos.domain.business.telemetry.SignalSampleWindow;
 import com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.*;
 import com.wisdommotor.gbos.mapper.business.telemetry.CanSecondMapper;
 import com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper;
@@ -214,10 +215,14 @@ public class CanSecondPipeline {
     }
 
     private Sample legacySample(RequestIdentity who, Key key) {
-        Sample sample = Sample.empty();
         Instant second = Instant.ofEpochSecond(key.second());
-        for (var row : legacy.query(who.tenantId(), who.deptId(), key.system(), key.vehicle(),
-                second, second.plusSeconds(1), 1, 0)) {
+        return legacySample(key, legacy.query(who.tenantId(), who.deptId(), key.system(), key.vehicle(),
+                second, second.plusSeconds(1), 1, 0));
+    }
+
+    private Sample legacySample(Key key, List<Map<String, Object>> facts) {
+        Sample sample = Sample.empty();
+        for (var row : facts) {
             String fields = documents.unpack(String.valueOf(row.get("values_json")));
             sample = sample.merge(new Change(key, ((Timestamp) row.get("recorded_at")).toInstant(),
                     String.valueOf(row.get("event_key")), String.valueOf(row.get("source")), documents.decode(fields)));
@@ -232,6 +237,55 @@ public class CanSecondPipeline {
     }
 
     private record Selected(Key key, boolean hot, Segment archive) {}
+
+    /** 每辆车独立取各时间切片中最新的一秒，读取时沿用热数据、归档、旧明细的优先顺序。 */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> reportSamples(RequestIdentity who, String system, List<String> vehicles,
+                                                    SignalSampleWindow sampling) {
+        if (vehicles.isEmpty()) return List.of();
+        var selected = new SignalSampleWindow.Selector<Selected>(sampling, Selected::key);
+        for (var key : legacy.reportSampleCandidates(who.tenantId(), who.deptId(), system, vehicles, sampling)) {
+            selected.add(new Selected(key, false, null));
+        }
+
+        long from = sampling.fromSecond(), to = sampling.toSecond();
+        if (archive != null) {
+            long first = Math.floorDiv(from, 60) * 60;
+            long end = Math.floorDiv(to - 1, 60) * 60 + 60;
+            for (var segment : mapper.archives(who, system, vehicles, first, end)) {
+                long minute = segment.bucket().minute();
+                long remaining = segment.mask() & mask(minute, from, to);
+                while (remaining != 0) {
+                    long second = minute + (Long.SIZE - 1 - Long.numberOfLeadingZeros(remaining));
+                    String vehicle = segment.bucket().vehicle();
+                    long included = remaining & mask(minute, sampling.bucketStart(second), second + 1);
+                    long firstInSlot = minute + Long.numberOfTrailingZeros(included);
+                    if (firstInSlot < second) {
+                        selected.add(new Selected(new Key(vehicle, system, firstInSlot), false, segment));
+                    }
+                    selected.add(new Selected(new Key(vehicle, system, second), false, segment));
+                    remaining &= ~included;
+                }
+            }
+        }
+
+        for (var key : mapper.reportHotCandidates(who, system, vehicles, sampling)) {
+            selected.add(new Selected(key, true, null));
+        }
+        var samples = selected.samples();
+
+        var window = sampling.window();
+        var legacyKeys = samples.stream()
+                .filter(item -> !item.hot() && item.archive() == null).map(Selected::key).toList();
+        var legacyFacts = new HashMap<Key, List<Map<String, Object>>>();
+        for (var row : legacy.readSamples(who.tenantId(), who.deptId(), system,
+                window.from(), window.to(), legacyKeys)) {
+            long second = ((Timestamp) row.get("recorded_at")).toInstant().getEpochSecond();
+            var key = new Key(String.valueOf(row.get("vehicle_id")), system, second);
+            legacyFacts.computeIfAbsent(key, unused -> new ArrayList<>()).add(row);
+        }
+        return readSelected(who, samples, legacyFacts);
+    }
 
     @Transactional(readOnly = true)
     public BusinessPageVo query(RequestIdentity who, String system, BusinessQueryBo query, QueryWindow window) {
@@ -282,9 +336,15 @@ public class CanSecondPipeline {
             }
         }
 
+        return new BusinessPageVo(readSelected(who, selected, null), total, query.page(), query.pageSize());
+    }
+
+    private List<Map<String, Object>> readSelected(RequestIdentity who, List<Selected> selected,
+                                                   Map<Key, List<Map<String, Object>>> legacyFacts) {
         var hot = mapper.read(who, selected.stream().filter(Selected::hot).map(Selected::key).toList(), false);
         var metadata = mapper.vehicles(who, selected.stream().map(row -> row.key().vehicle()).distinct().toList());
-        var readObjects = prefetchSegments(selected.stream().map(Selected::archive).filter(Objects::nonNull).distinct().toList());
+        var readObjects = prefetchSegments(selected.stream().filter(item -> !item.hot())
+                .map(Selected::archive).filter(Objects::nonNull).distinct().toList());
         var rows = new ArrayList<Map<String, Object>>();
         for (var item : selected) {
             Key key = item.key();
@@ -294,7 +354,8 @@ public class CanSecondPipeline {
             } else if (item.archive() != null) {
                 sample = decode(readObjects.get(item.archive()).get(key.second()));
             } else {
-                sample = legacySample(who, key);
+                if (legacyFacts != null && !legacyFacts.containsKey(key)) continue;
+                sample = legacyFacts == null ? legacySample(who, key) : legacySample(key, legacyFacts.get(key));
             }
             var row = new LinkedHashMap<String, Object>();
             sample.fields().forEach((name, value) -> row.put(name, value.value()));
@@ -307,7 +368,7 @@ public class CanSecondPipeline {
             row.put("source", sample.source());
             rows.add(row);
         }
-        return new BusinessPageVo(rows, total, query.page(), query.pageSize());
+        return rows;
     }
 
     private MinuteRows minute(TreeMap<Long, TreeMap<String, MinuteRows>> minutes, long minute, String vehicle) {
