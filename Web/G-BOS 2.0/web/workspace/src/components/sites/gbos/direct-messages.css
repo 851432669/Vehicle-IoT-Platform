@@ -23,89 +23,107 @@
   color: white;
 }
 .direct-message-dialog {
-  width: min(780px, calc(100vw - 24px));
+  width: min(940px, calc(100vw - 28px));
   max-height: calc(100dvh - 24px);
   padding: 0;
-  border: 1px solid #d8e0e6;
-  border-radius: 14px;
+  border: 1px solid #dae6e0;
+  border-radius: 18px;
   background: #fff;
-  color: #182b3b;
-  box-shadow: 0 14px 56px #112b4040;
+  color: #20342d;
+  box-shadow: 0 22px 72px #13362938;
 }
-.direct-message-dialog::backdrop { background: #1627397a; }
+.direct-message-dialog::backdrop { background: #10241f8c; }
 .direct-message-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px;
-  border-bottom: 1px solid #e1e8ed;
+  padding: 16px 22px;
+  border-bottom: 1px solid #dbe6e1;
 }
-.direct-message-header h2 { margin: 0; font-size: 17px; }
+.direct-message-header h2 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 21px; font-weight: 700; }
+.direct-message-title-icon, .direct-message-avatar {
+  display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px;
+  border-radius: 10px; background: #dfeee7; color: #176a56; font-weight: 680;
+}
+.direct-message-title-icon { width: 40px; height: 40px; }
 .direct-message-header button, .direct-message-older {
   border: 0;
   border-radius: 6px;
   padding: 6px;
-  background: #eef3f7;
-  color: #16364e;
+  background: #ecf3ef;
+  color: #215848;
   cursor: pointer;
 }
-.direct-message-content { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: min(530px, calc(100dvh - 95px)); }
-.direct-message-contacts { overflow: auto; padding: 12px; background: #f5f8fa; border-right: 1px solid #e1e8ed; }
-.direct-message-search { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid #ccd9e2; border-radius: 7px; background: white; }
-.direct-message-search input { width: 100%; padding: 3px 0; border: 0; background: none; }
+.direct-message-content { display: grid; grid-template-columns: 265px minmax(0, 1fr); height: min(565px, calc(100dvh - 108px)); }
+.direct-message-contacts { overflow: auto; padding: 14px; background: #f4f8f6; border-right: 1px solid #dbe6e1; }
+.direct-message-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; padding: 4px 2px 9px; font-size: 13px; }
+.direct-message-list-heading span { color: #526a60; font-size: 11px; }
+.direct-message-search { display: flex; align-items: center; gap: 6px; padding: 7px 9px; margin-bottom: 10px; border: 1px solid #cbdcd4; border-radius: 10px; background: white; }
+.direct-message-search input { flex: 1; min-width: 0; padding: 3px 0; border: 0; background: none; }
 .direct-message-contacts > button {
   display: flex;
   text-align: left;
   align-items: center;
-  justify-content: space-between;
-  gap: 5px;
+  gap: 9px;
   width: 100%;
   padding: 9px;
   margin-top: 4px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 10px;
   background: transparent;
   color: inherit;
   cursor: pointer;
 }
-.direct-message-contacts > button[aria-pressed="true"] { background: #dbeaf5; }
+.direct-message-contacts > button:hover, .direct-message-contacts > button[aria-pressed="true"] { background: #e4f1eb; }
+.direct-message-contact-name { flex: 1; min-width: 0; }
 .direct-message-contacts button strong, .direct-message-contacts button small { display: block; overflow-wrap: anywhere; }
 .direct-message-contacts button small, .direct-message-muted, .direct-message-thread time { color: #546779; }
-.direct-message-contacts button b { padding: 2px 6px; border-radius: 10px; background: #245779; color: white; font-size: 11px; }
+.direct-message-contacts button b { flex: none; padding: 2px 6px; border-radius: 10px; background: #176a56; color: white; font-size: 11px; }
 .direct-message-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.direct-message-peer { padding: 10px 16px; border-bottom: 1px solid #e1e8ed; font-weight: 650; }
-.direct-message-thread { flex: 1; overflow: auto; padding: 12px 16px; }
+.direct-message-peer { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid #dbe6e1; }
+.direct-message-peer strong, .direct-message-peer small { display: block; overflow-wrap: anywhere; }
+.direct-message-peer small { color: #526a60; font-size: 12px; }
+.direct-message-back { display: none; }
+.direct-message-thread { flex: 1; min-height: 0; overflow: auto; padding: 12px 18px; background: #fcfdfc; }
 .direct-message-thread article { display: flex; flex-direction: column; align-items: flex-start; margin: 8px 0; }
 .direct-message-thread article.is-mine { align-items: flex-end; }
 .direct-message-thread time { font-size: 11px; }
-.direct-message-thread article p, .direct-message-report {
+.direct-message-thread article > p, .direct-message-report {
   margin: 3px 0 0;
   padding: 8px 10px;
   max-width: 85%;
   border: 0;
-  border-radius: 8px;
+  border-radius: 11px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  background: #edf2f6;
+  background: #edf2ef;
   color: inherit;
 }
-.direct-message-thread .is-mine p, .direct-message-thread .is-mine button { background: #dcecf8; }
+.direct-message-thread .is-mine > :is(p, button) { background: #def1e7; }
+.direct-message-thread article > p { border-start-start-radius: 3px; }
+.direct-message-thread .is-mine > p { border-start-start-radius: 11px; border-start-end-radius: 3px; }
 .direct-message-attachment, .direct-message-report { display: inline-flex; align-items: center; gap: 6px; }
 .direct-message-compose { display: flex; gap: 8px; padding: 10px 14px; align-items: center; border-top: 1px solid #e1e8ed; }
-.direct-message-compose textarea { flex: 1; min-width: 0; resize: vertical; max-height: 100px; padding: 8px; border: 1px solid #ccd9e2; border-radius: 7px; font: inherit; }
+.direct-message-compose textarea { flex: 1; min-width: 0; resize: vertical; max-height: 100px; padding: 8px; border: 1px solid #cbdcd4; border-radius: 9px; font: inherit; }
 .direct-message-compose button { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .direct-message-attachment { flex: 1; font-size: 13px; }
-.direct-message-empty { margin: auto; color: #546779; }
+.direct-message-empty { margin: auto; padding: 12px; color: #526a60; text-align: center; }
+.direct-message-empty svg { margin: 0 auto 8px; color: #3f8b73; }
+.direct-message-empty p { margin: 0; }
 .direct-message-error { margin: 6px 14px; color: #9d291f; }
 @media (max-width: 580px) {
-  .direct-message-content { grid-template-columns: minmax(96px, 32%) minmax(0, 1fr); }
-  .direct-message-contacts { padding: 5px; }
-  .direct-message-search { padding: 4px; }
-  .direct-message-search svg { display: none; }
-  .direct-message-thread, .direct-message-compose { padding-inline: 8px; }
+  .direct-message-header { padding-inline: 12px; }
+  .direct-message-header h2 { font-size: 18px; }
+  .direct-message-content { grid-template-columns: minmax(0, 1fr); }
+  .direct-message-dialog.has-peer .direct-message-contacts,
+  .direct-message-dialog:not(.has-peer) .direct-message-main { display: none; }
+  .direct-message-back { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border: 0; border-radius: 8px; background: #ecf3ef; color: #215848; }
+  .direct-message-contacts { border-right: 0; }
+  .direct-message-peer, .direct-message-thread, .direct-message-compose { padding-inline: 10px; }
 }
 
-.direct-message-search button { border: 0; background: transparent; color: #245779; padding: 2px; cursor: pointer; }
+.direct-message-search button { display: grid; place-items: center; flex: none; min-width: 26px; min-height: 26px; border: 0; border-radius: 7px; background: #e8f2ed; color: #215848; cursor: pointer; }
+.direct-message-dialog :is(button, input, textarea, summary):focus-visible { outline: 2px solid #27836c; outline-offset: 2px; }
 .direct-message-agent, .direct-message-agent-preview {
   max-width: 95%;
   min-width: 0;
@@ -116,13 +134,13 @@
   background: #f3f8fc;
   overflow-wrap: anywhere;
 }
-.direct-message-agent summary { cursor: pointer; color: #245779; }
-.direct-message-agent summary svg { margin-inline: 3px 6px; vertical-align: middle; }
+.direct-message-agent summary { display: flex; align-items: center; gap: 7px; list-style: none; cursor: pointer; color: #245779; }
+.direct-message-agent summary::-webkit-details-marker { display: none; }
+.direct-message-agent summary svg { flex: none; }
+.direct-message-agent summary svg:last-child { margin-inline-start: auto; }
+.direct-message-agent[open] summary svg:last-child { transform: rotate(180deg); }
 .direct-message-agent > div, .direct-message-agent-preview > div { margin-top: 6px; max-height: 26dvh; overflow: auto; }
 .direct-message-agent-preview { flex: 1; font-size: 13px; }
 .direct-message-agent-preview small { display: block; }
 .direct-message-agent p { background: transparent; max-width: none; padding: 0; }
 .direct-message-agent pre, .direct-message-agent-preview pre { white-space: pre-wrap; }
-@media (max-width: 580px) {
-  .direct-message-search button svg { display: inline-block; }
-}

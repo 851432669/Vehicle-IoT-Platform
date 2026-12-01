@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ClipboardList, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, BellRing, Check as CheckIcon, ClipboardList, RefreshCw, ShieldCheck, Wrench, X } from "lucide-react";
 import { canWorkOrder } from "@/lib/work-order-policy";
 import { api } from "./business-api";
 import { SUBSYSTEM_OPTIONS } from "./subsystem-analyzer";
@@ -159,15 +159,15 @@ export function RepairWorkOrderDesk({ permissions, alarmId, vehicles, onClose, o
   return <dialog ref={dialog} className="repair-desk" aria-labelledby="repair-title"
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
     <header>
-      <h2 id="repair-title"><ClipboardList size={19} />维修工单</h2>
+      <h2 id="repair-title"><span className="repair-title-icon"><ClipboardList size={21} /></span>维修工单</h2>
       <button type="button" disabled={busy} aria-label="关闭维修工单" onClick={onClose}><X size={19} /></button>
     </header>
     <nav aria-label="工单视图">
-      <button type="button" aria-pressed={view === "orders"} disabled={busy} onClick={() => chooseView("orders")}>工单</button>
+      <button type="button" aria-pressed={view === "orders"} disabled={busy} onClick={() => chooseView("orders")}><ClipboardList size={16} />工单列表</button>
       {canDispatch && <button type="button" aria-pressed={view === "candidates"} disabled={busy}
-        onClick={() => chooseView("candidates")}>近 7 天重复报码</button>}
+        onClick={() => chooseView("candidates")}><BellRing size={16} />近 7 天重复报码</button>}
       {canScope && <button type="button" aria-pressed={view === "scope"} disabled={busy}
-        onClick={() => chooseView("scope")}>车辆授权</button>}
+        onClick={() => chooseView("scope")}><ShieldCheck size={16} />车辆授权</button>}
       <button type="button" disabled={busy} aria-label="刷新数据" onClick={() => { setError(""); refresh(value => value + 1); }}>
         <RefreshCw size={15} />
       </button>
@@ -195,21 +195,25 @@ export function RepairWorkOrderDesk({ permissions, alarmId, vehicles, onClose, o
           <label>工单状态<select value={state} disabled={busy} onChange={e => { setState(e.target.value); setPage(1); }}>
             <option value="">全部</option>{Object.entries(LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
-          {!orders.length && <p>暂无工单</p>}
-          {orders.map(order => <button key={order.id} type="button" aria-pressed={orderId === order.id}
+          {!orders.length && <p className="repair-empty-list">暂无工单</p>}
+          {orders.map(order => <button key={order.id} type="button" className="repair-list-item" aria-pressed={orderId === order.id}
             disabled={busy} onClick={() => chooseOrder(order.id)}>
-            <strong>{order.plate || order.vehicleId} · {order.code}</strong>
-            <span>{LABEL[order.state]} · {order.assignee || order.assigneeId}{order.simulated ? " · 模拟" : ""}</span>
+            <strong>{order.plate || order.vehicleId}</strong>
+            <span className="repair-list-meta">{order.code} · {order.assignee || order.assigneeId}</span>
+            <span className="repair-badges"><OrderStatus state={order.state} />{order.simulated && <span className="repair-badge">模拟</span>}</span>
           </button>)}
           {(page > 1 || hasMore) && <div className="repair-actions">
             <button type="button" disabled={busy || page <= 1} onClick={() => setPage(value => value - 1)}>上一页</button>
             <button type="button" disabled={busy || !hasMore} onClick={() => setPage(value => value + 1)}>下一页</button>
           </div>}
         </> : <>
-          {!candidates.length && <p>暂无符合范围的重复报码</p>}
-          {candidates.map(candidate => <button key={candidate.alarmId} type="button" aria-pressed={eventId === candidate.alarmId}
+          {!candidates.length && <p className="repair-empty-list">暂无符合范围的重复报码</p>}
+          {candidates.map(candidate => <button key={candidate.alarmId} type="button" className="repair-list-item" aria-pressed={eventId === candidate.alarmId}
             disabled={busy} onClick={() => chooseAlarm(candidate.alarmId)}>
-            <strong>{candidate.plate} · {candidate.code}</strong><span>{candidate.repetitions} 次{candidate.simulated ? " · 模拟" : ""}</span>
+            <strong>{candidate.plate || candidate.vehicleId}</strong>
+            <span className="repair-list-meta">{candidate.code} · {beijingTime(new Date(candidate.alarmAt))}</span>
+            <span className="repair-badges"><span className="repair-badge is-repeat">{candidate.repetitions} 次报码</span>
+              {candidate.simulated && <span className="repair-badge">模拟</span>}</span>
           </button>)}
         </>}
       </aside>
@@ -223,29 +227,45 @@ export function RepairWorkOrderDesk({ permissions, alarmId, vehicles, onClose, o
           }}>{SUBSYSTEM_OPTIONS.map(option => <option key={option.path} value={option.path}>{option.label}</option>)}</select></label>
           {evidence ? <>
             <EvidencePanel evidence={evidence} onAskAgent={onAskAgent} />
-            <div className="repair-fields">
-              <label>接单人完整账号<input value={account} maxLength={30} disabled={busy} onChange={e => setAccount(e.target.value)} /></label>
-              <label>核查或维修要求<textarea rows={2} maxLength={1750} value={note} disabled={busy} onChange={e => setNote(e.target.value)} /></label>
-            </div>
-            <label className="repair-check"><input type="checkbox" checked={reviewed}
-              disabled={busy || !evidence.samples.length || evidence.repetitions < 2}
-              onChange={e => setReviewed(e.target.checked)} />已核对报警证据</label>
-            <button className="primary" type="button" disabled={busy || !reviewed || !account.trim() || !note.trim()} onClick={dispatch}>派发工单</button>
+            <section className="repair-action-panel">
+              <h4>派发给维修人员</h4>
+              <div className="repair-fields">
+                <label>接单人完整账号<input value={account} maxLength={30} disabled={busy} onChange={e => setAccount(e.target.value)} /></label>
+                <label>核查或维修要求<textarea rows={2} maxLength={1750} value={note} disabled={busy} onChange={e => setNote(e.target.value)} /></label>
+              </div>
+              <label className="repair-check"><input type="checkbox" checked={reviewed}
+                disabled={busy || !evidence.samples.length || evidence.repetitions < 2}
+                onChange={e => setReviewed(e.target.checked)} />已核对报警证据</label>
+              <button className="primary" type="button" disabled={busy || !reviewed || !account.trim() || !note.trim()} onClick={dispatch}>派发工单</button>
+            </section>
           </> : !error && <p>正在读取报警证据…</p>}
         </> : view === "orders" && selected ? <>
-          <h3>{selected.plate || selected.vehicleId} · {selected.code}</h3>
-          <p>{LABEL[selected.state]} · 接单人 {selected.assignee || selected.assigneeId} · {selected.repetitions} 次报码</p>
+          <div className="repair-detail-heading">
+            <div><h3>{selected.plate || selected.vehicleId} · {selected.code}</h3>
+              <p>接单人 {selected.assignee || selected.assigneeId} · {selected.repetitions} 次报码</p></div>
+            <OrderStatus state={selected.state} />
+          </div>
+          <ol className="repair-stages" aria-label="工单进度">
+            {(Object.keys(LABEL) as State[]).map((step, index, stages) => {
+              const done = index < stages.indexOf(selected.state);
+              const Icon = done ? CheckIcon : index === 0 ? Wrench : index === 1 ? ClipboardList : ShieldCheck;
+              return <li key={step} className={done ? "is-done" : ""} aria-current={step === selected.state ? "step" : undefined}>
+                <Icon size={16} />{LABEL[step]}
+              </li>;
+            })}
+          </ol>
           {evidence ? <EvidencePanel evidence={evidence} onAskAgent={onAskAgent} /> :
             <button type="button" disabled={busy} onClick={() => void fetchOrderEvidence()}>查看报警证据</button>}
           {canReviewSelected && check && <section className="repair-observation">
-            <h4>维修后复查</h4>
+            <div className="repair-review-heading"><h4>维修后复查</h4>
+              <span className={`repair-badge ${check.canClose ? "is-closed" : "is-repeat"}`}>{check.canClose ? "可关闭" : "暂不能关闭"}</span></div>
             <p>同码复发 {check.recurrences} 次 · 有效采样 {check.observedSamples} 条</p>
-            <small>观测从 {beijingTime(new Date(check.observedFrom))} 开始。维修满 15 分钟后须有至少两条同类子系统采样。</small>
+            <small>观测从 {beijingTime(new Date(check.observedFrom))} 开始。维修满 15 分钟后，至少需要两个不同采集秒的同类子系统样本。</small>
             {!!check.recentAlarmIds.length && <ul>{check.recentAlarmIds.map(id => <li key={id}>
               <span>{id}</span>{onAskAgent && <button type="button" onClick={() => onAskAgent(`分析复查期间的报警事件 ID ${id}，给出证据和首要核查动作。`)}>分析复发报警</button>}
             </li>)}</ul>}
           </section>}
-          {((canRepair && detail?.assignedToMe && selected.state === "DISPATCHED") || canReviewSelected) && <>
+          {((canRepair && detail?.assignedToMe && selected.state === "DISPATCHED") || canReviewSelected) && <section className="repair-action-panel">
             <label>{selected.state === "DISPATCHED" ? "维修结果" : "复查说明"}
               <textarea rows={2} maxLength={1750} value={note} disabled={busy} onChange={e => setNote(e.target.value)} />
             </label>
@@ -260,16 +280,23 @@ export function RepairWorkOrderDesk({ permissions, alarmId, vehicles, onClose, o
                     void mutate(ROOT + "/" + selected.id + "/review", { expectedVersion: selected.version, close: false, conclusion: note })}>退回维修</button>
                 </>}
             </div>
-          </>}
+          </section>}
           <h4>处理记录</h4>
           <ol className="repair-audit">{detail?.history.map(item => <li key={item.version}>
             <strong>{ACTION[item.action] || item.action} · {item.actor}</strong>
             <small>{beijingTime(new Date(item.at))}</small><p>{item.note}</p>
           </li>)}</ol>
-        </> : <p>{selection ? "正在读取…" : "选择一项查看详情"}</p>}
+        </> : <div className="repair-empty">
+          <ClipboardList size={26} aria-hidden="true" />
+          <p>{selection ? "正在读取…" : view === "orders" ? "选择工单查看进度与处理记录" : "选择重复报码查看报警证据"}</p>
+        </div>}
       </article>
     </div>}
   </dialog>;
+}
+
+function OrderStatus({ state }: { state: State }) {
+  return <span className={`repair-badge is-${state.toLowerCase()}`}>{LABEL[state]}</span>;
 }
 
 function EvidencePanel({ evidence, onAskAgent }: { evidence: Evidence; onAskAgent?: Props["onAskAgent"] }) {
