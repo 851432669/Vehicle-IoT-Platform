@@ -52,7 +52,11 @@ export function viewerRequest(method: string, endpoint: string): boolean {
         "/system/user/profile",
         "/gbos2/monitor/habit",
         "/gbos2/media/archive",
+        "/gbos2/messages/contacts",
+        "/gbos2/messages/unread",
+        "/gbos2/messages/events",
       ].includes(endpoint) ||
+      /^\/gbos2\/messages\/(threads|shared-reports)\/[1-9]\d*$/.test(endpoint) ||
       /^\/gbos2\/(assets\/vehicles|media\/[^/]+|events|alarms)\/[^/]+$/.test(
         endpoint,
       )
@@ -69,6 +73,7 @@ export function viewerRequest(method: string, endpoint: string): boolean {
       "/gbos2/telemetry/can-archive/query",
       "/gbos2/reports/screen",
     ].includes(endpoint) ||
+      /^\/gbos2\/messages\/threads\/[1-9]\d*\/(text|read|shares)$/.test(endpoint) ||
       /^\/gbos2\/reports\/[^/]+\/query$/.test(endpoint) ||
       /^\/gbos2\/telemetry\/signals\/[^/]+\/query$/.test(endpoint) ||
       /^\/gbos2\/media\/(VIDEO|PHOTO)\/query$/.test(endpoint) ||
