@@ -62,7 +62,8 @@ public class RepairWorkOrderMapper {
                     SELECT 1 FROM sys_user_role ur JOIN sys_role r ON r.role_id=ur.role_id
                     JOIN sys_role_menu rm ON rm.role_id=r.role_id JOIN sys_menu m ON m.menu_id=rm.menu_id
                     WHERE ur.user_id=u.user_id AND r.tenant_id=u.tenant_id AND r.status='0' AND r.del_flag='0'
-                      AND m.status='0' AND m.perms='gbos2:workorder:repair'))
+                      AND m.status='0' AND m.perms IN ('gbos2:workorder:read','gbos2:workorder:repair')
+                    GROUP BY ur.user_id HAVING COUNT(DISTINCT m.perms)=2))
                 """, scope(who).addValue("account", account).addValue("technician", technician), Long.class)
                 .stream().findFirst().orElse(null);
     }

@@ -75,7 +75,7 @@ class RepairWorkOrderWorkflowTest {
                  (22,'a',10,'tech','0','0'),(33,'a',10,'review','0','0'),(44,'b',10,'other','0','0');
                 INSERT INTO sys_role VALUES(42,'a','0','0');
                 INSERT INTO sys_user_role VALUES(22,42);
-                INSERT INTO sys_role_menu VALUES(42,92000039);
+                INSERT INTO sys_role_menu VALUES(42,92000037),(42,92000039);
                 INSERT INTO gb2_vehicle VALUES('vehicle-a','a',10,'试点车'),('vehicle-x','a',10,'其他车'),
                  ('vehicle-a','b',10,'另租户车辆');
                 """);
@@ -153,6 +153,12 @@ class RepairWorkOrderWorkflowTest {
         assertEquals(List.of("CLOSED", "REPAIR_RECORDED", "DISPATCHED"),
                 closed.history().stream().map(item -> item.action()).toList());
         System.out.println("repair-workflow fixture latency (ms): " + times);
+    }
+
+    @Test
+    void assigneeNeedsReadAndRepairPermissions() {
+        jdbc.update("DELETE FROM sys_role_menu WHERE role_id=42 AND menu_id=92000037");
+        assertThrows(BusinessFault.class, () -> dispatch("tech", true));
     }
 
     @Test

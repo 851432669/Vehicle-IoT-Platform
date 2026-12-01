@@ -10,7 +10,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,15 +46,18 @@ public class SseEmitterManager {
      * @return 返回一个 SseEmitter 实例，客户端可以通过该实例接收 SSE 事件
      */
     public SseEmitter connect(Long userId, String token) {
-        return connect(userId, token, 86_400_000L);
+        return connect(userId, token, 86_400_000L, Integer.MAX_VALUE);
     }
 
-    public SseEmitter connect(Long userId, String token, long timeout) {
-        // 从 USER_TOKEN_EMITTERS 中获取或创建当前用户的 SseEmitter 映射表（ConcurrentHashMap）
-        // 每个用户可以有多个 SSE 连接，通过 token 进行区分
-        Map<String, SseEmitter> emitters = USER_TOKEN_EMITTERS.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
-
+    public SseEmitter connect(Long userId, String token, long timeout, int limit) {
+        Map<String, SseEmitter> emitters;
+        SseEmitter oldEmitter;
         SseEmitter emitter = new SseEmitter(timeout);
+        synchronized (USER_TOKEN_EMITTERS) {
+            emitters = USER_TOKEN_EMITTERS.computeIfAbsent(userId, k -> new ConcurrentHashMap<>());
+            if (emitters.size() >= limit && !emitters.containsKey(token)) return null;
+            oldEmitter = emitters.put(token, emitter);
+        }
         emitter.onCompletion(() -> emitters.remove(token, emitter));
         emitter.onTimeout(() -> {
             if (emitters.remove(token, emitter)) emitter.complete();
@@ -63,7 +65,6 @@ public class SseEmitterManager {
         emitter.onError(error -> {
             if (emitters.remove(token, emitter)) emitter.complete();
         });
-        SseEmitter oldEmitter = emitters.put(token, emitter);
         if (oldEmitter != null) oldEmitter.complete();
 
         try {
@@ -94,8 +95,6 @@ public class SseEmitterManager {
             } catch (Exception ignore) {
             }
             emitters.remove(token);
-        } else {
-            USER_TOKEN_EMITTERS.remove(userId);
         }
     }
 
@@ -134,7 +133,10 @@ public class SseEmitterManager {
         });
 
         // 循环结束后统一清理空用户，避免并发修改异常
-        toRemoveUsers.forEach(USER_TOKEN_EMITTERS::remove);
+        synchronized (USER_TOKEN_EMITTERS) {
+            toRemoveUsers.forEach(userId -> USER_TOKEN_EMITTERS.computeIfPresent(
+                userId, (id, emitters) -> emitters.isEmpty() ? null : emitters));
+        }
     }
 
     /**
@@ -161,14 +163,11 @@ public class SseEmitterManager {
                         .name("message")
                         .data(message));
                 } catch (Exception e) {
-                    SseEmitter remove = emitters.remove(entry.getKey());
-                    if (remove != null) {
-                        remove.complete();
+                    if (emitters.remove(entry.getKey(), entry.getValue())) {
+                        entry.getValue().complete();
                     }
                 }
             }
-        } else {
-            USER_TOKEN_EMITTERS.remove(userId);
         }
     }
 

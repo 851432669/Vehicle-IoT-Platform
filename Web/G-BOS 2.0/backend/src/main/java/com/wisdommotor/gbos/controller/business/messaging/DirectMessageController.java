@@ -95,7 +95,8 @@ public class DirectMessageController {
         var manager = events.getIfAvailable();
         if (manager == null) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         String key = StpUtil.getTokenValue() + ":messages:" + connection;
-        return ResponseEntity.ok().header("X-Accel-Buffering", "no")
-                .body(manager.connect(who.userId(), key, 25_000L));
+        var emitter = manager.connect(who.userId(), key, 25_000L, 8);
+        if (emitter == null) return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        return ResponseEntity.ok().header("X-Accel-Buffering", "no").body(emitter);
     }
 }
