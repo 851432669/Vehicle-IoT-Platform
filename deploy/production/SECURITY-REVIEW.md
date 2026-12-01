@@ -33,3 +33,8 @@
 2026-11-30 复核 0.6.1 候选版本。后端仅新增 `ReportController#vehicleProfile`（`POST /gbos2/reports/vehicle-profile/query`，受 `@SaCheckPermission("gbos2:report:read")` 保护，返回 `R<Map<String, Object>>` JSON）及相关聚合查询 `ReportService` / `AlarmEventMapper` / `TelemetryMapper`；后端依赖版本、SSE 实现与 MVC 视图配置均未变化，源码仍未引入 `XsltView`、通配视图映射或 SSE 视图片段。经用户确认沿用原两项限期评估（`2026-12-10T00:00:00Z` 到期），`approval.json` 绑定至后端树 `dbb795659b35df5a73bf06d9ae631ff027f147d0`。
 
 2026-11-30 复核 0.6.2 候选版本。后端仅优化 `TelemetryMapper#mileageTrend`（改用单趟区间读取并在应用侧按车分拣增量统计）及 `CanSecondPipeline#query`（并发预取 COS 秒级归档对象），未改动控制器路由、依赖版本、SSE 实现或 MVC 视图配置，源码仍未引入 `XsltView`、通配视图映射或 SSE 视图片段。经用户此前确认的同一两项限期评估继续沿用（`2026-12-10T00:00:00Z` 到期），`approval.json` 绑定至后端树 `ecde1f27a3daa1c395bcbf7b2209716e50cf1ffd`。
+
+### 2026-12-01 · G-BOS 0.8.0
+
+项目所有者批准将两项现有评估重新绑定至本次后端代码树，到期日仍为 2026-12-10（UTC）。
+工单与消息业务接口返回 JSON。新增消息 SSE 通道发送固定的刷新提示及连接注释，源码中未使用 Spring 视图片段渲染或 XsltView。
