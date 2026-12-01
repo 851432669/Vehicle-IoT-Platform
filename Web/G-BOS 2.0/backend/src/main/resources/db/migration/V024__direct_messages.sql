@@ -1,7 +1,7 @@
 -- 同组织的点对点消息。会话记录由 MySQL 保存，Redis 只通知客户端刷新。
 CREATE TABLE IF NOT EXISTS gb2_direct_message (
   id BIGINT NOT NULL AUTO_INCREMENT,
-  tenant_id VARCHAR(20) NOT NULL,
+  tenant_id VARCHAR(20) /*!40100 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */ NOT NULL,
   dept_id BIGINT NOT NULL,
   sender_id BIGINT NOT NULL,
   recipient_id BIGINT NOT NULL,
