@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, BellRing, Check as CheckIcon, ClipboardList, RefreshCw, ShieldCheck, Wrench, X } from "lucide-react";
+import { ArrowLeft, Check as CheckIcon, ClipboardList, RefreshCw, ShieldCheck, Wrench, X } from "lucide-react";
 import { canWorkOrder } from "@/lib/work-order-policy";
 import { api } from "./business-api";
 import { SUBSYSTEM_OPTIONS } from "./subsystem-analyzer";
@@ -155,19 +155,24 @@ export function RepairWorkOrderDesk({ permissions, alarmId, vehicles, onClose, o
     }
   }
 
+  function close() {
+    dialog.current?.close();
+    onClose();
+  }
+
   const selection = view === "candidates" ? eventId : orderId;
-  return <dialog ref={dialog} className="repair-desk" aria-labelledby="repair-title"
-    onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+  return <dialog ref={dialog} className="gbos-work-dialog repair-desk" aria-labelledby="repair-title"
+    onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
     <header>
-      <h2 id="repair-title"><span className="repair-title-icon"><ClipboardList size={21} /></span>维修工单</h2>
-      <button type="button" disabled={busy} aria-label="关闭维修工单" onClick={onClose}><X size={19} /></button>
+      <h2 id="repair-title">维修工单</h2>
+      <button type="button" className="workspace-dialog-dismiss" disabled={busy} aria-label="关闭维修工单" onClick={close}><X size={17} /></button>
     </header>
     <nav aria-label="工单视图">
-      <button type="button" aria-pressed={view === "orders"} disabled={busy} onClick={() => chooseView("orders")}><ClipboardList size={16} />工单列表</button>
+      <button type="button" aria-pressed={view === "orders"} disabled={busy} onClick={() => chooseView("orders")}>工单列表</button>
       {canDispatch && <button type="button" aria-pressed={view === "candidates"} disabled={busy}
-        onClick={() => chooseView("candidates")}><BellRing size={16} />近 7 天重复报码</button>}
+        onClick={() => chooseView("candidates")}>近 7 天重复报码</button>}
       {canScope && <button type="button" aria-pressed={view === "scope"} disabled={busy}
-        onClick={() => chooseView("scope")}><ShieldCheck size={16} />车辆授权</button>}
+        onClick={() => chooseView("scope")}>车辆授权</button>}
       <button type="button" disabled={busy} aria-label="刷新数据" onClick={() => { setError(""); refresh(value => value + 1); }}>
         <RefreshCw size={15} />
       </button>
