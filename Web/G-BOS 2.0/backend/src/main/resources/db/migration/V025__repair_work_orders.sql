@@ -1,14 +1,20 @@
 -- 工单数据和逐车授权。权限目录登记后，按岗位显式分配给角色。
 CREATE TABLE IF NOT EXISTS gb2_repair_vehicle_access (
-  tenant_id VARCHAR(20) NOT NULL, dept_id BIGINT NOT NULL, user_id BIGINT NOT NULL,
-  vehicle_id VARCHAR(64) NOT NULL, granted_by BIGINT NOT NULL,
+  tenant_id VARCHAR(20) /*!40100 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */ NOT NULL,
+  dept_id BIGINT NOT NULL, user_id BIGINT NOT NULL,
+  vehicle_id VARCHAR(64) /*!40100 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */ NOT NULL,
+  granted_by BIGINT NOT NULL,
   granted_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (tenant_id,dept_id,user_id,vehicle_id)
 );
 
 CREATE TABLE IF NOT EXISTS gb2_repair_work_order (
-  id CHAR(36) NOT NULL, tenant_id VARCHAR(20) NOT NULL, dept_id BIGINT NOT NULL,
-  alarm_id VARCHAR(64) NOT NULL, vehicle_id VARCHAR(64) NOT NULL, fault_code VARCHAR(64) NOT NULL,
+  id CHAR(36) NOT NULL,
+  tenant_id VARCHAR(20) /*!40100 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */ NOT NULL,
+  dept_id BIGINT NOT NULL,
+  alarm_id VARCHAR(64) /*!40100 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */ NOT NULL,
+  vehicle_id VARCHAR(64) /*!40100 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */ NOT NULL,
+  fault_code VARCHAR(64) /*!40100 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */ NOT NULL,
   simulated TINYINT NOT NULL, subsystem VARCHAR(64) NOT NULL, alarm_at DATETIME(3) NOT NULL,
   repeat_count BIGINT NOT NULL, evidence_count INT NOT NULL,
   assignee_id BIGINT NOT NULL, opened_by BIGINT NOT NULL, status VARCHAR(24) NOT NULL,
