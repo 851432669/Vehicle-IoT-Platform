@@ -473,6 +473,7 @@ export function AiAssistantDrawer({
   // 自带模型 API 配置状态
   const [llmConfig, setLlmConfig] = useState<MaskedLlmConfig | null>(null);
   const [presets, setPresets] = useState<PresetItem[]>([]);
+  const [localOllamaAvailable, setLocalOllamaAvailable] = useState(true);
   const [configEditable, setConfigEditable] = useState(false);
   const [cfgProvider, setCfgProvider] = useState("custom");
   const [cfgBaseUrl, setCfgBaseUrl] = useState("");
@@ -517,12 +518,14 @@ export function AiAssistantDrawer({
     }
     if (cfgRes?.ok && !signal?.aborted) {
       const payload = (await cfgRes.json()) as {
-        data?: { config: MaskedLlmConfig; presets: PresetItem[]; editable: boolean };
+        data?: { config: MaskedLlmConfig; presets: PresetItem[]; editable: boolean; localOllamaAvailable?: boolean };
       };
       if (payload?.data) {
         const cfg = payload.data.config;
+        const hasLocalOllama = payload.data.localOllamaAvailable !== false;
         setLlmConfig(cfg);
         setPresets(payload.data.presets || []);
+        setLocalOllamaAvailable(hasLocalOllama);
         setConfigEditable(Boolean(payload.data.editable));
         setCfgHybridEnabled(Boolean(cfg.hybridEnabled));
         setCfgLocalUrl(cfg.localTierUrl || "http://127.0.0.1:11434/v1");
@@ -543,6 +546,7 @@ export function AiAssistantDrawer({
         }
         // 打开抽屉时若使用本地 Ollama 或开启端云路由，后台静默预热显存
         if (
+          hasLocalOllama &&
           cfg.configured &&
           (cfg.hybridEnabled || /127\.0\.0\.1:11434|localhost:11434/i.test(cfg.baseUrl || ""))
         ) {
@@ -794,9 +798,9 @@ export function AiAssistantDrawer({
           model: cfgModel,
           fastModel: cfgFastModel,
           apiKey: cfgApiKey || undefined,
-          hybridEnabled: cfgHybridEnabled,
-          localTierUrl: cfgLocalUrl,
-          localTierModel: cfgLocalModel,
+          hybridEnabled: localOllamaAvailable ? cfgHybridEnabled : false,
+          localTierUrl: action === "warmup" && !cfgHybridEnabled ? cfgBaseUrl : cfgLocalUrl,
+          localTierModel: action === "warmup" && !cfgHybridEnabled ? cfgModel : cfgLocalModel,
         }),
       });
       const payload = (await res.json()) as {
@@ -1220,9 +1224,11 @@ export function AiAssistantDrawer({
               </small>
             </div>
 
-            {presets.length > 0 && (
+            {presets.filter(p => localOllamaAvailable || p.id !== "ollama").length > 0 && (
               <div className="ai-llm-presets">
-                {presets.map(p => (
+                {presets
+                  .filter(p => localOllamaAvailable || p.id !== "ollama")
+                  .map(p => (
                   <button
                     key={p.id}
                     type="button"
@@ -1344,33 +1350,41 @@ export function AiAssistantDrawer({
 
             {!/127\.0\.0\.1:11434|localhost:11434/i.test(cfgBaseUrl) && (
               <div className="ai-hybrid-row">
-                <label className="ai-hybrid-toggle">
-                  <input
-                    type="checkbox"
-                    checked={cfgHybridEnabled}
-                    onChange={e => setCfgHybridEnabled(e.target.checked)}
-                    disabled={!configEditable || cfgBusy}
-                  />
-                  <span>端云协同混合路由：简单查车/维保走本机 Ollama GPU，复杂冻结帧与报告自动交由云端</span>
-                </label>
-                {cfgHybridEnabled && (
-                  <div className="ai-hybrid-inputs">
-                    <input
-                      value={cfgLocalUrl}
-                      onChange={e => setCfgLocalUrl(e.target.value)}
-                      disabled={!configEditable || cfgBusy}
-                      placeholder="http://127.0.0.1:11434/v1"
-                    />
-                    <input
-                      value={cfgLocalModel}
-                      onChange={e => setCfgLocalModel(e.target.value)}
-                      disabled={!configEditable || cfgBusy}
-                      placeholder="qwen2.5:3b"
-                    />
-                    <button type="button" onClick={() => void handleConfigAction("warmup")} disabled={cfgBusy}>
-                      预热显存
-                    </button>
-                  </div>
+                {localOllamaAvailable ? (
+                  <>
+                    <label className="ai-hybrid-toggle">
+                      <input
+                        type="checkbox"
+                        checked={cfgHybridEnabled}
+                        onChange={e => setCfgHybridEnabled(e.target.checked)}
+                        disabled={!configEditable || cfgBusy}
+                      />
+                      <span>端云协同混合路由：简单查车/维保走本机 Ollama GPU，复杂冻结帧与报告自动交由云端</span>
+                    </label>
+                    {cfgHybridEnabled && (
+                      <div className="ai-hybrid-inputs">
+                        <input
+                          value={cfgLocalUrl}
+                          onChange={e => setCfgLocalUrl(e.target.value)}
+                          disabled={!configEditable || cfgBusy}
+                          placeholder="http://127.0.0.1:11434/v1"
+                        />
+                        <input
+                          value={cfgLocalModel}
+                          onChange={e => setCfgLocalModel(e.target.value)}
+                          disabled={!configEditable || cfgBusy}
+                          placeholder="qwen2.5:3b"
+                        />
+                        <button type="button" onClick={() => void handleConfigAction("warmup")} disabled={cfgBusy}>
+                          预热显存
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <small>
+                    当前为云端部署，服务端无法直接访问本机 127.0.0.1:11434 的 Ollama；如需端云协同或本机 GPU 预热，请使用本地工作台。
+                  </small>
                 )}
               </div>
             )}
