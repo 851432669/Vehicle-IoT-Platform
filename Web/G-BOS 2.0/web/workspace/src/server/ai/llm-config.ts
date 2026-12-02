@@ -106,6 +106,63 @@ function parseBaseUrl(raw: string): string | null {
   }
 }
 
+function normalizeLoopbackUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const host = stripHostBrackets(parsed.hostname);
+    if (!["127.0.0.1", "localhost", "::1"].includes(host)) return null;
+    parsed.hostname = "127.0.0.1";
+    return parsed.href.replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
+let networkDefaultsConfigured = false;
+
+function ensureOutboundNetworkDefaults(): void {
+  if (networkDefaultsConfigured) return;
+  networkDefaultsConfigured = true;
+  // 跨地域直连网关（如北京百炼 280–340ms）且容器无 IPv6 路由时，Node 默认 250ms Happy Eyeballs 探测会超时并报错 fetch failed。
+  if (typeof dns.setDefaultResultOrder === "function") {
+    dns.setDefaultResultOrder("ipv4first");
+  }
+  if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === "function") {
+    const current =
+      typeof net.getDefaultAutoSelectFamilyAttemptTimeout === "function"
+        ? net.getDefaultAutoSelectFamilyAttemptTimeout()
+        : 0;
+    if (!current || current < 3_000) {
+      net.setDefaultAutoSelectFamilyAttemptTimeout(3_000);
+    }
+  }
+}
+
+function formatNetworkError(err: unknown, fallback: string): string {
+  if (!(err instanceof Error)) return fallback;
+  const cause = (err as Error & { cause?: unknown }).cause;
+  const detailParts: string[] = [];
+  if (cause instanceof Error) {
+    const aggErrors = (cause as Error & { errors?: unknown[] }).errors;
+    if (Array.isArray(aggErrors) && aggErrors.length > 0) {
+      for (const item of aggErrors.slice(0, 2)) {
+        if (item instanceof Error) {
+          const rec = item as Error & { code?: string; address?: string; port?: number };
+          const target = rec.address ? `${rec.address}${rec.port ? `:${rec.port}` : ""}` : "";
+          detailParts.push([rec.code, target || rec.message].filter(Boolean).join(" "));
+        }
+      }
+    } else {
+      const rec = cause as Error & { code?: string; address?: string; port?: number };
+      const target = rec.address ? `${rec.address}${rec.port ? `:${rec.port}` : ""}` : "";
+      const text = [rec.code, target || rec.message].filter(Boolean).join(" ");
+      if (text) detailParts.push(text);
+    }
+  }
+  const suffix = detailParts.filter(Boolean).join("; ");
+  return suffix && !err.message.includes(suffix) ? `${err.message} (${suffix})` : err.message;
+}
+
 function localOllamaUrl(): string | null {
   const configured = process.env.GBOS2_AI_OLLAMA_URL;
   return configured
@@ -113,9 +170,19 @@ function localOllamaUrl(): string | null {
     : process.env.NODE_ENV === "production" ? null : "http://127.0.0.1:11434/v1";
 }
 
+/** 判断当前部署环境是否启用了服务端可达的本机 Ollama。 */
+export function isLocalOllamaEnabled(): boolean {
+  return localOllamaUrl() !== null;
+}
+
 export function isLocalOllamaUrl(url: string): boolean {
   const base = parseBaseUrl(url);
-  return base !== null && base === localOllamaUrl();
+  const configured = localOllamaUrl();
+  if (!base || !configured) return false;
+  if (base === configured) return true;
+  const normBase = normalizeLoopbackUrl(base);
+  const normConfigured = normalizeLoopbackUrl(configured);
+  return Boolean(normBase && normConfigured && normBase === normConfigured);
 }
 
 function stripHostBrackets(hostname: string): string {
@@ -258,6 +325,7 @@ export async function modelFetch(baseUrl: string, endpoint: string, options: Req
   if (!isLocalOllamaUrl(base) && !isExplicitlyApprovedBaseUrl(base)) {
     await assertPublicDnsResolution(new URL(base).hostname);
   }
+  ensureOutboundNetworkDefaults();
   const root = endpoint === "/api/tags" || endpoint === "/api/chat" ? base.replace(/\/v1$/i, "") : base;
   return fetch(root + endpoint, { ...options, redirect: "error" });
 }
@@ -541,7 +609,7 @@ export async function testLlmConnection(
       ok: false,
       latencyMs: Date.now() - started,
       model,
-      error: err instanceof Error ? err.message : "连接超时或网络不可达",
+      error: formatNetworkError(err, "连接超时或网络不可达"),
     };
   }
 }
@@ -578,8 +646,11 @@ export async function warmupLocalOllama(
 ): Promise<{ ok: boolean; model: string; loadMs: number; error?: string }> {
   const targetModel = (model || "qwen2.5:3b").trim();
   const localBase = localOllamaUrl();
-  if (!localBase || (baseUrl && !isLocalOllamaUrl(baseUrl))) {
-    return { ok: false, model: targetModel, loadMs: 0, error: "当前部署未配置该 Ollama 服务" };
+  if (!localBase) {
+    return { ok: false, model: targetModel, loadMs: 0, error: "当前云端部署未启用服务端本机 Ollama，请使用本地工作台（127.0.0.1:5175）" };
+  }
+  if (baseUrl && !isLocalOllamaUrl(baseUrl)) {
+    return { ok: false, model: targetModel, loadMs: 0, error: "当前部署仅允许预热本机 Ollama（127.0.0.1:11434）" };
   }
   const started = Date.now();
   try {
@@ -600,11 +671,13 @@ export async function warmupLocalOllama(
     }
     return { ok: true, model: targetModel, loadMs: Date.now() - started };
   } catch (err) {
+    const detail = formatNetworkError(err, "预热失败");
+    const isUnreachable = /ECONNREFUSED|fetch failed|ETIMEDOUT/i.test(detail);
     return {
       ok: false,
       model: targetModel,
       loadMs: Date.now() - started,
-      error: err instanceof Error ? err.message : "预热失败",
+      error: isUnreachable ? `${detail}；请确认本机已运行 ollama serve 并拉取模型 ${targetModel}` : detail,
     };
   }
 }
