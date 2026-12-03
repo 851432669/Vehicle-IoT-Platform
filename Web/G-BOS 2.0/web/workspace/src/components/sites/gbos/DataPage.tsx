@@ -6,7 +6,7 @@ import { displayTimestamp } from "./beijing-time";
 import { MotionButton } from "./MotionButton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, featureEndpoint, queryPage, exportAll, useBackendMode, type BusinessPage } from "./business-api";
-import { ChevronDown, ChevronLeft, ChevronRight, Settings, Maximize, Plus, Minus, Upload, Pencil } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Settings, Maximize, Minimize, Plus, Minus, Upload, Pencil } from "lucide-react";
 import { csvDownload, type Column, type DemoRow, type FilterField } from "./data";
 import { Waiting } from "./Waiting";
 import { GbosSelect, type SelectChoice } from "./GbosSelect";
@@ -19,14 +19,14 @@ export type PageAction = { label: string; primary?: boolean; danger?: boolean; d
 export type DataPageProps = {
   title: string; filters?: FilterField[]; columns: Column[]; rows: DemoRow[];
   notify: (message: string) => void; actions?: PageAction[]; children?: ReactNode; note?: string;
-  emptyText?: string; pageSize?: number; exportName?: string;
+  emptyText?: string; pageSize?: number; exportName?: string; protectCsvFormulas?: boolean;
   selected?: string[]; onSelectionChange?: (ids: string[]) => void;
   renderCell?: (row: DemoRow, column: Column) => ReactNode;
   collapsedCount?: number;
   onRowsLoaded?: (rows: DemoRow[]) => void;
   cascadeFields?: string[];
 };
-export function DataPage({ title, filters = [], columns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded, cascadeFields }: DataPageProps) {
+export function DataPage({ title, filters = [], columns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, protectCsvFormulas, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded, cascadeFields }: DataPageProps) {
   useLocale();
   const backend = useBackendMode();
   const endpoint = featureEndpoint(title);
@@ -60,6 +60,21 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   const [picker, setPicker] = useState(false);
   const [full, setFull] = useState(false);
   const card = useRef<HTMLElement>(null);
+  const fullButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  function closeFull() { setPicker(false); setFull(false); }
+  useEffect(() => {
+    if (restoreFocus.current) fullButton.current?.focus();
+    if (!full) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setPicker(false);
+      setFull(false);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  },[full]);
   const shown = useMemo(() => columns.filter(column => !hidden.includes(column.key)), [columns, hidden]);
   const queryKey=JSON.stringify([endpoint,page,limit,applied,revision]);
   const loaded = useRef(onRowsLoaded);
@@ -129,30 +144,22 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
     try {
       const result = backend && endpoint ? await exportAll(endpoint, applied) : filtered;
       const projected = result.map(row => ({ ...row, ...Object.fromEntries(shown.map(column => [column.key, displayTimestamp(row[column.key] ?? row[column.label] ?? "")])) }));
-      csvDownload(exportName || title + ".csv", shown.filter(c => c.label !== "操作"), projected); notify("已导出当前筛选结果");
+      csvDownload(exportName || title + ".csv", shown.filter(c => c.label !== "操作"), projected, protectCsvFormulas); notify("已导出当前筛选结果");
     } catch (failure) { notify(failure instanceof Error ? failure.message : "导出失败"); }
   }
   const actionIcon = (label: string) => label.includes("新增") ? <Plus size={13}/> : label.includes("删除") ? <Minus size={13}/> : label.includes("导入") ? <Upload size={13}/> : label.includes("修改") || label.includes("编辑") ? <Pencil size={13}/> : null;
-  return <main className="data-page">
-    {backend && error && <p className="form-error" role="alert">{tr(error)}</p>}
-    {!!filters.length && <form className="data-filters" onSubmit={event => { event.preventDefault(); query(); }}>
-      {visibleFilters.map(field => <label className={"data-field"+(field.kind==="check"?" data-field-check":"")} key={field.label}>{field.kind!=="check"&&<span>{tr(field.label)}</span>}
-        {field.kind === "range" && <GbosDateRange label={field.label} from={values[field.label+":from"] || ""} to={values[field.label+":to"] || ""} onChange={(from,to)=>setValues(old=>({...old,[field.label+":from"]:from,[field.label+":to"]:to}))}/>}
-        {field.kind === "select" && <GbosSelect label={field.label} value={values[field.label] || ""} options={choices[field.label]||field.options.filter(Boolean)} disabled={backend&&(cascadeFields?.indexOf(field.label)??-1)>0&&choiceKey!==cascadeKey} onChange={value=>setValue(field.label,value)}/>}
-        {field.kind === "input" && <input aria-label={tr(field.label)} placeholder={tr(field.placeholder || "请输入")} value={values[field.label] || ""} onChange={e=>setValue(field.label,e.target.value)}/>}
-        {field.kind === "check" && <span className="data-check"><input type="checkbox" aria-label={tr(field.label)} checked={values[field.label] === "true"} onChange={e=>setValue(field.label,String(e.target.checked))}/>{tr(field.text)}</span>}
-      </label>)}
-      <div className="filter-buttons"><MotionButton kind="query" className="primary"/><MotionButton kind="reset" onClick={reset}/>{filters.length > collapsedCount && <button type="button" className="expand-filters" aria-expanded={more} onClick={()=>setMore(!more)}>{tr(more ? "收起" : "展开")}<ChevronDown size={12}/></button>}</div>
-    </form>}
-    {backend ? (children || Object.keys(remote.summary || {}).length > 0) && <BusinessCharts summary={remote.summary || {}} /> : children}
-    <section ref={card} className={"data-card table-card" + (full ? " table-fullscreen" : "")} aria-label={tr(title)} aria-busy={Boolean(backend && endpoint && loadedKey !== queryKey)}>
+  const tableCard = <section ref={card} className={"data-card table-card" + (full ? " table-fullscreen" : "")} aria-label={tr(title)} aria-busy={Boolean(backend && endpoint && loadedKey !== queryKey)}>
       <div className="data-card-head table-toolbar">
         <div className="data-actions">
           {(actions || []).filter(a=>a.label !== "导出").map(action=><button type="button" key={action.label} disabled={action.disabled} className={"action-" + (action.label.includes("新增") ? "add" : action.label.includes("删除") ? "delete" : action.label.includes("导入") ? "import" : action.primary ? "primary" : "default")} onClick={()=>action.onClick ? action.onClick() : notify("此操作需要连接业务接口，当前尚未配置")}>{tr(actionIcon(action.label))}{tr(action.label)}</button>)}
           <MotionButton kind="export" className="action-export" onClick={exportRows}/>
         </div>
         <div className="spacer"/>
-        <div className="table-tools"><button type="button" title={tr(full ? "退出全屏" : "表格全屏")} aria-label={tr("表格全屏")} onClick={()=>setFull(!full)}><Maximize size={16}/></button><button type="button" title={tr("显隐数据项")} aria-label={tr("显隐数据项")} aria-expanded={picker} onClick={()=>setPicker(!picker)}><Settings size={16}/></button>
+        <div className="table-tools"><button ref={fullButton} type="button" title={tr(full ? "恢复表格" : "表格全屏")} aria-label={tr(full ? "恢复表格" : "表格全屏")} className={full ? "table-fullscreen-exit" : undefined} onClick={()=>{
+          restoreFocus.current = true;
+          if (full) closeFull();
+          else { setPicker(false); setFull(true); }
+        }}>{full ? <><Minimize size={16}/>{tr("恢复")}</> : <Maximize size={16}/>}</button><button type="button" title={tr("显隐数据项")} aria-label={tr("显隐数据项")} aria-expanded={picker} onClick={()=>setPicker(!picker)}><Settings size={16}/></button>
           {picker && <div className="data-column-picker"><button type="button" onClick={()=>setHidden([])}>{tr("显示全部")}</button><button type="button" onClick={()=>setPicker(false)}>{tr("关闭")}</button>{columns.map(column=><label key={column.key}><input type="checkbox" checked={!hidden.includes(column.key)} disabled={shown.length === 1 && !hidden.includes(column.key)} onChange={event=>setHidden(old=>event.target.checked ? old.filter(key=>key!==column.key) : [...old,column.key])}/>{tr(column.label)}</label>)}</div>}
         </div>
       </div>
@@ -168,7 +175,20 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
         {Array.from({length:Math.min(pageCount,7)},(_,i)=> Math.max(1,Math.min(activePage-3,pageCount-6))+i).map(n=><button type="button" key={n} className={activePage===n?"active":""} onClick={()=>setPage(n)}>{tr(n)}</button>)}
         <button type="button" aria-label={tr("下一页")} disabled={activePage>=pageCount} onClick={()=>setPage(activePage+1)}><ChevronRight size={14}/></button><span>{tr("前往")}</span><input key={activePage} aria-label={tr("跳转页码")} type="number" min="1" max={pageCount} defaultValue={activePage} onBlur={e=>setPage(Math.max(1,Math.min(pageCount,Number(e.target.value)||1)))} onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur();}}/><span>{tr("页")}</span>
       </div>
-    </section>
+    </section>;
+  return <main className="data-page">
+    {backend && error && <p className="form-error" role="alert">{tr(error)}</p>}
+    {!full && !!filters.length && <form className="data-filters" onSubmit={event => { event.preventDefault(); query(); }}>
+      {visibleFilters.map(field => <label className={"data-field"+(field.kind==="check"?" data-field-check":"")} key={field.label}>{field.kind!=="check"&&<span>{tr(field.label)}</span>}
+        {field.kind === "range" && <GbosDateRange label={field.label} from={values[field.label+":from"] || ""} to={values[field.label+":to"] || ""} onChange={(from,to)=>setValues(old=>({...old,[field.label+":from"]:from,[field.label+":to"]:to}))}/>}
+        {field.kind === "select" && <GbosSelect label={field.label} value={values[field.label] || ""} options={choices[field.label]||field.options.filter(Boolean)} disabled={backend&&(cascadeFields?.indexOf(field.label)??-1)>0&&choiceKey!==cascadeKey} onChange={value=>setValue(field.label,value)}/>}
+        {field.kind === "input" && <input aria-label={tr(field.label)} placeholder={tr(field.placeholder || "请输入")} value={values[field.label] || ""} onChange={e=>setValue(field.label,e.target.value)}/>}
+        {field.kind === "check" && <span className="data-check"><input type="checkbox" aria-label={tr(field.label)} checked={values[field.label] === "true"} onChange={e=>setValue(field.label,String(e.target.checked))}/>{tr(field.text)}</span>}
+      </label>)}
+      <div className="filter-buttons"><MotionButton kind="query" className="primary"/><MotionButton kind="reset" onClick={reset}/>{filters.length > collapsedCount && <button type="button" className="expand-filters" aria-expanded={more} onClick={()=>setMore(!more)}>{tr(more ? "收起" : "展开")}<ChevronDown size={12}/></button>}</div>
+    </form>}
+    {!full && (backend ? (children || Object.keys(remote.summary || {}).length > 0) && <BusinessCharts summary={remote.summary || {}} /> : children)}
+    {tableCard}
   </main>;
 }
 export { StatCards, BarChart, DonutChart } from "./Charts";

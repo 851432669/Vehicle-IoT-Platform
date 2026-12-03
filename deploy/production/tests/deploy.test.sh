@@ -17,7 +17,9 @@ cat > "$TEMP/bin/docker" <<'SH'
 printf '%s\n' "$*" >> "$MOCK_LOG"
 if [[ $* == *'mysql -uroot -N '* ]]; then
   sql=$(cat)
-  if [[ $sql == *gb2_repair_work_order* ]]; then
+  if [[ $sql == *gb2_flash_record* ]]; then
+    printf '%s\n' "${DESKTOP_SCHEMA_READY:-4}"
+  elif [[ $sql == *gb2_repair_work_order* ]]; then
     printf '%s\n' "${REPAIR_SCHEMA_READY:-3}"
   elif [[ $sql == *gb2_can_frame* ]]; then
     printf '%s\n' "${CAN_SCHEMA_READY:-2}"
@@ -49,6 +51,7 @@ SECOND=$(make_release b)
 if CAN_SCHEMA_READY=1 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V018 rejection' >&2; exit 1; fi
 if REPAIR_SCHEMA_READY=2 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V025 rejection' >&2; exit 1; fi
 if MESSAGE_SCHEMA_READY=0 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V024 rejection' >&2; exit 1; fi
+if DESKTOP_SCHEMA_READY=3 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V026 to V028 rejection' >&2; exit 1; fi
 [[ ! -e "$ROOT/current" ]]
 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"
 [[ $(basename "$(readlink -f "$ROOT/current")") == "$FIRST" ]]

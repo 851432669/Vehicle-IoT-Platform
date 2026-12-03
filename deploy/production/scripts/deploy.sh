@@ -45,6 +45,14 @@ SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
 SQL
 )
 [[ $REPAIR_SCHEMA_READY == 3 ]] || { echo 'Review and apply V025 before deployment' >&2; exit 1; }
+DESKTOP_SCHEMA_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
+  'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -N "$MYSQL_DATABASE"' <<'SQL'
+SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
+  AND table_type='BASE TABLE'
+  AND table_name IN ('gb2_flash_record','gb2_account_application','gb2_support_ticket','gb2_support_reply');
+SQL
+)
+[[ $DESKTOP_SCHEMA_READY == 4 ]] || { echo 'Review and apply V026 to V028 before deployment' >&2; exit 1; }
 # 在改变应用前完成拉取；拉取失败时原服务保持运行。
 compose_at "$RELEASE" pull backend web
 if [[ -n $PREVIOUS && $PREVIOUS != "$RELEASE" ]]; then
