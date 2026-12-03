@@ -33,6 +33,7 @@ import "./repair-work-orders.css";
 
 /** 业务页面按入口分块加载，监控首屏不下载回放、报表和管理表单。 */
 const RepairWorkOrderDesk = dynamic(() => import("./RepairWorkOrderDesk").then(module => module.RepairWorkOrderDesk), { loading: () => <Waiting/> });
+const FlashRecordsPage = dynamic(() => import("./FlashRecordsPage").then(module => module.FlashRecordsPage), { loading: () => <Waiting/> });
 const AiAssistantDrawer = dynamic(() => import("./AiAssistantDrawer").then(module => module.AiAssistantDrawer), { loading: () => <Waiting/> });
 const VehicleVisualReportModal = dynamic(() => import("./VehicleVisualReportModal").then(module => module.VehicleVisualReportModal), { loading: () => <Waiting/> });
 const PhotoHistoryPage = dynamic(() => import("./MediaPages").then(module => module.PhotoHistoryPage), { loading: () => <Waiting/> });
@@ -73,6 +74,8 @@ const BackendAlarm = dynamic(() => import("./BackendAlarm").then(module => modul
 const Overview = dynamic(() => import("./Overview").then(module => module.Overview), { loading: () => <Waiting/> });
 const GlobeScreen = dynamic(() => import("./GlobeScreen").then(module => module.GlobeScreen), { loading: () => <Waiting/> });
 const AccountPage = dynamic(() => import("./AccountPage").then(module => module.AccountPage), { loading: () => <Waiting/> });
+const AccountApplicationsPage = dynamic(() => import("./AccountApplicationsPage").then(module => module.AccountApplicationsPage), { loading: () => <Waiting/> });
+const SupportTicketDesk = dynamic(() => import("./SupportTicketDesk").then(module => module.SupportTicketDesk), { loading: () => <Waiting/> });
 
 const DbcQueryPage = dynamic(() => import("./DbcPages").then(module => module.DbcQueryPage), { loading: () => <Waiting/> });
 
@@ -236,7 +239,11 @@ export function GbosApp() {
 
   useEffect(() => {
     const sync = () => {
-      const next = location.hash.slice(1).split("?")[0] || "/index";
+      let next = location.hash.slice(1).split("?")[0] || "/index";
+      if (next === "/manageCenter/flash-records") {
+        next = "/permission/flash-records";
+        history.replaceState(history.state, "", "#" + next);
+      }
       setRoute(next);
       if (next !== "/login") setOpened(old => old.some(tab => tab.path === next) ? old : [...old, { path: next, title: routeTitles[next] || "未知页面" }]);
     };
@@ -386,6 +393,8 @@ function renderRoute(
     case "/statement/vehicle/statement_menu_driving_behavior_rating": return <DrivingScorePage notify={notify} />;
     case "/manageCenter/vehicles": return <VehicleManagePage notify={notify} />;
     case "/manageCenter/terminal": return <TerminalManagePage notify={notify} />;
+    case "/permission/flash-records": return <FlashRecordsPage notify={notify} />;
+    case "/permission/support-tickets": return <SupportTicketDesk notify={notify} />;
     case "/manageCenter/emp": return <EmpManagePage notify={notify} />;
     case "/manageCenter/fence": return <FencePage notify={notify} />;
     case "/manageCenter/ruleManage/vehicle": return <VehicleSettingPage notify={notify} />;
@@ -399,6 +408,7 @@ function renderRoute(
     case "/manageCenter/dbc/dbcLog/VerLog": return <VerLogPage notify={notify} />;
     case "/manageCenter/dbc/deviceFileManage": return <CanUploadPage notify={notify} />;
     case "/permission/user": return <AccountPage notify={notify} />;
+    case "/permission/user/applications": return <AccountApplicationsPage notify={notify} />;
     case "/info/profile": return <ProfilePage notify={notify} />;
     case "/info/habit": return <HabitPage notify={notify} />;
     default:

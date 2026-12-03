@@ -122,6 +122,7 @@ export function AccountPage({ notify }: { notify: (message: string) => void }) {
           { kind: "select", label: "状态", options: ["正常", "停用"] },
         ]}
         actions={[
+          { label: "账号申请", onClick: () => { location.hash = "/permission/user/applications"; } },
           {
             label: "新增账号",
             disabled: opening,

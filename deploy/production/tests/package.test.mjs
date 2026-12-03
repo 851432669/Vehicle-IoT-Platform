@@ -23,6 +23,15 @@ test('release contains immutable images, verifiable content and no private files
   const messagingMigration=await fs.readFile(path.join(output,'migrations','V024__direct_messages.sql'),'utf8');
   assert.match(messagingMigration,/CREATE TABLE IF NOT EXISTS gb2_direct_message/);
   assert.match(messagingMigration,/agent_reply TEXT/);
+  for(const [name, table] of [
+   ['V026__desktop_flash_records.sql', 'gb2_flash_record'],
+   ['V027__account_applications.sql', 'gb2_account_application'],
+   ['V028__support_tickets.sql', 'gb2_support_ticket'],
+   ['V028__support_tickets.sql', 'gb2_support_reply']
+  ]){
+   const migration=await fs.readFile(path.join(output,'migrations',name),'utf8');
+   assert.ok(migration.includes(`CREATE TABLE IF NOT EXISTS ${table} (`));
+  }
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
 /** 生产HTTPS必须启用多路复用和会话复用，且只对指纹静态资源设置长期缓存。 */
