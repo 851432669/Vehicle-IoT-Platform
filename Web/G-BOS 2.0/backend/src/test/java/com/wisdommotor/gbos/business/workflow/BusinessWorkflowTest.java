@@ -19,11 +19,13 @@ import com.wisdommotor.gbos.domain.business.telemetry.bo.TelemetrySampleBo;
 import com.wisdommotor.gbos.mapper.business.alarm.AlarmMapper;
 import com.wisdommotor.gbos.mapper.business.fleet.FleetMapper;
 import com.wisdommotor.gbos.mapper.business.monitoring.MonitoringMapper;
+import com.wisdommotor.gbos.service.business.accounts.AccountApplicationService;
 import com.wisdommotor.gbos.service.business.alarm.AlarmEventService;
 import com.wisdommotor.gbos.service.business.alarm.AlarmService;
 import com.wisdommotor.gbos.service.business.asset.AssetManagementService;
 import com.wisdommotor.gbos.service.business.command.CommandService;
 import com.wisdommotor.gbos.service.business.fleet.FleetService;
+import com.wisdommotor.gbos.service.business.flash.FlashRecordService;
 import com.wisdommotor.gbos.service.business.geofence.FenceService;
 import com.wisdommotor.gbos.service.business.maintenance.MaintenanceService;
 import com.wisdommotor.gbos.service.business.media.MediaService;
@@ -32,6 +34,7 @@ import com.wisdommotor.gbos.service.business.protocol.ProtocolRegistryService;
 import com.wisdommotor.gbos.service.business.report.ReportService;
 import com.wisdommotor.gbos.service.business.rule.RuleManagementService;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
+import com.wisdommotor.gbos.service.business.support.SupportTicketService;
 import com.wisdommotor.gbos.service.business.telemetry.SignalService;
 import com.wisdommotor.gbos.service.business.telemetry.TelemetryService;
 
@@ -46,6 +49,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.*;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ContextConfiguration;
@@ -66,7 +70,9 @@ import javax.sql.DataSource;
 public class BusinessWorkflowTest {
     @Configuration
     @EnableTransactionManagement
-    @ComponentScan(basePackages = {"com.wisdommotor.gbos.service.business", "com.wisdommotor.gbos.mapper.business"})
+    @ComponentScan(basePackages = {"com.wisdommotor.gbos.service.business", "com.wisdommotor.gbos.mapper.business"},
+            excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
+                    classes = {AccountApplicationService.class, FlashRecordService.class, SupportTicketService.class}))
     static class Config {
         /** 独立H2仅用于回归，不使用任何已运行的数据库。 */
         @Bean
@@ -75,6 +81,16 @@ public class BusinessWorkflowTest {
                     "jdbc:h2:mem:workflow;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
                     "sa",
                     "");
+        }
+
+        @Bean
+        JdbcTemplate jdbcTemplate(DataSource source) {
+            return new JdbcTemplate(source);
+        }
+
+        @Bean
+        NamedParameterJdbcTemplate namedJdbcTemplate(JdbcTemplate jdbc) {
+            return new NamedParameterJdbcTemplate(jdbc);
         }
 
         /** 启用真实事务代理，失败的批量操作必须回滚。 */

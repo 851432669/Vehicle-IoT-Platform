@@ -31,7 +31,10 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   if (session) headers.set("Authorization", "Bearer " + session);
   let body: BodyInit | undefined;
   // 请求体上限覆盖5MB文件及JSON表单，避免并发上传无界占用内存。
-  const maximumBody=16*1024*1024;
+  const registration = endpoint === "/auth/account-applications" && request.method === "POST";
+  const maximumBody=registration ? 4096 : 16*1024*1024;
+  if (registration && !headers.get("content-type")?.includes("application/json"))
+    return NextResponse.json({code:415,message:"请使用 JSON 提交申请"},{status:415});
   if(Number(request.headers.get("content-length")||0)>maximumBody)return NextResponse.json({code:"BODY_TOO_LARGE",message:"单次请求最多16MB"},{status:413});
   try {
     const identity = await authorizeRequest(request, endpoint);
@@ -46,6 +49,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
         try{payload=JSON.parse(text);}catch{return NextResponse.json({code:"JSON_INVALID",message:"请求JSON格式错误"},{status:400});}
         const simulated = identity && await localSimulation(request, endpoint, payload, identity);
         if (simulated) return simulated;
+        if (registration && !validChallenge(request.cookies.get(CAPTCHA_COOKIE)?.value, String(payload?.uuid || "")))
+          return NextResponse.json({code:400,message:"验证码已过期，请刷新验证码（有效期60秒）"},{status:400});
         if (endpoint === "/auth/login") {
           const credentials = payload;
           if (!credentials) return NextResponse.json({message:"缺少登录信息"},{status:400});
@@ -55,7 +60,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
           if(grantType!=="password"&&process.env[grantType==="sms"?"GBOS2_SMS_LOGIN_ENABLED":"GBOS2_EMAIL_LOGIN_ENABLED"]!=="true")return NextResponse.json({message:"该登录方式暂未开通"},{status:503});
           text = JSON.stringify({ ...credentials, clientId: process.env.GBOS2_CLIENT_ID, grantType });
         }
-        if (endpoint === "/auth/login" || endpoint.endsWith("/updatePwd") || endpoint.endsWith("/resetPwd")) {
+        if (registration || endpoint === "/auth/login" || endpoint.endsWith("/updatePwd") || endpoint.endsWith("/resetPwd")) {
           const encrypted = encryptBody(text); body = encrypted.body; headers.set("encrypt-key", encrypted.key);
         } else body = text;
       } else body = bytes;
@@ -90,7 +95,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
         result = NextResponse.json(value, { status: response.status });
         result.cookies.set(CAPTCHA_COOKIE, issueChallenge(String(value.data.uuid || "")), { httpOnly: true, sameSite: "strict", secure: request.nextUrl.protocol === "https:", path: "/", maxAge: CAPTCHA_SECONDS });
       }
-      if (endpoint === "/auth/login") result.cookies.delete(CAPTCHA_COOKIE);
+      if (registration || endpoint === "/auth/login") result.cookies.delete(CAPTCHA_COOKIE);
       if (response.status === 401 || value.code === 401 || endpoint === "/auth/logout") result.cookies.delete(cookieName);
     } else result = new NextResponse(response.body, { status: response.status, headers: resultHeaders });
     result.headers.set("Cache-Control", "no-store");

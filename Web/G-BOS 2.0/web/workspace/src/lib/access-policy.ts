@@ -35,6 +35,7 @@ export function canOpenPage(level: AccessLevel, path: string): boolean {
       "/screen/index",
       "/base/Irregular",
       "/manageCenter/vehicles",
+      "/permission/flash-records",
       "/info/profile",
     ].includes(path) ||
     path.startsWith("/history/") ||
@@ -43,7 +44,7 @@ export function canOpenPage(level: AccessLevel, path: string): boolean {
     /^\/base\/(energyManage|chargeManage|fault)\//.test(path)
   );
 }
-/** POST查询也是只读；其他写入和系统管理接口由服务端统一拒绝。 */
+/** 普通账号仅能调用列出的接口；烧录摘要由后端绑定当前账号及组织。 */
 export function viewerRequest(method: string, endpoint: string): boolean {
   if (method === "GET")
     return (
@@ -52,6 +53,11 @@ export function viewerRequest(method: string, endpoint: string): boolean {
         "/system/user/profile",
         "/gbos2/monitor/habit",
         "/gbos2/media/archive",
+        "/gbos2/flash-records",
+        "/gbos2/flash-records/accounts",
+        "/gbos2/flash-records/session",
+        "/gbos2/support-tickets",
+        "/gbos2/support-tickets/unread-count",
         "/gbos2/messages/contacts",
         "/gbos2/messages/unread",
         "/gbos2/messages/events",
@@ -68,11 +74,14 @@ export function viewerRequest(method: string, endpoint: string): boolean {
       "/gbos2/monitor/vehicles/resolve",
       "/gbos2/assets/vehicles/query",
       "/gbos2/events/query",
+      "/gbos2/flash-records",
+      "/gbos2/support-tickets",
       "/gbos2/telemetry/playback",
       "/gbos2/telemetry/can-frames/query",
       "/gbos2/telemetry/can-archive/query",
       "/gbos2/reports/screen",
     ].includes(endpoint) ||
+      /^\/gbos2\/support-tickets\/[a-f0-9-]{36}\/read$/i.test(endpoint) ||
       /^\/gbos2\/messages\/threads\/[1-9]\d*\/(text|read|shares)$/.test(endpoint) ||
       /^\/gbos2\/reports\/[^/]+\/query$/.test(endpoint) ||
       /^\/gbos2\/telemetry\/signals\/[^/]+\/query$/.test(endpoint) ||

@@ -126,6 +126,8 @@ export const navTree: NavSection[] = [
     icon: "database-line",
     groups: [{ items: [
       { title: "账号管理", path: "/permission/user" },
+      { title: "烧录记录", path: "/permission/flash-records" },
+      { title: "问题工单", path: "/permission/support-tickets" },
       { title: "角色管理", path: "/permission/role" },
       { title: "组织管理", path: "/permission/dept" },
     ] }],
@@ -133,6 +135,7 @@ export const navTree: NavSection[] = [
 ];
 
 export const routeTitles: Record<string, string> = { "/overview": "运营概览", "/login": "登录", "/info/profile": "个人中心", "/info/habit": "使用习惯" };
+routeTitles["/permission/user/applications"] = "账号申请";
 for (const section of navTree) for (const group of section.groups) for (const item of group.items || []) routeTitles[item.path] = item.title;
 for (const section of navTree) for (const group of section.groups) for (const sub of group.subs || []) for (const item of sub.items || []) routeTitles[item.path] = item.title;
 
@@ -198,8 +201,12 @@ export function makeRows(columns: Column[], count = 3): DemoRow[] {
   return Array.from({ length: count }, (_, i) => ({ ...Object.fromEntries(columns.map(c => [c.key, demoValue(c.label, i)])), _id: `demo-${i + 1}`, 组织名称: vehicles[i % vehicles.length].group }));
 }
 
-export function csvDownload(name: string, columns: Column[], rows: DemoRow[]) {
-  const escape = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`;
+export function csvDownload(name: string, columns: Column[], rows: DemoRow[], protectFormulas = false) {
+  const escape = (value: string | number) => {
+    const text = protectFormulas && typeof value === "string" && /^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(value)
+      ? "'" + value : String(value);
+    return `"${text.replaceAll('"', '""')}"`;
+  };
   const text = [columns.map(c => escape(c.label)).join(","), ...rows.map(row => columns.map(c => escape(row[c.key] ?? "")).join(","))].join("\r\n");
   const url = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");

@@ -45,6 +45,7 @@ export function featureEndpoint(title: string): string | undefined {
   const endpoints: Record<string, string> = {
     报警管理: "/gbos2/events",
     车辆管理: "/gbos2/assets/vehicles", 终端管理: "/gbos2/assets/terminals", 人员管理: "/gbos2/assets/employees",
+    烧录记录: "/gbos2/flash-records",
     维保记录: "/gbos2/maintenance/maintain", 年检记录: "/gbos2/maintenance/inspection", 保险记录: "/gbos2/maintenance/insurance",
     车辆能耗: "/gbos2/reports/energy", 能耗分析: "/gbos2/reports/energy-analysis", 空调使用统计: "/gbos2/reports/air-usage", 空调温度监控: "/gbos2/reports/ac-temperature", 充电记录: "/gbos2/reports/charge", 新能源故障: "/gbos2/reports/fault",
     在离线统计: "/gbos2/reports/offline", 今日里程: "/gbos2/reports/today", 运行统计: "/gbos2/reports/running", 报警统计分析: "/gbos2/reports/alarm-stat", 驾驶评分: "/gbos2/reports/driving",
@@ -73,6 +74,25 @@ export async function exportAll(endpoint: string, filters: Record<string, string
 
 /** 3008显示字段与业务字段映射集中在适配层，不改变原版表格结构。 */
 export async function queryPage(endpoint: string, query: BusinessQuery, signal?: AbortSignal): Promise<BusinessPage> {
+  if (endpoint === "/gbos2/flash-records") {
+    const { page, pageSize, filters } = query;
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    for (const [field, key] of [["账号", "account"], ["时间:from", "from"], ["时间:to", "to"]]) {
+      if (filters[field]) params.set(key, filters[field]);
+    }
+    const data = await api<{ rows: FlashRecordRow[]; total: number; page: number; pageSize: number }>(
+      endpoint + "?" + params, "GET", undefined, signal
+    );
+    return { ...data, rows: data.rows.map((row, index) => ({
+      _id: row.operator + ":" + row.eventId,
+      序号: (data.page - 1) * data.pageSize + index + 1,
+      操作账号: row.operator, 开始时间: row.startedAt,
+      "设备 UID": row.deviceUid, 固件文件: row.firmwareName,
+      固件版本: row.firmwareVersion ?? "", 结果: flashResults[row.result] ?? row.result,
+      "耗时（秒）": row.durationSeconds ?? "", 失败原因: row.errorMessage ?? "",
+      _firmwareSha256: row.firmwareSha256,
+    })) };
+  }
   const filters = { ...query.filters };
   const { vehicles } = await import("./data");
   const selected = vehicles.find(vehicle => vehicle.name === filters.车辆);
@@ -91,6 +111,20 @@ export async function queryPage(endpoint: string, query: BusinessQuery, signal?:
     return { ...row, ...(vehicle ? { 车辆: vehicle.name, 车牌号: vehicle.name, 终端号: vehicle.terminal, 组织名称: vehicle.group } : {}) };
   }) };
 }
+
+const flashResults = { SUCCEEDED: "成功", FAILED: "失败", INTERRUPTED: "中断" } as const;
+type FlashRecordRow = {
+  eventId: string;
+  operator: string;
+  deviceUid: string;
+  firmwareName: string;
+  firmwareVersion: string | null;
+  firmwareSha256: string;
+  result: keyof typeof flashResults;
+  errorMessage: string | null;
+  durationSeconds: number | null;
+  startedAt: string;
+};
 
 /** 框架系统模块已有接口采用字段适配，避免再造一套用户或角色数据库。 */
 async function querySystem(endpoint: string, query: BusinessQuery, signal?: AbortSignal): Promise<BusinessPage> {
