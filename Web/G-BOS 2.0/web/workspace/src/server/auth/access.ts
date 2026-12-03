@@ -22,6 +22,7 @@ export async function authorizeRequest(
   request: NextRequest,
   endpoint: string,
 ): Promise<AccountIdentity | NextResponse | null> {
+  if (request.method === "POST" && endpoint === "/auth/account-applications") return null;
   if (
     ["/auth/code", "/auth/login", "/auth/logout", "/auth/tenant/list"].includes(
       endpoint,

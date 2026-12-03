@@ -415,7 +415,10 @@
 .data-pager input{width:46px;text-align:center;padding:0 3px}
 .data-pager select{width:100px}
 .data-pager>button{border:0;background:#f4f4f5;min-width:30px;height:28px}
-.table-fullscreen{position:fixed;inset:0;z-index:85;margin:0!important}
+.table-fullscreen{min-height:0!important;overflow:auto}
+.table-fullscreen .data-card-head{position:sticky;top:0;z-index:4;flex:none;background:var(--v-surface,#fff)}
+.table-fullscreen .data-table-scroll{min-height:0}
+.table-fullscreen .table-fullscreen-exit{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:4px 8px}
 .data-column-picker{right:0;top:30px;min-width:340px;max-width:80vw}
 .modal-backdrop:has(.gbos-dialog){background:#0004;align-items:center}
 .modal.gbos-dialog{padding:0;border-radius:4px;overflow:hidden}
