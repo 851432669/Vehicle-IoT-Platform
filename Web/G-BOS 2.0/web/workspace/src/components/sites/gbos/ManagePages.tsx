@@ -13,7 +13,7 @@ import { SettingsTable } from "./SettingsTable";
 import { FenceEditor } from "./FenceEditor";
 import { BackendMedia } from "./BackendMedia";
 import { api, useBackendMode, type BusinessPage } from "./business-api";
-import { makeRows, orgs, vehicles, type Column, type DemoRow, type Vehicle } from "./data";
+import { makeRows, orgs, vehicles, type Column, type DemoRow } from "./data";
 import { useAccess } from "./AccessContext";
 import { GbosSelect } from "./GbosSelect";
 import { VehicleSelect } from "./VehicleSelect";
@@ -70,11 +70,11 @@ export function VehicleManagePage({notify}:{notify:(m:string)=>void}) {
   const groupVehicleIds = selection === unassignedOrganizationId ? visibleVehicles.map(vehicle => vehicle.id).join(",") : "";
   const organizationFilter = backend && selectedOrganization && !groupVehicleIds
     ? collectOrganizationIds(selectedOrganization.node).join(",") : "";
-  const fixedFilters = useMemo(() => ({
+  const fixedFilterQuery = new URLSearchParams({
     ...(organizationFilter ? { organizationIds: organizationFilter } : {}),
     ...(groupVehicleIds ? { vehicleIds: groupVehicleIds } : {}),
     ...(selectedVehicleId ? { vehicleId: selectedVehicleId } : {}),
-  }), [organizationFilter, groupVehicleIds, selectedVehicleId]);
+  }).toString();
   const columns: Column[] = ["序号","车牌号","自编号","组织名称","车牌颜色","车型","VIN码","能源类型","终端类型","终端号","车厂","出厂日期","车辆状态","操作"].map(label=>({key:label,label}));
   const shown = selectedVehicle ? [selectedVehicle] : visibleVehicles;
   const rows = backend ? [] : makeRows(columns, shown.length).map((row, index) => ({
@@ -140,7 +140,7 @@ export function VehicleManagePage({notify}:{notify:(m:string)=>void}) {
           <button type="button" disabled={saving} onClick={resetTransfer}>取消</button>
         </div>
       </form>}
-      {visibleVehicles.length > 0 ? <RecordPage key={selection + ":" + selectedVehicleId} fixedFilters={fixedFilters}
+      {visibleVehicles.length > 0 ? <RecordPage key={selection + ":" + selectedVehicleId} fixedFilterQuery={fixedFilterQuery}
         title="车辆管理" noun="车辆" storageKey="vehicles" initialRows={rows} columns={columns} fields={vehicleFields} notify={notify}
         extraRowAction={backend && administrator ? row => {
           const id = String(row._id);

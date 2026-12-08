@@ -2,7 +2,7 @@
 
 import { useVehicleOrganizations, vehicleOrganizationPaths } from "./vehicle-organizations";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { api } from "./business-api";
 import { subsystemPathByName } from "@/lib/original-signal-systems";
 import { runSignalQueue } from "./signal-sync-queue";
@@ -156,11 +156,16 @@ function SyncProgressCard({ progress, onStop }: { progress: SyncProgress | null;
   </div>;
 }
 
+const defaultToolOrigin = "http://127.0.0.1:8809";
+const subscribeToolOrigin = () => () => {};
+const readToolOrigin = () => window.location.hostname === "localhost" ? "http://localhost:8809" : defaultToolOrigin;
+const serverToolOrigin = () => defaultToolOrigin;
+
 export function OriginalSyncPage({ embedded = false, collectorRevision = 0 }: { embedded?: boolean; collectorRevision?: number } = {}) {
   const { directory: localVehicleDirectory } = useVehicleOrganizations();
   const organizationByVehicle = useMemo(() => vehicleOrganizationPaths(localVehicleDirectory), [localVehicleDirectory]);
   const yesterday = recentBeijingDays(2)[0];
-  const [toolOrigin, setToolOrigin] = useState("http://127.0.0.1:8809");
+  const toolOrigin = useSyncExternalStore(subscribeToolOrigin, readToolOrigin, serverToolOrigin);
   const [from, setFrom] = useState(() => recentBeijingDays(45)[0]);
   const [through, setThrough] = useState(() => beijingDate());
   const [coverage, setCoverage] = useState<Coverage[]>([]);
@@ -179,11 +184,14 @@ export function OriginalSyncPage({ embedded = false, collectorRevision = 0 }: { 
 
   // 区域二：整车 16 子系统独立状态（车辆与子系统皆按原组织分块多选）
   const [linkedVehicles, setLinkedVehicles] = useState<LinkedVehicle[]>([]);
-  const [toolFleet, setToolFleet] = useState<ToolFleet | null>(null);
-  const [loadingFleet, setLoadingFleet] = useState(false);
+  const [fleetRefresh, setFleetRefresh] = useState(0);
+  const [fleetResult, setFleetResult] = useState<{ key: string; fleet: ToolFleet | null; error: string }>();
+  const fleetKey = `${embedded}:${collectorRevision}:${fleetRefresh}`;
+  const loadingFleet = fleetResult?.key !== fleetKey;
+  const toolFleet = fleetResult?.fleet ?? null;
+  const fleetError = loadingFleet ? "" : fleetResult?.error ?? "";
   const [vehicleSearch, setVehicleSearch] = useState("");
   const [selectedVehicleIds, setSelectedVehicleIds] = useState<Set<string>>(() => new Set());
-  const [fleetError, setFleetError] = useState("");
   const [registrationNote, setRegistrationNote] = useState("");
   const [selectedSystems, setSelectedSystems] = useState<Set<string>>(() => new Set(allSubsystems));
   const [signalBusy, setSignalBusy] = useState(false);
@@ -201,10 +209,6 @@ export function OriginalSyncPage({ embedded = false, collectorRevision = 0 }: { 
   useEffect(() => () => {
     reportRun.current?.abort();
     signalRun.current?.abort();
-  }, []);
-
-  useEffect(() => {
-    if (window.location.hostname === "localhost") setToolOrigin("http://localhost:8809");
   }, []);
 
   useEffect(() => {
@@ -262,20 +266,19 @@ export function OriginalSyncPage({ embedded = false, collectorRevision = 0 }: { 
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoadingFleet(true);
-    setFleetError("");
     syncRequest<ToolFleet>({ kind: "tool-vehicles" }, controller.signal)
-      .then(setToolFleet)
+      .then(fleet => {
+        if (!controller.signal.aborted) setFleetResult({ key: fleetKey, fleet, error: "" });
+      })
       .catch(error => {
         if (controller.signal.aborted) return;
-        setToolFleet(null);
-        setFleetError(embedded && error instanceof SyncRequestError && error.status === 428
+        const message = embedded && error instanceof SyncRequestError && error.status === 428
           ? "请使用工具右上角的登录按钮登录原站。"
-          : error.message);
-      })
-      .finally(() => { if (!controller.signal.aborted) setLoadingFleet(false); });
+          : error instanceof Error ? error.message : "加载原站组织树失败。";
+        setFleetResult({ key: fleetKey, fleet: null, error: message });
+      });
     return () => controller.abort();
-  }, [collectorRevision, embedded]);
+  }, [embedded, fleetKey]);
 
   useEffect(() => {
     if (!checkpointKey) return;
@@ -286,18 +289,8 @@ export function OriginalSyncPage({ embedded = false, collectorRevision = 0 }: { 
     return () => window.removeEventListener("storage", update);
   }, [checkpointKey]);
 
-  async function refreshToolFleet() {
-    if (loadingFleet) return;
-    setLoadingFleet(true);
-    setFleetError("");
-    try {
-      setToolFleet(await syncRequest<ToolFleet>({ kind: "tool-vehicles" }));
-    } catch (error) {
-      setToolFleet(null);
-      setFleetError(error instanceof Error ? error.message : "加载原站组织树失败。");
-    } finally {
-      setLoadingFleet(false);
-    }
+  function refreshToolFleet() {
+    if (!loadingFleet) setFleetRefresh(revision => revision + 1);
   }
 
   const directory = useMemo(() => {
