@@ -2,6 +2,10 @@
 
 由Codex协调者统一维护。dev-rNNNN是开发集成编号，不是正式软件版本；正式版本以VERSION及vX.Y.Z附注标签为准。记录在合并前由协调者核对，本次发布授权来源为用户明确要求提交并发布到master。
 
+## 0.10.2 — 2026-12-08
+
+- 将原站历史秒级分钟块 COS 对象键前缀对齐至生产 CAM 授权路径 `prod/telemetry-can/original-history/v1/`。详见 [发布说明](docs/releases/v0.10.2.md)。
+
 ## 0.10.1 — 2026-12-08
 
 - 原站历史 16 子系统分钟级压缩载荷接入腾讯云 COS 对象存储（`V033` 新增 `cos_key` 与 `payload_sha256` 校验列，MySQL 仅保留索引并向后兼容内联 `payload`）。

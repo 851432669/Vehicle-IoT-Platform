@@ -50,3 +50,7 @@
 ### 2026-12-08 · G-BOS 0.10.1
 
 基于本次用户授权的后端树 `ace03f08e7d08f018bab924a31eab7fa9413ba83` 复核：仅新增 `gb2_original_signal_minute` 的 COS 落盘/回读（复用既有 `CanArchiveStorage` / `S3AsyncClient`）与迁移脚本 `V033`、`V030` 字符集修正；Maven 依赖、Controller 路由、SSE 实现与 MVC 视图配置均沿用 v0.10.0，未引入 XSLT 视图或 SSE 视图片段。两项 Spring 适用性评估继续绑定至该后端树，到期时间仍为北京时间 2026-12-10 08:00。
+
+### 2026-12-08 · G-BOS 0.10.2
+
+仅调整 `OriginalSignalObjectKey` 的 COS 键前缀与对应单元测试为 `prod/telemetry-can/original-history/v1/`（后端树 `1e46856a0ac557b66190b930f8b72cca60e0db33`）。Maven 依赖、Controller 路由、SSE 实现与 MVC 视图配置均无变化。两项 Spring 适用性评估绑定至该后端树，到期时间仍为北京时间 2026-12-10 08:00。
