@@ -143,7 +143,7 @@ class CanArchiveTest {
         assertEquals(original, pruneEnabled.history(who, query).rows());
         if (corruptObject != null) {
             try (var identity = mockStatic(RequestIdentity.class)) {
-                identity.when(RequestIdentity::current).thenReturn(who);
+                identity.when(() -> RequestIdentity.vehicleData(query.value("vehicleId"))).thenReturn(who);
                 var mvc = MockMvcBuilders.standaloneSetup(new CanArchiveController(pruneEnabled)).build();
                 mvc.perform(post("/gbos2/telemetry/can-archive/query").contentType("application/json")
                         .content(json.writeValueAsBytes(query)))

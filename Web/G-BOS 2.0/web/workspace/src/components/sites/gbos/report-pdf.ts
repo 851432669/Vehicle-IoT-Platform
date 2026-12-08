@@ -1,6 +1,8 @@
 import type { AiReportInsights } from "@/server/ai/report-analyzer";
 import type { VehicleProfileReport } from "./VehicleVisualReportModal";
 import { paintReportChart, reportCharts, REPORT_CHART_COLOR, type ReportChart } from "./report-charts";
+import { buildReportEvidence, evidenceValue, type EvidenceTable, type ReportEvidence } from "./report-evidence";
+import { paintEvidenceFigure, reportFigureHeight } from "./report-figures";
 
 const WIDTH = 1120;
 const HEIGHT = 1584;
@@ -54,7 +56,7 @@ function diagnosticPage(report: VehicleProfileReport, title: string, insights: A
   const s = report.summary;
   label(ctx, "数据覆盖", 68, 240, 28);
   const metrics = [
-    ["有效定位 · 点", s.totalPoints],
+    ["运行与遥测 · 条", s.operationSamples ?? s.totalPoints],
     ["报警 · 条", s.totalAlarms],
     ["故障 · 条", s.totalFaults],
     ["待处置 · 条", s.unprocessedAlarms],
@@ -171,14 +173,221 @@ export function encodeReportPdf(pages: { bytes: Uint8Array<ArrayBuffer>; width: 
   return new Blob(chunks, { type: "application/pdf" });
 }
 
+function wrap(ctx: CanvasRenderingContext2D, value: string, width: number, size: number, bold = false) {
+  ctx.font = (bold ? "600 " : "") + size + "px " + FONT;
+  return value.split("\n").flatMap(fragment => {
+    const out: string[] = [];
+    let line = "";
+    for (const character of fragment) {
+      if (line && ctx.measureText(line + character).width > width) {
+        out.push(line);
+        line = "";
+      }
+      line += character;
+    }
+    return [...out, line];
+  });
+}
+
+async function jpegPage(canvas: HTMLCanvasElement) {
+  const jpeg = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+    blob => blob ? resolve(blob) : reject(new Error("报告页面渲染失败")), "image/jpeg", 0.94,
+  ));
+  return { bytes: new Uint8Array(await jpeg.arrayBuffer()), width: canvas.width, height: canvas.height };
+}
+
+function evidencePage(evidence: ReportEvidence, number: number, continued: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("浏览器无法创建报告画布");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  const header = ctx.createLinearGradient(58, 45, WIDTH - 58, 173);
+  header.addColorStop(0, "#12304a");
+  header.addColorStop(1, "#245787");
+  ctx.fillStyle = header;
+  ctx.beginPath();
+  ctx.roundRect(54, 44, WIDTH - 108, 139, 12);
+  ctx.fill();
+  label(ctx, evidence.title, 80, 99, 37, "#fff");
+  const scope = wrap(ctx, evidence.scope, 950, 18);
+  scope.slice(0, 2).forEach((line, i) => label(ctx, line, 80, 132 + i * 24, 18, "#e0edf9"));
+  if (continued) label(ctx, continued, 62, 214, 18, "#245787");
+  ctx.fillStyle = "#d7e1ea";
+  ctx.fillRect(62, 1500, WIDTH - 124, 1);
+  label(ctx, "G-BOS  车辆专题报告", 62, 1534, 16, MUTED);
+  label(ctx, String(number), WIDTH - 105, 1534, 16, MUTED);
+  return { canvas, ctx };
+}
+
+async function evidencePages(evidence: ReportEvidence) {
+  const pages: Awaited<ReturnType<typeof jpegPage>>[] = [];
+  let page = evidencePage(evidence, 1, "");
+  let y = 213;
+  const bottom = 1476, left = 62, width = WIDTH - left * 2;
+  const blue = "#164d80";
+  let continued = "";
+  async function flush() {
+    pages.push(await jpegPage(page.canvas));
+    page.canvas.width = 1;
+    page.canvas.height = 1;
+    page = evidencePage(evidence, pages.length + 1, continued);
+    y = 244;
+  }
+  async function reserve(height: number) {
+    if (y + height > bottom) await flush();
+  }
+  async function heading(text: string, size: number, following = 0) {
+    await reserve(size + 25 + following);
+    label(page.ctx, text, left, y + size, size, blue);
+    y += size + 24;
+  }
+  async function write(value: string, size = 20, color = INK) {
+    const gap = size + 9;
+    for (const line of wrap(page.ctx, value, width - 3, size)) {
+      await reserve(gap);
+      label(page.ctx, line, left, y + size, size, color);
+      y += gap;
+    }
+    y += 9;
+  }
+  async function drawTable(table: EvidenceTable) {
+    if (!table.rows.length) {
+      await heading(table.title, 20, 36);
+      await write(table.note ?? "当前范围无记录。", 16, MUTED);
+      return;
+    }
+    const proportions = table.widths || table.headers.map(() => 1);
+    const total = proportions.reduce((sum, unit) => sum + unit, 0);
+    const widths = proportions.map(unit => width * unit / total);
+    const prepared = (values: (string | number | null | undefined)[], isHeader: boolean) => {
+      const size = 16;
+      const cells = values.map((cell, i) => wrap(page.ctx, evidenceValue(cell), widths[i] - 16, size, isHeader));
+      return { cells, height: 16 + Math.max(1, ...cells.map(c => c.length)) * 24, size };
+    };
+    const paintRow = (row: ReturnType<typeof prepared>, parity: number, isHeader = false) => {
+      const { ctx } = page;
+      ctx.fillStyle = isHeader ? "#e2edf7" : parity % 2 ? "#f4f7fa" : "#fff";
+      ctx.fillRect(left, y, width, row.height);
+      let x = left;
+      row.cells.forEach((lines, i) => {
+        lines.forEach((line, j) => label(ctx, line, x + 8, y + 25 + j * 24, row.size, isHeader ? blue : INK));
+        x += widths[i];
+      });
+      ctx.fillStyle = "#e1e7ef";
+      ctx.fillRect(left, y + row.height - 1, width, 1);
+      y += row.height;
+    };
+    const header = prepared(table.headers, true);
+    const first = prepared(table.rows[0], false);
+    await heading(table.title, 20, header.height + Math.min(first.height, 180));
+    paintRow(header, 0, true);
+    for (const [index, value] of table.rows.entries()) {
+      const row = index === 0 ? first : prepared(value, false);
+      if (y + row.height > bottom) {
+        await flush();
+        await heading(table.title + "（续）", 20, header.height);
+        paintRow(header, 0, true);
+      }
+      // A long source cell can span multiple pages without clipping.
+      let offset = 0;
+      const maxLines = Math.max(1, ...row.cells.map(lines => lines.length));
+      do {
+        const available = Math.max(1, Math.floor((bottom - y - 16) / 24));
+        const cells = row.cells.map(lines => lines.slice(offset, offset + available));
+        const shown = Math.max(1, ...cells.map(lines => lines.length));
+        paintRow({ ...row, cells, height: 16 + shown * 24 }, index);
+        offset += shown;
+        if (offset < maxLines) {
+          await flush();
+          await heading(table.title + "（续）", 20, header.height);
+          paintRow(header, 0, true);
+        }
+      } while (offset < maxLines);
+    }
+    y += 11;
+    if (table.note) await write(table.note, 16, MUTED);
+  }
+
+  if (evidence.metrics.length) {
+    const cardWidth = width / evidence.metrics.length;
+    evidence.metrics.forEach(([key, value], i) => {
+      const x = left + i * cardWidth;
+      page.ctx.fillStyle = "#eff5fa";
+      page.ctx.fillRect(x, y, cardWidth - 9, 94);
+      wrap(page.ctx, key, cardWidth - 31, 16).forEach((line, index) => label(page.ctx, line, x + 11, y + 26 + index * 18, 16, MUTED));
+      wrap(page.ctx, value, cardWidth - 31, 23, true).forEach((line, index) => label(page.ctx, line, x + 11, y + 63 + index * 23, 23, blue));
+    });
+    y += 122;
+  }
+  await heading("核心结论", 29, 80);
+  for (const item of evidence.findings) {
+    await reserve(85);
+    await write(item.title, 21, blue);
+    await write(item.text, 20);
+    y += 9;
+  }
+  for (const section of evidence.sections) {
+    continued = section.title;
+    const next = section.figures?.[0];
+    await heading(section.title, 27, next ? reportFigureHeight(next) + 64 : 220);
+    if (section.note) await write(section.note, 18, MUTED);
+    for (const figure of section.figures ?? []) {
+      const height = reportFigureHeight(figure);
+      await reserve(height + 80);
+      paintEvidenceFigure(page.ctx, figure, left, y, width);
+      y += height + 6;
+      await write(figure.caption, 16, MUTED);
+      y += 15;
+    }
+    for (const table of section.tables ?? []) await drawTable(table);
+  }
+  continued = "数据来源与计算口径";
+  await heading(continued, 27, 56);
+  for (const [index, method] of evidence.methods.entries()) {
+    await write(String(index + 1) + "  " + method, 18, MUTED);
+  }
+  pages.push(await jpegPage(page.canvas));
+  return pages;
+}
+
+export async function buildEvidencePng(evidence: ReportEvidence) {
+  await document.fonts.ready;
+  const figures = evidence.sections.flatMap(section => section.figures ?? []);
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("浏览器无法创建报告画布");
+  const width = WIDTH - 124;
+  const textLines = (value: string, size: number) => wrap(ctx, value, width, size);
+  const lines = [evidence.scope, ...evidence.findings.map(item => item.title + "　" + item.text)].flatMap(value => [...textLines(value, 18), ""]);
+  const captions = figures.map(figure => textLines(figure.caption, 17));
+  canvas.height = 154 + lines.length * 26 + figures.reduce(
+    (sum, figure, i) => sum + reportFigureHeight(figure) + captions[i].length * 24 + 35, 0);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, WIDTH, canvas.height);
+  ctx.fillStyle = "#164d80";
+  ctx.fillRect(0, 0, WIDTH, 95);
+  label(ctx, evidence.title, 62, 61, 32, "#fff");
+  let y = 123;
+  for (const line of lines) { label(ctx, line, 62, y, 18, INK); y += 26; }
+  for (const [i, figure] of figures.entries()) {
+    paintEvidenceFigure(ctx, figure, 62, y, width);
+    y += reportFigureHeight(figure) + 23;
+    for (const line of captions[i]) { label(ctx, line, 62, y, 17, MUTED); y += 24; }
+    y += 12;
+  }
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob(
+    blob => blob ? resolve(blob) : reject(new Error("报告图册生成失败")), "image/png",
+  ));
+}
+
 export async function buildReportPdf(report: VehicleProfileReport, title: string, insights: AiReportInsights | null) {
   await document.fonts.ready;
-  const canvases = [diagnosticPage(report, title, insights), operationalPage(report, title), detailPage(report, title)];
-  const pages = await Promise.all(canvases.map(async canvas => {
-    const jpeg = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
-      blob => blob ? resolve(blob) : reject(new Error("报告页面渲染失败")), "image/jpeg", 0.92,
-    ));
-    return { bytes: new Uint8Array(await jpeg.arrayBuffer()), width: canvas.width, height: canvas.height };
-  }));
-  return encodeReportPdf(pages);
+  const evidence = buildReportEvidence(report, report.reportTemplate ?? "comprehensive");
+  if (evidence) return encodeReportPdf(await evidencePages(evidence));
+  const pages = [diagnosticPage(report, title, insights), operationalPage(report, title), detailPage(report, title)];
+  return encodeReportPdf(await Promise.all(pages.map(jpegPage)));
 }

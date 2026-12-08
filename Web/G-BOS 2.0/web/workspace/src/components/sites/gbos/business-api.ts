@@ -29,10 +29,16 @@ export async function api<T>(path: string, method = "GET", payload?: unknown, si
 /** 框架分页的rows/total位于顶层，统一保留完整信封供适配层读取。 */
 async function apiEnvelope<T>(path: string, method = "GET", payload?: unknown, signal?: AbortSignal): Promise<T> {
   const version = sessionVersion;
-  const response = await fetch((path === "/accounts" || path.startsWith("/accounts/") || path.startsWith("/accounts?") ? "/api" : "/api/gbos") + path, { method, headers: payload instanceof FormData ? {} : { "Content-Type": "application/json" }, body: payload === undefined ? undefined : payload instanceof FormData ? payload : JSON.stringify(payload), credentials: "same-origin", cache: "no-store", signal });
+  const headers = new Headers(payload instanceof FormData ? {} : { "Content-Type": "application/json" });
+  const response = await fetch((path === "/accounts" || path.startsWith("/accounts/") || path.startsWith("/accounts?") ? "/api" : "/api/gbos") + path, { method, headers, body: payload === undefined ? undefined : payload instanceof FormData ? payload : JSON.stringify(payload), credentials: "same-origin", cache: "no-store", signal });
   const value = await response.json();
   if (version !== sessionVersion) throw new BusinessApiError("会话已变化，请重新操作", 0);
-  if (response.status === 401 || value.code === 401) { sessionVersion++; reportPages.clear(); window.dispatchEvent(new Event("gbos2:expired")); window.location.assign("/login"); }
+  if (response.status === 401 || value.code === 401) {
+    sessionVersion++;
+    reportPages.clear();
+    window.dispatchEvent(new Event("gbos2:expired"));
+    if (window.location.pathname !== "/desktop-sync") window.location.assign("/login");
+  }
   if (response.status === 403 || value.code === 403) reportPages.clear();
   if (!response.ok || value.code !== 200) throw new BusinessApiError(value.message || value.msg || `请求未完成（${response.status}）`, response.status === 200 ? Number(value.code) : response.status);
   // POST查询不算写操作；真正操作成功后使报表快照失效。
@@ -44,6 +50,8 @@ async function apiEnvelope<T>(path: string, method = "GET", payload?: unknown, s
 export function featureEndpoint(title: string): string | undefined {
   const endpoints: Record<string, string> = {
     报警管理: "/gbos2/events",
+    原站运行统计: "/gbos2/original-history/running", 原站报警明细: "/gbos2/original-history/alarm-events",
+    原站在离线快照: "/gbos2/original-history/offline",
     车辆管理: "/gbos2/assets/vehicles", 终端管理: "/gbos2/assets/terminals", 人员管理: "/gbos2/assets/employees",
     烧录记录: "/gbos2/flash-records",
     维保记录: "/gbos2/maintenance/maintain", 年检记录: "/gbos2/maintenance/inspection", 保险记录: "/gbos2/maintenance/insurance",
@@ -106,13 +114,45 @@ export async function queryPage(endpoint: string, query: BusinessQuery, signal?:
   }
   if (endpoint.startsWith("/system/")) return querySystem(endpoint, { ...query, filters }, signal);
   const result = await api<BusinessPage>(actionPath(endpoint, "/query"), "POST", { ...query, filters }, signal);
+  if (endpoint.startsWith("/gbos2/telemetry/signals/")) {
+    const { originalSignalColumns } = await import("./original-signal-columns");
+    const system = endpoint.slice(endpoint.lastIndexOf("/") + 1);
+    for (const row of result.rows) {
+      for (const [code, label] of originalSignalColumns[system] ?? []) {
+        if (Object.hasOwn(row, code)) continue;
+        const previousName = label.replace(/ \[S\d+\]$/, "");
+        if (Object.hasOwn(row, previousName)) row[code] = row[previousName];
+      }
+    }
+  }
+  const originalReport = originalReportNames[endpoint];
+  if (originalReport && result.rows.some(row => row.source === "ORIGINAL_GBOS")) {
+    const { originalReportColumns } = await import("./original-signal-columns");
+    for (const row of result.rows) {
+      if (row.source !== "ORIGINAL_GBOS") continue;
+      for (const [key, label] of originalReportColumns[originalReport])
+        if (Object.hasOwn(row, key)) row[label] = row[key];
+      for (const [key, label] of Object.entries(originalReportAliases))
+        if (Object.hasOwn(row, key)) row[label] = row[key];
+    }
+  }
   return { ...result, rows: result.rows.map(row => {
     const vehicle = vehicles.find(value => value.id === row.vehicleId);
-    return { ...row, ...(vehicle ? { 车辆: vehicle.name, 车牌号: vehicle.name, 终端号: vehicle.terminal, 组织名称: vehicle.group } : {}) };
+    return { ...row, ...(vehicle ? { 车辆: row.车辆 ?? vehicle.name, 车牌号: row.车牌号 ?? vehicle.name, 终端号: row.终端号 ?? vehicle.terminal, 组织名称: row.组织名称 ?? vehicle.group, 所属组织: row.所属组织 ?? row.组织名称 ?? vehicle.group } : {}) };
   }) };
 }
 
 const flashResults = { SUCCEEDED: "成功", FAILED: "失败", INTERRUPTED: "中断" } as const;
+const originalReportNames: Record<string, string> = {
+  "/gbos2/reports/alarm-stat": "报警统计", "/gbos2/reports/energy": "车辆能耗",
+  "/gbos2/reports/charge": "充电记录", "/gbos2/reports/fault": "新能源故障",
+};
+const originalReportAliases: Record<string, string> = {
+  deptName: "所属组织", vinCode: "VIN", faultCode: "故障码", duration: "持续时间(秒)",
+  firstSoc: "开始SOC(%)", lastSoc: "结束SOC(%)", parkTime: "停车时长(分钟)",
+  airParkTime: "停车空调时长(分钟)", speed50Count: "50至55km/h条数", speed55Count: "55km/h以上条数",
+  "203_count": "疲劳驾驶(平台)次数", "202_count": "超速报警(平台)次数",
+};
 type FlashRecordRow = {
   eventId: string;
   operator: string;

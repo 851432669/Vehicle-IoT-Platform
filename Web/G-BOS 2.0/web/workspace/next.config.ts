@@ -7,6 +7,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/desktop-sync",
+        headers: [
+          { key: "Cache-Control", value: "no-store" },
+          { key: "Content-Security-Policy", value: "frame-ancestors http://127.0.0.1:8809 http://localhost:8809" },
+          { key: "X-Gbos-Desktop-Sync", value: "1" },
+        ],
+      },
+      {
         source: "/portal/assets/:path*",
         headers: [
           {

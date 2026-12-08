@@ -60,6 +60,7 @@ services:
       GBOS2_DB_USERNAME: gbos_app
       GBOS2_REDIS_HOST: redis
       GBOS2_REDIS_PORT: 6379
+      GBOS_FAULT_CODE_CATALOG_FILE: /app/data/original-fault-codes.json
     secrets:
       - GBOS2_DB_PASSWORD
       - GBOS2_REDIS_PASSWORD

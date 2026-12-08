@@ -6,7 +6,6 @@ import com.wisdommotor.gbos.mapper.business.asset.AssetReadMapper;
 import com.wisdommotor.gbos.mapper.business.fleet.FleetMapper;
 import com.wisdommotor.gbos.mapper.business.monitoring.MonitoringMapper;
 import com.wisdommotor.gbos.mapper.business.telemetry.TelemetryMapper;
-import com.wisdommotor.gbos.service.business.asset.AssetManagementService;
 import com.wisdommotor.gbos.service.business.fleet.FleetService;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 
@@ -27,7 +26,6 @@ public class MonitoringService {
     private final TelemetryMapper telemetry;
     private final MonitoringMapper mapper;
     private final FleetService assets;
-    private final AssetManagementService profiles;
     private final com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper reception;
     private final com.wisdommotor.gbos.config.business.TelemetryReceptionProperties receptionProperties;
 
@@ -37,7 +35,6 @@ public class MonitoringService {
             TelemetryMapper telemetry,
             MonitoringMapper mapper,
             FleetService assets,
-            AssetManagementService profiles,
             AssetReadMapper metadata,
             com.wisdommotor.gbos.mapper.business.telemetry.CanReceptionMapper reception,
             com.wisdommotor.gbos.config.business.TelemetryReceptionProperties receptionProperties) {
@@ -45,7 +42,6 @@ public class MonitoringService {
         this.telemetry = telemetry;
         this.mapper = mapper;
         this.assets = assets;
-        this.profiles = profiles;
         this.metadata = metadata;
         this.reception=reception;
         this.receptionProperties=receptionProperties;
@@ -79,7 +75,6 @@ public class MonitoringService {
         var vehicles = fleet.search(who.tenantId(), who.deptId(), keyword, "", 5001, 0);
         if (vehicles.size() > 5000)
             throw new BusinessFault("QUERY_TOO_LARGE", "车辆树超过5000辆，请使用关键词筛选");
-        String organization = profiles.organizationName(who);
         var details = new HashMap<String, Map<String, Object>>();
         for (var value :
                 metadata.metadata(
@@ -102,7 +97,9 @@ public class MonitoringService {
             row.put("selfNo", details.getOrDefault(vehicle.id(), Map.of()).get("自编号"));
             row.put("productionNo", details.getOrDefault(vehicle.id(), Map.of()).get("生产序号"));
             row.put("vin", vehicle.vin());
-            row.put("group", organization);
+            row.put("group", Objects.toString(details.getOrDefault(vehicle.id(), Map.of()).get("组织名称"), "未分配组织"));
+            row.put("importedGroup", details.getOrDefault(vehicle.id(), Map.of()).get("importedGroup"));
+            row.put("importedTerminal", details.getOrDefault(vehicle.id(), Map.of()).get("importedTerminal"));
             row.put("terminal", String.join(",", terminals.getOrDefault(vehicle.id(), List.of())));
             row.put("favorite", preference.getOrDefault("favorite", false));
             row.put("customGroup", preference.getOrDefault("group_name", ""));

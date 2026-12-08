@@ -14,6 +14,10 @@ import { GbosDateRange } from "./GbosDateRange";
 import { BusinessCharts } from "./BusinessCharts";
 import { filterRows, initialFilters } from "./tableModel";
 import { reportCacheKey, reportCacheTtl, reportPages } from "./report-cache";
+import { originalReportColumns } from "./original-signal-columns";
+import { VehicleSelect } from "./VehicleSelect";
+import type { WorkspaceDrilldown } from "./workspace-links";
+import { useVehicleOrganizations } from "./vehicle-organizations";
 
 export type PageAction = { label: string; primary?: boolean; danger?: boolean; disabled?: boolean; onClick?: () => void };
 export type DataPageProps = {
@@ -25,17 +29,34 @@ export type DataPageProps = {
   collapsedCount?: number;
   onRowsLoaded?: (rows: DemoRow[]) => void;
   cascadeFields?: string[];
+  fixedFilterQuery?: string;
+  drilldown?: WorkspaceDrilldown;
+  localRows?: boolean;
 };
-export function DataPage({ title, filters = [], columns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, protectCsvFormulas, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded, cascadeFields }: DataPageProps) {
+export function DataPage({ title, filters = [], columns: featureColumns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, protectCsvFormulas, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded, cascadeFields, fixedFilterQuery = "", drilldown, localRows = false }: DataPageProps) {
   useLocale();
-  const backend = useBackendMode();
+  const backendMode = useBackendMode();
+  const backend = backendMode && !localRows;
+  const { directory } = useVehicleOrganizations();
+  const hasVehicleSelect = filters.some(field => field.kind === "select" && field.label === "车辆");
   const endpoint = featureEndpoint(title);
+  const originalReport = originalReportColumns[title === "报警统计分析" ? "报警统计" : title];
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(pageSize);
   const [more, setMore] = useState(false);
-  const [values, setValues] = useState(() => initialFilters(filters));
+  const [drillVehicle] = useState(() => drilldown?.plateNo || drilldown?.vehicleId || "");
+  const [drillVehicleId] = useState(() => drilldown?.vehicleId);
+  const [seedFilters] = useState(() => {
+    const seed = initialFilters(filters);
+    if (hasVehicleSelect && drillVehicle) seed.车辆 = drillVehicle;
+    const range = filters.find(field => field.kind === "range");
+    if (range && drilldown?.from) seed[range.label + ":from"] = drilldown.from;
+    if (range && drilldown?.to) seed[range.label + ":to"] = drilldown.to;
+    return seed;
+  });
+  const [values, setValues] = useState(seedFilters);
   const [choices,setChoices]=useState<Record<string,SelectChoice[]>>({});
   const [choiceKey,setChoiceKey]=useState<string>();
   const cascadeKey=JSON.stringify(cascadeFields?.map(field=>[field,values[field]||""]));
@@ -47,14 +68,31 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
       .catch(failure=>{if(!controller.signal.aborted)notify(failure instanceof Error?failure.message:"查询失败");});
     return()=>controller.abort();
   },[backend,endpoint,cascadeKey,revision,notify]);
-  const [applied, setApplied] = useState<Record<string, string>>(()=>initialFilters(filters));
-  const [initialQueryKey] = useState(() => JSON.stringify([endpoint,1,pageSize,applied,0]));
+  const [applied, setApplied] = useState(seedFilters);
+  const scopedFilters = useMemo(() => {
+    const result = { ...applied, ...Object.fromEntries(new URLSearchParams(fixedFilterQuery)) };
+    if (backend && hasVehicleSelect && result.车辆 && !result.vehicleId) {
+      const vehicle = directory?.vehicles.find(item => item.name === result.车辆 || item.id === result.车辆);
+      const vehicleId = result.车辆 === drillVehicle && drillVehicleId ? drillVehicleId : vehicle?.id;
+      if (vehicleId) { result.vehicleId = vehicleId; delete result.车辆; }
+    }
+    return result;
+  }, [applied, fixedFilterQuery, directory, backend, hasVehicleSelect, drillVehicleId, drillVehicle]);
+  const [initialQueryKey] = useState(() => JSON.stringify([endpoint,1,pageSize,scopedFilters,0]));
   const [initialSnapshot] = useState<BusinessPage|undefined>(() => {
     if (!endpoint) return undefined;
-    const key=reportCacheKey(endpoint,{page:1,pageSize,filters:applied});
+    const key=reportCacheKey(endpoint,{page:1,pageSize,filters:scopedFilters});
     return key ? reportPages.read(key) ?? reportPages.readStale(key) : undefined;
   });
   const [remote, setRemote] = useState<BusinessPage>(() => initialSnapshot ?? { rows: [], total: 0, page: 1, pageSize });
+  const includesImported = backend && remote.summary?.importedHistory === true;
+  const columns = useMemo<Column[]>(() => {
+    if (!includesImported || !originalReport) return featureColumns;
+    const known = new Set(featureColumns.map(column => column.label));
+    const extras = originalReport.filter(([key, label]) => key !== label && !known.has(label))
+      .map(([key, label]) => ({key, label}));
+    return [{key: "归档日期", label: "归档日期"}, ...featureColumns, ...extras];
+  }, [includesImported, originalReport, featureColumns]);
   const [loadedKey, setLoadedKey] = useState(() => initialSnapshot ? initialQueryKey : "");
   const [hidden, setHidden] = useState<string[]>([]);
   const [picker, setPicker] = useState(false);
@@ -76,7 +114,7 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
     return () => window.removeEventListener("keydown", escape);
   },[full]);
   const shown = useMemo(() => columns.filter(column => !hidden.includes(column.key)), [columns, hidden]);
-  const queryKey=JSON.stringify([endpoint,page,limit,applied,revision]);
+  const queryKey=JSON.stringify([endpoint,page,limit,scopedFilters,revision]);
   const loaded = useRef(onRowsLoaded);
   useEffect(() => { loaded.current = onRowsLoaded; }, [onRowsLoaded]);
   useEffect(() => {
@@ -90,13 +128,13 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   useEffect(() => {
     if (!backend || !endpoint) return;
     const controller = new AbortController();
-    const key = reportCacheKey(endpoint, { page, pageSize: limit, filters: applied });
+    const key = reportCacheKey(endpoint, { page, pageSize: limit, filters: scopedFilters });
     // 仅组件首次挂载读取缓存；页内翻页和筛选始终请求，避免静默沿用旧页状态。
     const cached = queryKey === initialQueryKey && key ? reportPages.read(key) : undefined;
     const stale = queryKey === initialQueryKey && key && !cached ? reportPages.readStale(key) : undefined;
     if (cached) return;
     const generation = reportPages.generation;
-    queryPage(endpoint, { page, pageSize: limit, filters: applied }, controller.signal).then(result => {
+    queryPage(endpoint, { page, pageSize: limit, filters: scopedFilters }, controller.signal).then(result => {
       if (controller.signal.aborted) return;
       if (key) reportPages.write(key, result, generation, reportCacheTtl(endpoint));
       setRemote(result); loaded.current?.(result.rows); setError(""); setLoadedKey(queryKey);
@@ -108,7 +146,7 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
       setError(failure instanceof Error ? failure.message : "查询失败"); setLoadedKey(queryKey);
     });
     return () => controller.abort();
-  }, [backend, endpoint, page, limit, applied, revision, queryKey, initialQueryKey]);
+  }, [backend, endpoint, page, limit, scopedFilters, revision, queryKey, initialQueryKey]);
   const source = backend ? loadedKey !== queryKey ? [] : onRowsLoaded ? rows : remote.rows : rows;
   const filtered = backend ? source : filterRows(source, filters, applied, columns);
   const total = backend ? remote.total : filtered.length;
@@ -142,9 +180,9 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
   /** 导出使用服务端全部筛选页；失败时不下载一份伪空文件。 */
   async function exportRows() {
     try {
-      const result = backend && endpoint ? await exportAll(endpoint, applied) : filtered;
+      const result = backend && endpoint ? await exportAll(endpoint, scopedFilters) : filtered;
       const projected = result.map(row => ({ ...row, ...Object.fromEntries(shown.map(column => [column.key, displayTimestamp(row[column.key] ?? row[column.label] ?? "")])) }));
-      csvDownload(exportName || title + ".csv", shown.filter(c => c.label !== "操作"), projected, protectCsvFormulas); notify("已导出当前筛选结果");
+      csvDownload(includesImported ? title + ".csv" : (exportName || title + ".csv"), shown.filter(c => c.label !== "操作"), projected, includesImported || protectCsvFormulas); notify("已导出当前筛选结果");
     } catch (failure) { notify(failure instanceof Error ? failure.message : "导出失败"); }
   }
   const actionIcon = (label: string) => label.includes("新增") ? <Plus size={13}/> : label.includes("删除") ? <Minus size={13}/> : label.includes("导入") ? <Upload size={13}/> : label.includes("修改") || label.includes("编辑") ? <Pencil size={13}/> : null;
@@ -181,7 +219,14 @@ export function DataPage({ title, filters = [], columns, rows, notify, actions, 
     {!full && !!filters.length && <form className="data-filters" onSubmit={event => { event.preventDefault(); query(); }}>
       {visibleFilters.map(field => <label className={"data-field"+(field.kind==="check"?" data-field-check":"")} key={field.label}>{field.kind!=="check"&&<span>{tr(field.label)}</span>}
         {field.kind === "range" && <GbosDateRange label={field.label} from={values[field.label+":from"] || ""} to={values[field.label+":to"] || ""} onChange={(from,to)=>setValues(old=>({...old,[field.label+":from"]:from,[field.label+":to"]:to}))}/>}
-        {field.kind === "select" && <GbosSelect label={field.label} value={values[field.label] || ""} options={choices[field.label]||field.options.filter(Boolean)} disabled={backend&&(cascadeFields?.indexOf(field.label)??-1)>0&&choiceKey!==cascadeKey} onChange={value=>setValue(field.label,value)}/>}
+        {field.kind === "select" && (field.label === "车辆" ?
+          <VehicleSelect label={field.label} value={values[field.label] || ""} valueKind="name"
+            allowedChoices={backend ? choices[field.label] : field.options.filter(Boolean)}
+            disabled={backend && (cascadeFields?.indexOf(field.label) ?? -1) > 0 && choiceKey !== cascadeKey}
+            onChange={value => setValue(field.label, value)} /> :
+          <GbosSelect label={field.label} value={values[field.label] || ""} options={choices[field.label] || field.options.filter(Boolean)}
+            disabled={backend && (cascadeFields?.indexOf(field.label) ?? -1) > 0 && choiceKey !== cascadeKey}
+            onChange={value => setValue(field.label, value)} />)}
         {field.kind === "input" && <input aria-label={tr(field.label)} placeholder={tr(field.placeholder || "请输入")} value={values[field.label] || ""} onChange={e=>setValue(field.label,e.target.value)}/>}
         {field.kind === "check" && <span className="data-check"><input type="checkbox" aria-label={tr(field.label)} checked={values[field.label] === "true"} onChange={e=>setValue(field.label,String(e.target.checked))}/>{tr(field.text)}</span>}
       </label>)}

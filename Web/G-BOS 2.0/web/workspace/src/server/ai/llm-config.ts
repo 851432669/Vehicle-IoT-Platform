@@ -286,7 +286,8 @@ function isAllowedRemoteModelHostname(hostnameRaw: string): boolean {
 function isExplicitlyApprovedBaseUrl(base: string): boolean {
   return (
     PROVIDER_PRESETS.some(p => p.baseUrl === base) ||
-    /^https:\/\/ws-[a-z0-9-]+\.maas\.aliyuncs\.com\/compatible-mode\/v1$/.test(base) ||
+    // 百炼官方工作空间网关与厂商预设共用 HTTPS 信任规则，限定区域、域名和兼容 API 路径。
+    /^https:\/\/(?:ws|llm)-[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?(?:\.(?:cn-beijing|cn-hongkong|ap-southeast-1|ap-northeast-1|eu-central-1|us-east-1))?\.maas\.aliyuncs\.com\/compatible-mode\/v1$/.test(base) ||
     [process.env.GBOS2_AI_BASE_URL, ...(process.env.GBOS2_AI_ALLOWED_BASE_URLS || "").split(",")]
       .some(url => url && parseBaseUrl(url) === base)
   );

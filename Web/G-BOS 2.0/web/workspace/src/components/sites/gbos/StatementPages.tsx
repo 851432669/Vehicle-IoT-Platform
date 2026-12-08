@@ -25,16 +25,21 @@ export function TodayMileagePage({ notify }: { notify: (m: string) => void }) {
 
 export function MileageStatPage({ notify }: { notify: (m: string) => void }) {
   useLocale();
-  const columns: Column[] = ["车辆", "终端号", "组织名称", "里程(km)", "运行时长", "停车时长", "离线时长"].map(label => ({ key: label, label }));
+  const columns: Column[] = ["车辆", "日期", "终端号", "组织名称", "里程(km)", "里程计算方式", "运行时长", "停车时长", "离线时长"].map(label => ({ key: label, label }));
   return <DataPage title={"运行统计"} notify={notify} exportName="运行统计-演示.csv"
     filters={[{ kind: "range", label: "日期" }, { kind: "select", label: "车辆", options: vehicles.map(v => v.name) }, { kind: "check", label: "显示未运行车辆", text: "显示未运行车辆" }, { kind: "select", label: "统计方式", options: ["按天", "汇总"] }]}
     columns={columns} rows={makeRows(columns, 4)} />;
 }
 
-const alarmColumns: Column[] = [
-  "车辆", "组织名称", "报警次数", "总里程(km)", "百公里报警次数", "超速报警", "超速报警(平台)", "疲劳驾驶", "疲劳驾驶(平台)",
+const alarmTypes = [
+  "超速报警", "超速报警(平台)", "疲劳驾驶", "疲劳驾驶(平台)",
   "进入围栏报警", "离开围栏报警", "线路偏离报警", "围栏超速", "进线路报警", "出线路报警", "路段超速报警", "前向碰撞报警",
   "车道偏离报警", "车距过近报警", "行人碰撞报警", "频繁变道报警", "道路标识超限报警", "障碍物报警", "急加速报警", "急减速报警", "急转弯报警",
+];
+
+const alarmColumns: Column[] = [
+  "车辆", "所属组织", "报警次数", "总里程(km)", "百公里报警次数",
+  ...alarmTypes.flatMap(type => [`${type}次数`, `${type}百公里次数`]),
 ].map(label => ({ key: label, label }));
 
 export function AlarmStatPage({ notify }: { notify: (m: string) => void }) {

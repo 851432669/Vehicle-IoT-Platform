@@ -70,6 +70,15 @@ test("model requests allow public HTTPS custom endpoints, block SSRF targets, an
     /内网或保留地址/,
   );
   assert.equal(fetch.mock.callCount(), 1);
+
+  const regional = "https://ws-demo.cn-beijing.maas.aliyuncs.com/compatible-mode/v1";
+  await modelFetch(regional, "/chat/completions", { method: "POST" });
+  assert.equal(fetch.mock.calls[1].arguments[0], regional + "/chat/completions");
+  await assert.rejects(
+    () => modelFetch("https://ws-demo.cn-beijing.maas.aliyuncs.com.example/v1", "/chat/completions", { method: "POST" }),
+    /内网或保留地址/,
+  );
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test("a saved personal model key is scoped to its endpoint and the platform key stays platform-owned", async t => {

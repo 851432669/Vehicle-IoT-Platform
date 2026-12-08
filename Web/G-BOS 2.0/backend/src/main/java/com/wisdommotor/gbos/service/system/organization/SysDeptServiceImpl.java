@@ -99,6 +99,7 @@ public class SysDeptServiceImpl implements ISysDeptService, DeptService {
         Map<String, Object> params = bo.getParams();
         LambdaQueryWrapper<SysDept> lqw = Wrappers.lambdaQuery();
         lqw.eq(SysDept::getDelFlag, SystemConstants.NORMAL);
+        lqw.and(scope -> scope.isNull(SysDept::getDeptCategory).or().ne(SysDept::getDeptCategory, "GBOS_VEHICLE"));
         lqw.eq(ObjectUtil.isNotNull(bo.getDeptId()), SysDept::getDeptId, bo.getDeptId());
         lqw.eq(ObjectUtil.isNotNull(bo.getParentId()), SysDept::getParentId, bo.getParentId());
         lqw.like(StringUtils.isNotBlank(bo.getDeptName()), SysDept::getDeptName, bo.getDeptName());

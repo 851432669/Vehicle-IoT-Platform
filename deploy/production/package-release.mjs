@@ -18,7 +18,9 @@ export async function packageRelease(output, values) {
   await fs.mkdir(path.join(output,'migrations'));
   for(const name of [
     'V018__can_reception.sql', 'V024__direct_messages.sql', 'V025__repair_work_orders.sql',
-    'V026__desktop_flash_records.sql', 'V027__account_applications.sql', 'V028__support_tickets.sql'
+    'V026__desktop_flash_records.sql', 'V027__account_applications.sql', 'V028__support_tickets.sql',
+    'V029__original_gbos_history.sql', 'V030__vehicle_organizations.sql',
+    'V031__vehicle_organization_membership.sql', 'V032__vehicle_organization_sibling_names.sql'
   ]){
    await fs.copyFile(path.resolve(source,'../../Web/G-BOS 2.0/backend/src/main/resources/db/migration',name),path.join(output,'migrations',name));
   }

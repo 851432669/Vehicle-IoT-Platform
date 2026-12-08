@@ -27,11 +27,16 @@ test('release contains immutable images, verifiable content and no private files
    ['V026__desktop_flash_records.sql', 'gb2_flash_record'],
    ['V027__account_applications.sql', 'gb2_account_application'],
    ['V028__support_tickets.sql', 'gb2_support_ticket'],
-   ['V028__support_tickets.sql', 'gb2_support_reply']
+   ['V028__support_tickets.sql', 'gb2_support_reply'],
+   ['V029__original_gbos_history.sql', 'gb2_original_signal_minute'],
+   ['V029__original_gbos_history.sql', 'gb2_original_daily_report'],
+   ['V030__vehicle_organizations.sql', 'gb2_vehicle_organization']
   ]){
    const migration=await fs.readFile(path.join(output,'migrations',name),'utf8');
    assert.ok(migration.includes(`CREATE TABLE IF NOT EXISTS ${table} (`));
   }
+  assert.match(await fs.readFile(path.join(output,'migrations','V031__vehicle_organization_membership.sql'),'utf8'),/vehicle_org_id/);
+  assert.match(await fs.readFile(path.join(output,'migrations','V032__vehicle_organization_sibling_names.sql'),'utf8'),/uq_vehicle_organization_sibling/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
 /** 生产HTTPS必须启用多路复用和会话复用，且只对指纹静态资源设置长期缓存。 */

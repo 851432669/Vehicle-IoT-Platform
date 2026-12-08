@@ -4,6 +4,7 @@ import {useEffect,useRef,useState} from "react";
 import {t as tr,tv,useLocale} from "@/lib/i18n/react";
 import {api,exportAll,type BusinessPage} from "../business-api";
 import {GbosSelect,type SelectChoice} from "../GbosSelect";
+import {VehicleSelect} from "../VehicleSelect";
 import {GbosDialog} from "../GbosDialog";
 import {vehicles} from "../data";
 import {simulationFrames} from "./can-simulator";
@@ -79,7 +80,7 @@ export function CanSimulationDialog({onClose,notify}:{onClose:()=>void;notify:(v
   return <GbosDialog title="CAN模拟收发" wide className="protocol-dialog can-simulation-dialog" onClose={close} onSave={running||reading?undefined:run} saveText="开始模拟">
     <p>{tr("仅对选中车辆发送SIMULATION帧，每秒一批，最长30秒。不会发送真实车辆控制命令。")}</p>
     <div className="record-grid">
-      <label className="record-field"><span>{tr("车辆")}</span><GbosSelect label="模拟车辆" value={vehicle} onChange={value=>{setVehicle(value);setHistory(null);setReceived([]);}} options={fleet.length?fleet:vehicles.map(v=>({value:v.id,label:v.name}))} disabled={running||reading}/></label>
+      <label className="record-field"><span>{tr("车辆")}</span><VehicleSelect label="模拟车辆" value={vehicle} onChange={value=>{setVehicle(value);setHistory(null);setReceived([]);}} allowedChoices={fleet.length ? fleet : undefined} /></label>
       <label className="record-field"><span>{tr("协议版本")}</span><GbosSelect label="模拟协议版本" value={protocol} onChange={value=>{setProtocol(value);setHistory(null);setReceived([]);}} options={versions} disabled={running||reading}/></label>
       <label className="record-field"><span>{tr("时长(秒)")}</span><input aria-label={tr("时长(秒)")} type="number" min={1} max={30} value={seconds} onChange={event=>setSeconds(Number(event.target.value))} disabled={running}/></label>
     </div>

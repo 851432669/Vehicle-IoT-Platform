@@ -19,7 +19,7 @@ export interface ReportChart {
   title: string;
   unit: string;
   labels: string[];
-  kind: "line" | "bar";
+  kind: "line" | "bar" | "stacked";
   series: {
     name: string;
     color: string;
@@ -103,6 +103,44 @@ export function reportCharts(report: VehicleProfileReport) {
       title: "高频故障码", unit: "次", kind: "bar", labels: faults.map(fault => fault.faultCode),
       series: [{ name: "故障", color: C.coral, values: faults.map(fault => fault.occurrences) }],
     },
+    faultDurationBuckets: {
+      title: "故障持续时长分档", unit: "条", kind: "bar",
+      labels: (report.faultReport?.durationBuckets || []).map(b => b.label),
+      series: [{ name: "故障条数", color: C.coral, values: (report.faultReport?.durationBuckets || []).map(b => b.count) }],
+    },
+    faultReportHourly: {
+      title: "故障发生时段分布 (0–23时)", unit: "条", kind: "bar",
+      labels: (report.faultReport?.hourlyDistribution || []).map(h => h.label),
+      series: [{ name: "故障条数", color: C.coral, values: (report.faultReport?.hourlyDistribution || []).map(h => h.count) }],
+    },
+    fleetDailyEnergy: {
+      title: "每日总能耗趋势", unit: "kWh", kind: "bar",
+      labels: (report.fleetOps?.dailySeries || []).map(d => d.date),
+      series: [{ name: "日能耗", color: C.violet, values: (report.fleetOps?.dailySeries || []).map(d => d.activeVehicles > 0 ? d.energyKwh : null) }],
+    },
+    fleetDailyEc100km: {
+      title: "每日百公里电耗（已屏蔽 <1 km 断点）", unit: "kWh/100km", kind: "line",
+      labels: (report.fleetOps?.dailySeries || []).map(d => d.date),
+      series: [{ name: "百公里电耗", color: C.teal, values: (report.fleetOps?.dailySeries || []).map(d => d.ec100kmValid ? d.ec100km : null) }],
+    },
+    regenSpeedBuckets: {
+      title: "分车速区间能量回收", unit: "kWh", kind: "bar",
+      labels: (report.regenReport?.speedBuckets || []).map(b => b.label),
+      series: [{ name: "回收电量", color: C.teal, values: (report.regenReport?.speedBuckets || []).map(b => b.regenKwh) }],
+    },
+    regenPedalModes: {
+      title: "分踏板工况回收构成", unit: "kWh", kind: "bar",
+      labels: (report.regenReport?.pedalModes || []).map(p => p.label),
+      series: [{ name: "回收电量", color: C.violet, values: (report.regenReport?.pedalModes || []).map(p => p.regenKwh) }],
+    },
+    regenEcComparison: {
+      title: "能量回收对百公里电耗降幅对比", unit: "kWh/100km", kind: "bar",
+      labels: (report.regenReport?.dailyTable || []).map(d => d.date),
+      series: [
+        { name: "假设无回收", color: C.muted, values: (report.regenReport?.dailyTable || []).map(d => d.ecWithoutRegen) },
+        { name: "实际(含回收)", color: C.teal, values: (report.regenReport?.dailyTable || []).map(d => d.ecWithRegen) },
+      ],
+    },
   } satisfies Record<string, ReportChart>;
 }
 
@@ -114,7 +152,10 @@ function paintText(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
 }
 
 /** 网页与导出共用刻度、线型、颜色和数值语义。 */
-export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportChart, x: number, y: number, w: number, h: number, active = -1, zoom = 1) {
+export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportChart, x: number, y: number, w: number, h: number, active = -1, zoom = 1, theme: "light" | "dark" = "dark") {
+  const C = theme === "light"
+    ? { text: "#162d43", muted: "#415568", panel: "#f8fafc", border: "#cbd5e1", grid: "#dbe4ed" }
+    : REPORT_CHART_COLOR;
   const left = 56 * zoom;
   const right = w - 20 * zoom;
   const top = 72 * zoom;
@@ -152,7 +193,9 @@ export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportCha
     return;
   }
   const min = Math.min(0, ...values);
-  const max = Math.max(0, ...values);
+  const totals = chart.kind === "stacked"
+    ? chart.labels.map((_, index) => chart.series.reduce((sum, series) => sum + (series.values[index] ?? 0), 0)) : [];
+  const max = Math.max(0, ...values, ...totals);
   const targetStep = Math.max((max - min) / 3, values.every(Number.isInteger) ? 1 : 0.01);
   const magnitude = 10 ** Math.floor(Math.log10(targetStep));
   const step = ([1, 2, 2.5, 5, 10].find(n => n * magnitude >= targetStep) ?? 10) * magnitude;
@@ -181,16 +224,20 @@ export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportCha
     ctx.fillStyle = "#ffffff0e";
     ctx.fillRect(left + active * slot, top, slot, bottom - top);
   }
+  const stackedBase = Array<number>(length).fill(0);
   for (const [seriesIndex, series] of chart.series.entries()) {
     const valid = (value: number | null): value is number => value != null && Number.isFinite(value);
-    if (chart.kind === "bar") {
-      const width = Math.min(34 * zoom, slot * 0.68 / chart.series.length);
+    if (chart.kind === "bar" || chart.kind === "stacked") {
+      const stacked = chart.kind === "stacked";
+      const width = Math.min(56 * zoom, slot * 0.68 / (stacked ? 1 : chart.series.length));
       for (const [index, value] of series.values.entries()) {
         if (!valid(value) || value === 0) continue;
-        const leftBar = center(index) + (seriesIndex - chart.series.length / 2) * width;
-        const height = Math.abs(yPos(0) - yPos(value));
-        const barTop = Math.min(yPos(0), yPos(value));
-        const radius = Math.min(4 * zoom, width * 0.36, height);
+        const leftBar = stacked ? center(index) - width / 2 : center(index) + (seriesIndex - chart.series.length / 2) * width;
+        const base = stacked ? stackedBase[index] : 0;
+        const height = Math.abs(yPos(base) - yPos(base + value));
+        const barTop = Math.min(yPos(base), yPos(base + value));
+        if (stacked) stackedBase[index] += value;
+        const radius = stacked ? 0 : Math.min(4 * zoom, width * 0.36, height);
         const fill = ctx.createLinearGradient(0, barTop, 0, barTop + height);
         fill.addColorStop(0, series.color);
         fill.addColorStop(1, `${series.color}82`);

@@ -53,6 +53,24 @@ SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
 SQL
 )
 [[ $DESKTOP_SCHEMA_READY == 4 ]] || { echo 'Review and apply V026 to V028 before deployment' >&2; exit 1; }
+VEHICLE_HISTORY_SCHEMA_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
+  'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -N "$MYSQL_DATABASE"' <<'SQL'
+SELECT (
+  (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'
+     AND table_name IN ('gb2_original_signal_minute','gb2_original_daily_report','gb2_vehicle_organization',
+                        'gb2_vehicle_organization_reader','gb2_vehicle_organization_transfer')) = 5
+  AND (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+     AND ((table_name='gb2_vehicle' AND column_name='vehicle_org_id')
+       OR (table_name='gb2_vehicle_organization' AND column_name='parent_id'))) = 2
+  AND (SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE()
+     AND ((table_name='gb2_vehicle' AND index_name='ix_vehicle_organization_membership')
+       OR (table_name='gb2_vehicle_organization' AND index_name='uq_vehicle_organization_sibling'))) = 2
+  AND NOT EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE()
+     AND table_name='gb2_vehicle_organization' AND index_name='uq_vehicle_organization_name')
+);
+SQL
+)
+[[ $VEHICLE_HISTORY_SCHEMA_READY == 1 ]] || { echo 'Review and apply V029 to V032 before deployment' >&2; exit 1; }
 # 在改变应用前完成拉取；拉取失败时原服务保持运行。
 compose_at "$RELEASE" pull backend web
 if [[ -n $PREVIOUS && $PREVIOUS != "$RELEASE" ]]; then

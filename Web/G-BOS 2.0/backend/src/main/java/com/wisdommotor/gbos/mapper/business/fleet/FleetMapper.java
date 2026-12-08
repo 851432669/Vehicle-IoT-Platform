@@ -42,6 +42,13 @@ public interface FleetMapper {
                     + " del_flag='0'")
     String departmentName(@Param("tenant") String tenant, @Param("dept") Long dept);
 
+    @Update("""
+            UPDATE sys_dept SET dept_name=#{name}
+             WHERE tenant_id=#{tenant} AND dept_id=#{dept} AND dept_name=#{current} AND del_flag='0'
+            """)
+    int renameDepartment(@Param("tenant") String tenant, @Param("dept") Long dept,
+                         @Param("current") String current, @Param("name") String name);
+
     /** 查找本组织指定编号的终端，供车辆编辑子表绑定。 */
     @Select(
             "SELECT id,tenant_id,dept_id,terminal_no,protocol_type,version FROM gb2_terminal WHERE"
