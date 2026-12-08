@@ -198,7 +198,8 @@ class ReportDecouplingWorkflowTest {
                 "V016__user_habits",
                 "V018__can_reception",
                 "V019__vehicle_location_snapshot",
-                "V029__original_gbos_history", "V030__vehicle_organizations", "V031__vehicle_organization_membership", "V032__vehicle_organization_sibling_names"
+                "V029__original_gbos_history", "V030__vehicle_organizations", "V031__vehicle_organization_membership",
+                "V032__vehicle_organization_sibling_names", "V033__original_signal_cos_storage"
         };
         var files = Arrays.stream(names)
                 .map(name -> new ClassPathResource("db/migration/" + name + ".sql"))
@@ -222,7 +223,7 @@ class ReportDecouplingWorkflowTest {
         String vehicle = createVehicle("转移测试车");
         createVehicle("同组另一辆");
         var day = java.time.LocalDate.of(2026, 11, 1);
-        jdbc.update("INSERT INTO gb2_original_signal_minute VALUES('a',1,?,'vehicleControlUnit',0,?,?)", vehicle, new byte[]{1}, new byte[]{2});
+        jdbc.update("INSERT INTO gb2_original_signal_minute(tenant_id,dept_id,vehicle_id,system_name,minute_epoch,second_index,payload) VALUES('a',1,?,'vehicleControlUnit',0,?,?)", vehicle, new byte[]{1}, new byte[]{2});
         jdbc.update("INSERT INTO gb2_original_daily_report VALUES('a',1,'energy',?,1,?,'{}')", day, vehicle);
         jdbc.update("INSERT INTO gb2_original_daily_report VALUES('a',1,'signal-sync',?,1,?,'{}')", day, vehicle);
         var viewer = new RequestIdentity("a", 9L, 12L);
