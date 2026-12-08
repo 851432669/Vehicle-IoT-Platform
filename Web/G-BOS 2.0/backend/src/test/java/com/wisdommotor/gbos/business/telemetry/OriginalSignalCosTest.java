@@ -50,7 +50,7 @@ class OriginalSignalCosTest {
         assertNull(storedRow.get("payload"));
         String cosKey = (String) storedRow.get("cos_key");
         assertNotNull(cosKey);
-        assertTrue(cosKey.startsWith("prod/original-history/v1/t1/100/v1/") && cosKey.endsWith(".ndjson.gz"));
+        assertTrue(cosKey.startsWith("prod/telemetry-can/original-history/v1/t1/100/v1/") && cosKey.endsWith(".ndjson.gz"));
         assertNotNull(storedRow.get("payload_sha256"));
 
         // Verify inline MySQL legacy rows still coexist and read back alongside COS-backed rows.
