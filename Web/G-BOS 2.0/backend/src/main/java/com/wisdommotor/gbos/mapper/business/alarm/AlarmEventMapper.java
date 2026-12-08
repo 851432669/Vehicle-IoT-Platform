@@ -109,7 +109,7 @@ public class AlarmEventMapper {
 
     private String eventColumns() {
         return "SELECT"
-                    + " a.*,d.event_type,d.event_level,d.speed,d.description,d.source,d.risk,d.fault_code,v.plate_no"
+                    + " a.*,d.event_type,d.event_level,d.speed,d.description,d.source,d.risk,d.fault_code,v.plate_no,v.energy_type"
                     + " FROM gb2_alarm a LEFT JOIN gb2_alarm_detail d ON d.id=a.id AND"
                     + " d.tenant_id=a.tenant_id AND d.dept_id=a.dept_id LEFT JOIN gb2_vehicle v ON"
                     + " v.id=a.vehicle_id AND v.tenant_id=a.tenant_id AND v.dept_id=a.dept_id";
@@ -161,7 +161,7 @@ public class AlarmEventMapper {
                 + " AND (:handle='' OR a.handle_state=:handle) AND (:source='' OR"
                 + " d.source=:source) AND (:method='' OR a.handling_method=:method) AND"
                 + " TIMESTAMPDIFF(SECOND,a.started_at,COALESCE(a.ended_at,:now))>=:minSeconds"
-                + " AND (:faultCode='' OR d.fault_code=:faultCode)"
+                + " AND (:faultCode='' OR d.fault_code IN (:faultCodes))"
                 + " AND (:faultOnly=false OR (d.fault_code IS NOT NULL AND d.fault_code<>''))";
     }
 
@@ -197,6 +197,8 @@ public class AlarmEventMapper {
                     case "三级" -> "3";
                     default -> level;
                 };
+        String rawFaultCode = filters.getOrDefault("faultCode", "").trim();
+        var faultVariants = com.wisdommotor.gbos.service.business.support.FaultCodeCatalog.variants(rawFaultCode);
         return new MapSqlParameterSource("tenant", tenant)
                 .addValue("dept", dept)
                 .addValue("from", Timestamp.from(from))
@@ -209,7 +211,8 @@ public class AlarmEventMapper {
                 .addValue("handle", handle)
                 .addValue("level", level)
                 .addValue("source", filters.getOrDefault("报警来源", ""))
-                .addValue("faultCode", filters.getOrDefault("faultCode", ""))
+                .addValue("faultCode", rawFaultCode)
+                .addValue("faultCodes", faultVariants.isEmpty() ? List.of("") : faultVariants)
                 .addValue("faultOnly", filters.getOrDefault("faultOnly", "false").equals("true"));
     }
     /** 汇总授权车辆区间内的故障码频次排行与累计持续时长。 */

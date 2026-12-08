@@ -26,6 +26,9 @@ const {
   parseBeijingTimestamp, toolCorrelateFaultFreezeFrame, toolGetVehicleProfileReport, toolQueryFaultAlarms,
 } = await import("../src/server/ai/tools.ts");
 const { addCustomKnowledgeDoc, findMaintenanceSop, searchKnowledge } = await import("../src/server/ai/rag.ts");
+const { analyzeVehicleReport } = await import("../src/server/ai/report-analyzer.ts");
+const { analyzeSubsystemRows, faultCodeVariants, lookupFaultCode } = await import("../src/components/sites/gbos/subsystem-analyzer.ts");
+const { runAgentChat, selectToolsForTurn } = await import("../src/server/ai/agent.ts");
 hooks.deregister();
 
 const ctx = {
@@ -91,6 +94,30 @@ test("freeze frame uses alarm vehicle and exact Beijing window; empty and failed
   assert.deepEqual(result.data.subsystems.map(row => row.state), ["partial", "empty", "unavailable", "empty"]);
 });
 
+test("asking whether the fleet needs alarm handling answers directly without a proposal", async t => {
+  const prompt = "请结合故障码 0x0476 (01142)（电机水循环冷却温度过高）和冻结帧，分析 车队 的排查步骤与是否需要处理报警。查 2026-12-01 至 2026-12-07。";
+  let queries = 0;
+  mockBackend(t, (path, body) => {
+    queries++;
+    assert.equal(path, "/gbos2/events/query");
+    assert.deepEqual(body.filters, { from: "2026-12-01", to: "2026-12-07", faultOnly: "true", faultCode: "01142" });
+    return { rows: [], total: 0 };
+  });
+  const result = await runAgentChat(ctx, [{ role: "user", content: prompt }], {
+    lastVehicleId: "unrelated-vehicle", lastVehicleName: "SIM-099",
+  });
+  assert.equal(queries, 1);
+  assert.equal(result.mode, "local-rag");
+  assert.equal(result.reply, "2026-12-01 至 2026-12-07，授权车队未查到 01142 报警。请提供报警事件 ID，或车牌和触发时间，先核对冻结帧再判断是否处置。");
+  assert.deepEqual(result.confirmations, []);
+  assert.equal(result.updatedContext.lastVehicleId, undefined);
+  assert.ok(result.citations.every(citation => citation.title.startsWith("故障码 01142")));
+  for (const compact of [true, false]) {
+    const tools = selectToolsForTurn(prompt, compact, ctx.identity).tools;
+    assert.ok(tools.every(tool => !/^propose_(?:batch_)?alarm_handling$/.test(tool.function.name)));
+  }
+});
+
 test("alarm evidence carries the database event and filters", async t => {
   mockBackend(t, (path, body) => {
     assert.equal(path, "/gbos2/events/query");
@@ -128,4 +155,103 @@ test("manufacturer SOP needs exact model, protocol, subsystem and code in the cu
   assert.deepEqual(findMaintenanceSop("scope-a", { ...scope, protocolVersion: "V2" }), []);
   assert.deepEqual(findMaintenanceSop("scope-b", scope), []);
   assert.ok(searchKnowledge("Fixture 01101", { tenantId: "scope-a" }).every(hit => !hit.doc.title.startsWith("SOP")));
+});
+
+test("analyzeVehicleReport evaluates operation and CAN data normally even when gpsPoints is 0", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "gbos-report-ai-test-"));
+  const previous = process.env.GBOS2_AI_DIR;
+  process.env.GBOS2_AI_DIR = join(directory, "sessions");
+  t.after(() => {
+    if (previous === undefined) delete process.env.GBOS2_AI_DIR;
+    else process.env.GBOS2_AI_DIR = previous;
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const insights = await analyzeVehicleReport(
+    {
+      scope: "vehicle",
+      vehicleIds: ["sg-1"],
+      vehicleCount: 1,
+      from: "2026-11-24",
+      to: "2026-11-30",
+      dailyMileage: [{ date: "2026-11-24", mileage: 46.5 }],
+      summary: {
+        totalMileage: 46.5,
+        totalPoints: 1200,
+        operationSamples: 1200,
+        gpsPoints: 0,
+        maxSpeed: 58,
+        movingAvgSpeed: 31.2,
+        totalAlarms: 0,
+        totalFaults: 0,
+      },
+      subsystemAnalysis: { system: "vehicleControlUnit", sampleCount: 60 },
+    },
+    { tenantId: "t1", userId: "u1" },
+    { tenantId: "t1", deptId: "1", userId: "u1", permissions: [], roles: [] },
+  );
+  assert.doesNotMatch(insights.executiveSummary, /缺少有效定位样本/);
+  assert.match(insights.executiveSummary, /缺定位仅影响轨迹与 GPS 里程/);
+
+  assert.ok(faultCodeVariants("0x044E").includes("01102"));
+  assert.ok(faultCodeVariants("01102").includes("0x044E"));
+  const decoded = lookupFaultCode("0x044E");
+  assert.equal(decoded.normalizedCode, "01102");
+  assert.equal(decoded.matchedDictionary, true);
+  assert.match(decoded.description, /蓄电池电压过低/);
+
+  const hexFaultReport = await analyzeVehicleReport(
+    {
+      scope: "vehicle",
+      vehicleIds: ["sg-1"],
+      vehicleCount: 1,
+      from: "2026-11-24",
+      to: "2026-11-30",
+      forceRefresh: true,
+      summary: { totalMileage: 46.5, totalPoints: 100, operationSamples: 100, gpsPoints: 0, totalAlarms: 1, totalFaults: 1 },
+      faultCodes: [{ faultCode: "0x044E", eventType: "整车故障", occurrences: 3, durationSeconds: 180 }],
+    },
+    { tenantId: "t1", userId: "u1" },
+    { tenantId: "t1", deptId: "1", userId: "u1", permissions: [], roles: [] },
+  );
+  assert.match(hexFaultReport.faultDiagnostics[0].protocolRef, /01102/);
+  assert.match(hexFaultReport.faultDiagnostics[0].diagnosticNote, /蓄电池电压过低/);
+
+  // 验证 0xFFFF 上电瞬态值 (6553.5V / 5553.5A) 自动清洗，且停驶占比/低里程异常处理在摘要中透出
+  const subCleaned = analyzeSubsystemRows(
+    [
+      { vehicleId: "v1", 车牌号: "测试车", 数据时间: "2026-10-15T08:00:00Z", "电池电压(V) [S0101010034]": 6553.5, "电池放电/充电电流(A) [S0101010031]": 5553.5 },
+      { vehicleId: "v1", 车牌号: "测试车", 数据时间: "2026-10-15T08:00:02Z", "电池电压(V) [S0101010034]": 663.2, "电池放电/充电电流(A) [S0101010031]": -45.0 },
+    ],
+    "vehicleControlUnit",
+  );
+  assert.equal(subCleaned.filteredTransientCount, 2);
+  const vStat = subCleaned.numericSignals.find(s => s.field.includes("电池电压"));
+  assert.equal(vStat?.max, 663.2);
+
+  const deepInsights = await analyzeVehicleReport(
+    {
+      scope: "fleet",
+      vehicleCount: 2,
+      from: "2026-11-24",
+      to: "2026-11-26",
+      forceRefresh: true,
+      summary: { totalMileage: 100, totalPoints: 200, operationSamples: 200, gpsPoints: 0, totalAlarms: 10, totalFaults: 10, levelCounts: { level3: 10 } },
+      faultCodes: [{ faultCode: "01116", eventType: "充电插枪与行车上电互斥", occurrences: 8, durationSeconds: 50000 }],
+      faultReport: {
+        summary: { totalCount: 10, vehicleCount: 2, uncataloguedCodeCount: 2, topDurationCode: "01116", topDurationSharePct: 96.2 },
+      },
+      fleetOps: {
+        lowMileageOutliers: [{ date: "2026-10-16", mileageKm: 0.6, energyKwh: 3.04, rawEc100km: 506.67 }],
+      },
+      regenReport: {
+        summary: { plateNo: "香港威力-257510004", regenKwh: 39.1867, regenContributionPct: 19.82, equivalentRangeKm: 49.31, estimatedCapacityKwh: 124.0 },
+      },
+    },
+    { tenantId: "t1", userId: "u1" },
+    { tenantId: "t1", deptId: "1", userId: "u1", permissions: [], roles: [] },
+  );
+  assert.match(deepInsights.executiveSummary, /96\.2%/);
+  assert.match(deepInsights.executiveSummary, /2 类未收录码/);
+  assert.match(deepInsights.executiveSummary, /39\.19 kWh/);
+  assert.match(deepInsights.executiveSummary, /124 kWh/);
 });

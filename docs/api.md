@@ -120,3 +120,23 @@ GET /api/gbos/auth/code增加expiresIn=60并签发HttpOnly签名挑战Cookie；P
 /api/accounts仅管理员可用，会话为HttpOnly gbos2-session，身份与租户来自原生getInfo。GET支持pageNum/pageSize（1~200）及userName/status，默认不传创建日期，返回data.rows/total；GET /{userId}读取原生详情，密码不返回。POST新建、PUT编辑：userId（仅编辑）、userName、nickName、email、phonenumber、status（0/1）、level（admin/viewer）、password（仅新建6~30位）；组织使用创建者可信组织/编辑目标原组织，角色ID由服务器解析固定两类业务角色。PUT /{userId}/password接收password，DELETE /{userId}原生软删除。账号更新/重置/删除撤销被修改用户现有会话；内置管理员和本人账号不允许在此处改权、停用或重置。
 
 统一响应{code:200,data}；HTTP401登录失效、403非管理员/跨租户、400表单或业务拒绝、409两类角色未配置、503不可用。控制器调用账号服务，再由固定原生API适配器持久化；无自动SQL迁移。非管理员车辆POST查询有白名单，写入和原生system管理代理返回403，不能仅靠隐藏菜单限制。版本库不保存会话、密码、私有连接配置。
+
+## 车辆组织（2026-12-07）
+
+应用 `V030__vehicle_organizations.sql`、`V031__vehicle_organization_membership.sql` 和 `V032__vehicle_organization_sibling_names.sql` 后，`GET /gbos2/vehicle-organizations` 向有效登录账号返回同企业的车辆组织树字段及车辆归属。组织的 `parentId` 为字符串 `0` 时表示顶层。同一上级的车辆组织名称唯一，不同路径可同名。车辆档案列表可以用 `organizationIds` 匹配一个或多个组织，工作台查看父组织时一并传入各级子组织。
+
+管理员用 `POST /gbos2/vehicle-organizations` 提交 `name` 和 `parentId` 新增顶层组织或子组织，用 `PUT /gbos2/vehicle-organizations/{id}` 提交 `currentName` 和 `name` 改名。`PUT /gbos2/vehicle-organizations/vehicles/{id}/transfer` 接收 `fromOrganizationId`、`toOrganizationId`，在事务中保存车辆归属并记录操作人。车辆 ID、终端绑定、历史记录与同步回执沿用现有数据。
+
+车辆组织没有独立的数据授权。已登录用户沿用现有功能权限并在所属企业范围内查询。输入无效返回 400，找不到同企业的目标组织或车辆返回 404，竞争更新返回 409。
+
+## 车辆图文专题报告（2026-12-08）
+
+`POST /gbos2/reports/vehicle-profile/query` 沿用会话对应的租户、授权车辆及北京时间查询范围，单次最多 31 天。故障汇报使用 `reportTemplate=fault_vcu`。可通过 `exactFaultLevel` 只统计某一级，省略时沿用 `minFaultLevel`，并可配合 `minFaultDurationSec`。回执 `faultReport.filters` 返回实际口径，`detailsTotal` 返回命中数，记录级附录返回前 500 条。
+
+总体运行月报 `fleet_ops` 的 `fleetOps.dailySeries.energyMeasuredVehicles` 返回逐日能耗有效车辆数，`kpis.energyVehicleDays` 汇总有能耗观测的车辆日。百公里电耗缺失时随日返回排除原因。仅在活动车辆能耗覆盖完整且达到最低里程阈值时生成效率指标，已观测的零能耗保留为零。
+
+能量回收 `regen_trip` 可在日期窗口内传入逗号分隔的 `regenDates`（最多 31 个北京时间日期），服务只对这些日期选择车辆并读取 VCU 逐秒归档。省略时分析整段范围。响应 `regenReport.selectedDates` 回显指定日期，`speedTimeDays` 返回按每 5 km/h 分箱的逐日行驶和回收秒数。对账字段缺少平台观测时返回 null。网页预览、图册和 PDF 的分析图表使用同一份报告数据，Markdown 保留结论、表格和计算口径。
+
+筛选条件 `includeDataQuality=true` 附加 `dataQuality`。数据来自授权车辆的原站整车控制器逐秒归档。`days` 返回逐日覆盖、报文缺口及 DC/DC 状态缺失计数，`missingDays` 区分无报文和有报文无状态，`gaps` 每种类型保留最长的 50 个案例。相邻端点间隔达到 60 秒记为缺口，跨日缺口归到后一观测日。整日无归档的日期单列覆盖缺失。能量回收专题沿用 `regenDates`，未勾选日期也会分隔端点。`requestedVehicles`、`vehiclesWithArchive` 和 `checkedVehicles` 显示实际核查范围，单次最多解码 31 车日的归档。
+
+筛选条件 `reportTemplate=vcu_data_quality` 直接生成整车控制器数据完整性专题。响应包含报告范围及 `dataQuality`，查询仅扫描该专题需要的授权车辆逐秒归档。站内分享保留专题类型，接收方打开时重新验证车辆范围。

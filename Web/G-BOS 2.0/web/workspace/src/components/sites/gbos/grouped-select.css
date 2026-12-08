@@ -1,0 +1,19 @@
+.gbos-select-grouped .gbos-select-folder,
+.gbos-select-grouped .gbos-select-option {
+  width: 100%;
+  min-height: 34px;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 5px 12px;
+  color: var(--v-text, #233442);
+  text-align: left;
+}
+.gbos-select-grouped .gbos-select-folder { font-weight: 600; }
+.gbos-select-grouped .gbos-select-folder span,
+.gbos-select-grouped .gbos-select-option span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gbos-select-grouped .gbos-select-folder small,
+.gbos-select-grouped .gbos-select-option > svg { margin-left: auto; }
+.gbos-select-grouped .gbos-select-folder small { color: var(--v-muted, #657380); font-weight: 400; }
+.gbos-select-grouped .gbos-select-option { padding-left: 38px; }
+.gbos-select-grouped .highlighted { background: var(--v-surface-muted, #f1f6f5); }
+.gbos-select-grouped .selected { color: var(--v-accent, #146453); font-weight: 600; }

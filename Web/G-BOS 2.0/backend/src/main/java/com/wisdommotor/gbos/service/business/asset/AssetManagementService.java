@@ -1,6 +1,7 @@
 package com.wisdommotor.gbos.service.business.asset;
 
 import com.wisdommotor.gbos.domain.business.document.DocumentTable;
+import com.wisdommotor.gbos.common.core.constant.CacheNames;
 import com.wisdommotor.gbos.domain.business.fleet.Terminal;
 import com.wisdommotor.gbos.domain.business.fleet.bo.BindTerminalBo;
 import com.wisdommotor.gbos.domain.business.fleet.bo.CreateTerminalBo;
@@ -21,6 +22,7 @@ import com.wisdommotor.gbos.domain.business.support.vo.BusinessPageVo;
 import com.wisdommotor.gbos.mapper.business.document.BusinessDocumentMapper;
 import com.wisdommotor.gbos.mapper.business.fleet.FleetMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -30,6 +32,8 @@ import java.util.*;
 @Service
 @Transactional
 public class AssetManagementService {
+    private static final List<String> SOURCE_VEHICLE_FIELDS = List.of(
+            "原平台车辆ID", "原平台车牌号", "原平台终端号", "原平台分组", "历史分组");
     /** 批量删除按ID排序并在同一事务内执行，任意引用或版本冲突均回滚整批。 */
     public void deleteRows(RequestIdentity who, String resource, List<RecordDeleteBo> rows) {
         if (rows.isEmpty() || rows.size() > 200)
@@ -90,6 +94,14 @@ public class AssetManagementService {
         if (id == null)
             vehicleId = fleet.createVehicle(who, new CreateVehicleBo(vin, plate, energy)).id();
         else {
+            var previous = documents.optional(who, DocumentTable.VEHICLE_PROFILE, "vehicle", id);
+            var prior = previous == null ? Map.<String, Object>of() : documents.view(previous);
+            for (String key : SOURCE_VEHICLE_FIELDS) {
+                if (prior.get(key) != null) values.put(key, prior.get(key));
+            }
+            if (!text(prior, "原平台车辆ID").isEmpty() && text(prior, "原平台车牌号").isEmpty()) {
+                values.put("原平台车牌号", fleet.detail(who, id).plateNo());
+            }
             fleet.update(who, id, new UpdateVehicleBo(input.expectedVersion(), vin, plate, energy));
             vehicleId = id;
         }
@@ -161,11 +173,11 @@ public class AssetManagementService {
         boolean vehicle = resource.equals("vehicles");
         var rows =
                 vehicle
-                        ? readMapper.vehicles(who.tenantId(), who.deptId(), query)
+                        ? readMapper.vehicles(who.tenantId(), null, query)
                         : readMapper.terminals(who.tenantId(), who.deptId(), query);
         long count =
                 vehicle
-                        ? readMapper.vehicleCount(who.tenantId(), who.deptId(), query)
+                        ? readMapper.vehicleCount(who.tenantId(), null, query)
                         : readMapper.terminalCount(who.tenantId(), who.deptId(), query);
         return new BusinessPageVo(rows, count, query.page(), query.pageSize());
     }
@@ -197,6 +209,7 @@ public class AssetManagementService {
         var extension = documents.optional(who, table(resource), kind(resource), id);
         var result = new LinkedHashMap<String, Object>(base);
         if (extension != null) result.putAll(documents.decode(extension.valuesJson()));
+        if (resource.equals("vehicles")) result.put("组织名称", base.get("组织名称"));
         result.put(
                 "_version",
                 resource.equals("vehicles")
@@ -254,6 +267,21 @@ public class AssetManagementService {
     public String organizationName(RequestIdentity who) {
         String name = assets.departmentName(who.tenantId(), who.deptId());
         return name == null ? String.valueOf(who.deptId()) : name;
+    }
+
+    @CacheEvict(cacheNames = CacheNames.SYS_DEPT, key = "#who.deptId()")
+    public String renameOrganization(RequestIdentity who, String currentName, String requestedName) {
+        String name = requestedName == null ? "" : requestedName.strip();
+        if (name.isEmpty() || name.length() > 30) {
+            throw new BusinessFault("ORGANIZATION_NAME_INVALID", "组织名称应为 1 至 30 个字符。");
+        }
+        String existing = assets.departmentName(who.tenantId(), who.deptId());
+        if (existing == null) throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "当前组织不存在或不可访问。");
+        if (!existing.equals(currentName) ||
+                (!existing.equals(name) && assets.renameDepartment(who.tenantId(), who.deptId(), existing, name) != 1)) {
+            throw new BusinessFault("ORGANIZATION_NAME_CONFLICT", "组织名称已变化，请刷新后重试。");
+        }
+        return name;
     }
 
     /** 终端列表以车辆锁为起点，按终端ID排序锁定，统一多终端变更顺序。 */

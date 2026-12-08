@@ -35,13 +35,13 @@ public class AlarmEventController {
     @PostMapping("/query")
     @SaCheckPermission("gbos2:alarm:list")
     public R<BusinessPageVo> query(@RequestBody BusinessQueryBo query) {
-        return R.ok(service.query(RequestIdentity.current(), query));
+        return R.ok(service.query(RequestIdentity.vehicleData(query.value("vehicleId")), query));
     }
 
     /** 从事件标识读取告警证据。 */
     @GetMapping("/{id}")
     @SaCheckPermission("gbos2:alarm:list")
     public R<java.util.Map<String, Object>> detail(@PathVariable String id) {
-        return R.ok(service.detail(RequestIdentity.current(), id));
+        return R.ok(service.detail(RequestIdentity.vehicleData(), id));
     }
 }

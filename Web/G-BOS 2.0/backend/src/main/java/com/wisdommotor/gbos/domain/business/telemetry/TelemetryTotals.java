@@ -29,7 +29,7 @@ public final class TelemetryTotals {
         var totals = new TelemetryTotals();
         var points =
                 input.stream()
-                        .filter(point -> point.valid() && !point.drift())
+                        .filter(point -> !point.drift())
                         .sorted(
                                 Comparator.comparing(TelemetrySample::recordedAt)
                                         .thenComparing(TelemetrySample::eventKey))

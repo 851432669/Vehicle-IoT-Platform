@@ -5,6 +5,7 @@ import { MotionButton } from "./MotionButton";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, Grid2X2, List, Maximize, Settings } from "lucide-react";
 import { GbosSelect } from "./GbosSelect";
+import { VehicleSelect } from "./VehicleSelect";
 import { GbosDateRange } from "./GbosDateRange";
 import { DataPage } from "./DataPage";
 import { BackendMedia } from "./BackendMedia";
@@ -30,7 +31,7 @@ export function PhotoHistoryPage({notify}:{notify:(message:string)=>void}) {
     {sidebar && <aside className="photo-preview"><p>{tr("暂无数据")}</p></aside>}
     <button className="photo-collapse" aria-label={tr(sidebar?"收起照片预览":"展开照片预览")} onClick={()=>setSidebar(!sidebar)}>{sidebar?<ArrowLeft size={18}/>:<ArrowRight size={18}/>}</button>
     <section className="photo-workspace"><form className="data-filters" onSubmit={e=>{e.preventDefault();notify(start>end?"结束日期不能早于开始日期":"查询完成，暂无照片数据");}}>
-      <label className="data-field"><span>{tr("车辆")}</span><GbosSelect label="车辆" value={vehicle} onChange={setVehicle} options={vehicles.map(v=>v.name)}/></label>
+      <label className="data-field"><span>{tr("车辆")}</span><VehicleSelect label="车辆" value={vehicle} onChange={setVehicle} valueKind="name"/></label>
       <label className="data-field"><span>{tr("拍照日期")}</span><GbosDateRange label="拍照日期" from={start} to={end} onChange={(from,to)=>{setStart(from);setEnd(to);}}/></label>
       {more && <label className="data-field"><span>{tr("拍照类型")}</span><GbosSelect label="拍照类型" value={type} onChange={setType} options={["主动拍照","报警拍照","定时拍照"]}/></label>}
       <div className="filter-buttons"><MotionButton kind="query" className="primary"/><MotionButton kind="reset" onClick={reset}/><button type="button" className="expand-filters" onClick={()=>setMore(!more)}>{tr(more?"收起":"展开")}<ChevronDown size={12}/></button></div>

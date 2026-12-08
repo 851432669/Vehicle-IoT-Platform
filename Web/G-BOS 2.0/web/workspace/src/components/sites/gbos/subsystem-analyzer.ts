@@ -1,7 +1,5 @@
 import signalSchemas from "@/server/simulation/signals.json";
 import rawSignalDictionary from "./signal-dictionary.json";
-import type { Vehicle } from "./data";
-import { fleetRegion, fleetRegions } from "./fleet-regions";
 
 export type SemanticType =
   | "fault_code"
@@ -121,6 +119,7 @@ export interface SubsystemAnalysis {
   sampleCount: number;
   sampledVehicleCount?: number;
   targetVehicleCount?: number;
+  filteredTransientCount?: number;
   availableFields: string[];
   numericSignals: NumericSignalStat[];
   stateSignals: StateSignalStat[];
@@ -147,27 +146,6 @@ export const SUBSYSTEM_OPTIONS: SubsystemOption[] = Object.entries(
   label: schema.title,
   fields: (schema.columns || []).filter(col => !SKIP_FIELDS.has(col)),
 }));
-
-const REGION_ORDER = fleetRegions.map(r => r.name);
-
-/** 优先按地球星环地区（中国华东/中国华南/新加坡/日本/欧洲/北美）划分车辆文件夹。 */
-export function resolveVehicleFolder(vehicle: Vehicle): string {
-  return (
-    vehicle.customGroup ||
-    vehicle.regionName ||
-    fleetRegion(vehicle.longitude, vehicle.latitude)?.name ||
-    vehicle.group ||
-    "未分组"
-  );
-}
-
-/** 按地球星环固定地区顺序排列文件夹。 */
-export function sortFolderNames(a: string, b: string): number {
-  const ia = REGION_ORDER.indexOf(a);
-  const ib = REGION_ORDER.indexOf(b);
-  if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-  return a.localeCompare(b, "zh-CN");
-}
 
 function parseNumeric(val: unknown): number | null {
   if (typeof val === "number" && Number.isFinite(val)) return val;
@@ -199,6 +177,22 @@ export function getSignalDefinition(field: string): SignalDefinition {
   return { semanticType: "continuous_trend" };
 }
 
+export function isPhysicalOutlier(field: string, value: number): boolean {
+  if (!Number.isFinite(value)) return true;
+  // 0xFFFF 上电瞬态占位值（电压 6553.5 V / 电流 5553.5 A 等）
+  if (Math.abs(value - 6553.5) < 0.05 || Math.abs(value - 5553.5) < 0.05) return true;
+  if (field.includes("电压") && !field.includes("单体")) {
+    return value < 0 || value > 1200;
+  }
+  if (field.includes("电流")) {
+    return Math.abs(value) > 2500;
+  }
+  if (field.includes("车速")) {
+    return value < 0 || value > 250;
+  }
+  return false;
+}
+
 /** 语义分组标签（用于下拉选项与界面标签）。 */
 export function getSemanticLabel(type: SemanticType): string {
   switch (type) {
@@ -220,6 +214,41 @@ export interface DecodedFaultCode {
   level?: string;
   description: string;
   matchedDictionary: boolean;
+}
+
+export function parseFaultCodeNumber(raw: unknown): number | null {
+  const rawStr = raw == null ? "" : String(raw).trim();
+  if (!rawStr) return null;
+  if (/^0x[0-9a-f]+$/i.test(rawStr)) return Number.parseInt(rawStr, 16);
+  if (/^16#[0-9a-f]+$/i.test(rawStr)) return Number.parseInt(rawStr.slice(3), 16);
+  if (/^-?\d+(\.0+)?$/.test(rawStr)) return Math.trunc(Number(rawStr));
+  if (/^[0-9a-f]{1,6}$/i.test(rawStr) && /[a-f]/i.test(rawStr)) {
+    return Number.parseInt(rawStr, 16);
+  }
+  return null;
+}
+
+/** 生成 10 进制与 16 进制互转等价故障码清单，解决原站 16 进制（0x044E）与协议库 10 进制（01102）不一致问题。 */
+export function faultCodeVariants(raw: unknown): string[] {
+  const rawStr = raw == null ? "" : String(raw).trim();
+  if (!rawStr) return [];
+  const head = rawStr.split(/\s+/)[0] || rawStr;
+  const set = new Set<string>([rawStr, head, head.toLowerCase(), head.toUpperCase()]);
+  const num = parseFaultCodeNumber(head);
+  if (num !== null && Number.isFinite(num) && num >= 0) {
+    const dec = String(num);
+    const dec5 = dec.padStart(5, "0");
+    const hexRaw = num.toString(16);
+    const hex4 = hexRaw.padStart(4, "0");
+    const hex2 = hexRaw.padStart(2, "0");
+    set.add(dec5);
+    set.add(dec);
+    for (const h of [hexRaw, hexRaw.toUpperCase(), hex4, hex4.toUpperCase(), hex2, hex2.toUpperCase()]) {
+      set.add(`0x${h.toLowerCase()}`);
+      set.add(`0x${h.toUpperCase()}`);
+    }
+  }
+  return [...set];
 }
 
 /** 将原始故障码（如 1101、"01101"、"0x044D"、0、"无故障"）标准化并查询 n8n 整车故障字典。 */
@@ -244,14 +273,7 @@ export function lookupFaultCode(raw: unknown, fallbackDescription?: string): Dec
     };
   }
 
-  let decimalCandidate: number | null = null;
-  if (/^0x[0-9a-f]+$/i.test(rawStr)) {
-    decimalCandidate = Number.parseInt(rawStr, 16);
-  } else if (/^16#[0-9a-f]+$/i.test(rawStr)) {
-    decimalCandidate = Number.parseInt(rawStr.slice(3), 16);
-  } else if (/^-?\d+(\.0+)?$/.test(rawStr)) {
-    decimalCandidate = Math.trunc(Number(rawStr));
-  }
+  const decimalCandidate = parseFaultCodeNumber(rawStr);
 
   if (decimalCandidate === 0) {
     return {
@@ -264,12 +286,7 @@ export function lookupFaultCode(raw: unknown, fallbackDescription?: string): Dec
     };
   }
 
-  const candidates: string[] = [];
-  if (decimalCandidate !== null && Number.isFinite(decimalCandidate) && decimalCandidate > 0) {
-    const decStr = String(decimalCandidate);
-    candidates.push(decStr.padStart(5, "0"), decStr);
-  }
-  candidates.push(rawStr.toUpperCase(), rawStr);
+  const candidates = faultCodeVariants(rawStr);
 
   for (const cand of candidates) {
     const entry = signalDictionary.faultCodes[cand];
@@ -287,7 +304,7 @@ export function lookupFaultCode(raw: unknown, fallbackDescription?: string): Dec
 
   return {
     rawValue: rawStr,
-    normalizedCode: candidates[0] || rawStr,
+    normalizedCode: decimalCandidate !== null && decimalCandidate > 0 ? String(decimalCandidate).padStart(5, "0") : rawStr,
     isNormal: false,
     description:
       fallbackDescription ||
@@ -375,6 +392,7 @@ export function analyzeSubsystemRows(
   const cumulativeSamples = new Map<string, SignalTimelinePoint[]>();
   const stateSamples = new Map<string, { text: string; time: string; vehicleId: string; plateNo: string }[]>();
   const faultSamplesMap = new Map<string, { raw: unknown; time: string; vehicleId: string; plateNo: string }[]>();
+  let filteredTransientCount = 0;
 
   for (const row of sorted) {
     const time = String(row.数据时间 || "");
@@ -410,6 +428,10 @@ export function analyzeSubsystemRows(
       } else {
         const num = parseNumeric(val);
         if (num !== null) {
+          if (isPhysicalOutlier(key, num)) {
+            filteredTransientCount++;
+            continue;
+          }
           const list = continuousSamples.get(key) || [];
           list.push({ time, vehicleId, plateNo, value: Number(num.toFixed(2)) });
           continuousSamples.set(key, list);
@@ -602,6 +624,7 @@ export function analyzeSubsystemRows(
     system,
     sampleCount: sorted.length,
     sampledVehicleCount: new Set(sorted.map(row => String(row.vehicleId || "")).filter(Boolean)).size,
+    filteredTransientCount,
     availableFields: [...availableFields],
     numericSignals: numericSignals.slice(0, 18),
     stateSignals: stateSignals.slice(0, 18),

@@ -3,8 +3,8 @@ import { beijingTime } from "./beijing-time";
 import { t as tr, tv, useLocale, fullText } from "@/lib/i18n/react";
 
 import { MotionButton } from "./MotionButton";
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Folder } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ChevronDown, ChevronRight, Folder, MapPin } from "lucide-react";
 import { DataPage } from "./DataPage";
 import { RecordPage, VehicleExtras, recordFields, type RecordField } from "./RecordPage";
 import { ProtocolWorkbookDialog } from "./protocol/ProtocolWorkbookDialog";
@@ -14,6 +14,12 @@ import { FenceEditor } from "./FenceEditor";
 import { BackendMedia } from "./BackendMedia";
 import { api, useBackendMode, type BusinessPage } from "./business-api";
 import { makeRows, orgs, vehicles, type Column, type DemoRow } from "./data";
+import { useAccess } from "./AccessContext";
+import { GbosSelect } from "./GbosSelect";
+import { VehicleSelect } from "./VehicleSelect";
+import { VehicleFolderPicker } from "./VehicleFolderPicker";
+import { useVehicleOrganizations, vehicleOrganizationsPath, buildMonitorGroupTree, useMonitorDirectory, buildOrganizationTree, collectOrganizationIds, collectOrganizationVehicles, mergeOrganizationFleet, notifyVehicleOrganizationsChanged, organizationPaths, unassignedOrganizationId } from "./vehicle-organizations";
+import { VehicleOrgTree } from "./VehicleOrgTree";
 
 
 const orgSelect = orgs;
@@ -30,18 +36,122 @@ function OrgTree({ value, onChange }: { value: string; onChange: (value: string)
 }
 
 const vehicleFields: RecordField[] = [
-  {label:"车牌号",required:true},{label:"车牌颜色",required:true,options:["蓝色","黄色","绿色","白色","黑色"]},
-  {label:"组织名称",required:true,options:orgSelect},{label:"车型"},{label:"VIN码"},{label:"自编号"},{label:"生产厂家"},{label:"生产序号"},
-  {label:"出厂日期",type:"date"},{label:"车辆状态",required:true,options:["在用","停用","报废"]},
-  {label:"能源类型",options:["纯电动","混合动力","柴油","汽油","氢燃料"]},{label:"车厂",required:true,options:["厦门威驰腾"]},
+  {label:"车牌号",required:true},{label:"车牌颜色",options:["蓝色","黄色","绿色","白色","黑色"]},
+  {label:"车型"},{label:"VIN码"},{label:"自编号"},{label:"生产厂家"},{label:"生产序号"},
+  {label:"出厂日期",type:"date"},{label:"车辆状态",options:["在用","停用","报废"]},
+  {label:"能源类型",options:["纯电动","混合动力","柴油","汽油","氢燃料"]},{label:"车厂",options:["厦门威驰腾"]},
 ];
 export function VehicleManagePage({notify}:{notify:(m:string)=>void}) {
   useLocale();
-  const columns: Column[] = ["序号","车牌号","自编号","车牌颜色","车型","VIN码","能源类型","终端类型","终端号","车厂","出厂日期","车辆状态","操作"].map(label=>({key:label,label}));
-  const rows = makeRows(columns,69).map((row,i)=>({...row,车牌号:i<4?vehicles[i].name:"模拟车辆-"+String(i+1).padStart(3,"0"),终端号:"DEMO"+String(i+1).padStart(4,"0"),自编号:"DEMO-"+(i+1),车牌颜色:"蓝色",终端类型:"TBOX",车厂:"厦门威驰腾",出厂日期:"2026-01-01",车辆状态:"在用"}));
-  return <RecordPage title={"车辆管理"} noun="车辆" storageKey="vehicles" initialRows={rows} columns={columns} fields={vehicleFields} notify={notify}
-    filters={[{kind:"select",label:"车辆",options:vehicles.map(v=>v.name)},{kind:"select",label:"组织名称",options:orgSelect},{kind:"select",label:"能源类型",options:["燃油车","混合动力","燃气车","纯电动","氢燃料"]},{kind:"input",label:"车型"},{kind:"input",label:"终端号"},{kind:"select",label:"车辆状态",options:["在用","停用","报废"]}]}
-    extraEditor={(draft,change)=><VehicleExtras draft={draft} change={change}/>}/>;
+  const backend = useBackendMode();
+  const administrator = useAccess() === "admin";
+  const { directory, error, refresh } = useVehicleOrganizations();
+  const { fleet: monitorFleet, refresh: refreshMonitor } = useMonitorDirectory(backend);
+  const [selection, setSelection] = useState(() => typeof location === "undefined" ? "" : new URLSearchParams(location.hash.split("?")[1]).get("organization") ?? "");
+  const [vehicleId, setVehicleId] = useState(() => typeof location === "undefined" ? "" : new URLSearchParams(location.hash.split("?")[1]).get("vehicle") ?? "");
+  const [targetId, setTargetId] = useState("");
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [transferError, setTransferError] = useState("");
+
+  const allVehicles = useMemo(() => backend ? mergeOrganizationFleet(monitorFleet, directory) : vehicles, [backend, directory, monitorFleet]);
+  const tree = useMemo(() => backend ? buildOrganizationTree(directory, true) : buildMonitorGroupTree(allVehicles), [backend, directory, allVehicles]);
+  const paths = useMemo(() => organizationPaths(tree), [tree]);
+  const organizationOf = useMemo(() => new Map((directory?.vehicles ?? []).map(item => [item.id, item.organizationId])), [directory]);
+  const byOrganization = useMemo(() => new Map(paths.map(item => [item.node.organization.id, item])), [paths]);
+  const selectedOrganization = byOrganization.get(selection);
+  const members = selectedOrganization ? new Set(collectOrganizationVehicles(selectedOrganization.node)) : null;
+  const visibleVehicles = members ? allVehicles.filter(vehicle => members.has(vehicle.id)) : allVehicles;
+  const selectedVehicle = visibleVehicles.find(vehicle => vehicle.id === vehicleId);
+  const selectedVehicleId = selectedVehicle?.id ?? "";
+  const currentOrganizationId = organizationOf.get(selectedVehicleId);
+  const currentOrganizationPath = currentOrganizationId ? byOrganization.get(currentOrganizationId)?.path : undefined;
+  const sidebarTitle = selectedOrganization?.node.organization.name ?? "全部车辆";
+  const groupVehicleIds = selection === unassignedOrganizationId ? visibleVehicles.map(vehicle => vehicle.id).join(",") : "";
+  const organizationFilter = backend && selectedOrganization && !groupVehicleIds
+    ? collectOrganizationIds(selectedOrganization.node).join(",") : "";
+  const fixedFilterQuery = new URLSearchParams({
+    ...(organizationFilter ? { organizationIds: organizationFilter } : {}),
+    ...(groupVehicleIds ? { vehicleIds: groupVehicleIds } : {}),
+    ...(selectedVehicleId ? { vehicleId: selectedVehicleId } : {}),
+  }).toString();
+  const columns: Column[] = ["序号","车牌号","自编号","组织名称","车牌颜色","车型","VIN码","能源类型","终端类型","终端号","车厂","出厂日期","车辆状态","操作"].map(label=>({key:label,label}));
+  const shown = selectedVehicle ? [selectedVehicle] : visibleVehicles;
+  const rows = backend ? [] : makeRows(columns, shown.length).map((row, index) => ({
+    ...row, _id: shown[index].id, 车牌号: shown[index].name,
+    组织名称: shown[index].group, 终端号: shown[index].terminal, 自编号: shown[index].selfNo ?? "",
+  }));
+  const targets = paths.filter(({ node }) => ![currentOrganizationId, unassignedOrganizationId].includes(node.organization.id));
+  const reload = () => { refresh(); refreshMonitor(); };
+
+  function resetTransfer() {
+    setShowTransfer(false); setTargetId(""); setTransferError("");
+  }
+  function select(id: string) {
+    if (saving) return;
+    setSelection(id); setVehicleId(""); resetTransfer();
+  }
+  function startTransfer(id: string) {
+    if (saving) return;
+    resetTransfer(); setVehicleId(id); setShowTransfer(true);
+  }
+  async function transfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedVehicle || !currentOrganizationId || !targetId || saving) return;
+    setSaving(true);
+    setTransferError("");
+    try {
+      await api(vehicleOrganizationsPath + "/vehicles/" + encodeURIComponent(selectedVehicle.id) + "/transfer", "PUT", {
+        fromOrganizationId: currentOrganizationId, toOrganizationId: targetId,
+      });
+      setSelection(targetId);
+      resetTransfer();
+      notifyVehicleOrganizationsChanged();
+      window.dispatchEvent(new Event("gbos2:datachange"));
+      notify("车辆所属组织已更新");
+    } catch (failure) {
+      setTransferError(failure instanceof Error ? failure.message : String(failure));
+    } finally { setSaving(false); }
+  }
+  return <div className="manage-split vehicle-management">
+    <VehicleOrgTree nodes={tree} selectedId={selection} loading={backend && !directory} error={error}
+      onRefresh={backend ? reload : undefined} rootLabel="全部车辆"
+      onSelectRoot={() => select("")} onSelect={node => select(node.organization.id)}
+      onManage={backend && administrator ? () => { location.hash = "#/permission/dept"; } : undefined}
+      totalVehicles={allVehicles.length} />
+    <div className="manage-split-main">
+      <div className="vehicle-management-heading">
+        <div><strong>{sidebarTitle}</strong><span className="vehicle-org-context">{selectedOrganization && selectedOrganization.depth > 0 ? selectedOrganization.path + " · " : ""}{visibleVehicles.length} 辆车</span></div>
+        <div className="filter-buttons">
+        <VehicleSelect label="查找车辆" placeholder="搜索车牌、自编号或终端号" value={selectedVehicleId}
+          disabled={saving} onChange={id => { setVehicleId(id); resetTransfer(); }} fleet={visibleVehicles} />
+        {selectedVehicle && <a className="primary" href={"#/index?vehicle=" + encodeURIComponent(selectedVehicle.id)}><MapPin size={15} />地图定位</a>}
+        {backend && administrator && selectedVehicle && <button type="button" className="org-secondary" disabled={saving} onClick={() => startTransfer(selectedVehicle.id)}>调整所属组织</button>}
+        </div>
+      </div>
+      {showTransfer && selectedVehicle && <form className="vehicle-transfer-card" onSubmit={transfer}>
+        <strong>{selectedVehicle.name} · 当前组织 {currentOrganizationPath ?? "未分配组织"}</strong>
+        {targets.length ? <GbosSelect label="目标车辆组织" placeholder="请选择目标车辆组织" value={targetId} disabled={saving}
+          onChange={setTargetId} options={targets.map(item => ({ value: item.node.organization.id, label: item.path }))} /> :
+          <p className="data-note"><a href="#/permission/dept">新增目标组织或子组织</a></p>}
+        {transferError && <p role="alert">{transferError}</p>}
+        <div className="filter-buttons">
+          <button type="submit" className="primary" disabled={!targetId || saving}>{saving ? "保存中…" : "确认调整"}</button>
+          <button type="button" disabled={saving} onClick={resetTransfer}>取消</button>
+        </div>
+      </form>}
+      {visibleVehicles.length > 0 ? <RecordPage key={selection + ":" + selectedVehicleId} fixedFilterQuery={fixedFilterQuery}
+        title="车辆管理" noun="车辆" storageKey="vehicles" initialRows={rows} columns={columns} fields={vehicleFields} notify={notify}
+        extraRowAction={backend && administrator ? row => {
+          const id = String(row._id);
+          return <button type="button" title="调整所属组织" aria-label={"调整 " + String(row.车牌号) + " 的所属组织"}
+            disabled={saving || !organizationOf.has(id)} onClick={() => startTransfer(id)}><Folder size={14} /></button>;
+        } : undefined}
+        filters={[{kind:"select",label:"能源类型",options:["燃油车","混合动力","燃气车","纯电动","氢燃料"]},{kind:"input",label:"车型"},{kind:"input",label:"终端号"},{kind:"select",label:"车辆状态",options:["在用","停用","报废"]}]}
+        extraEditor={(draft,change)=><VehicleExtras draft={draft} change={change}/>}/> :
+        directory || !backend ? <p className="data-note">此处暂无车辆。</p> : null}
+    </div>
+  </div>;
 }
 export function TerminalManagePage({notify}:{notify:(m:string)=>void}) {
   useLocale();
@@ -86,12 +196,24 @@ export function AlarmSettingPage({ notify }: { notify: (m: string) => void }) {
 
 export function PlatformRulePage({ notify }: { notify: (m: string) => void }) {
   useLocale();
+  const { directory } = useVehicleOrganizations();
+  const fleet = mergeOrganizationFleet(vehicles, directory);
+  const names = new Set(fleet.map(vehicle => vehicle.name));
   const [tab, setTab] = useState("报警规则");
   const columns: Column[] = ["策略名称", "关联车辆数", "开始时间", "结束时间", "报警限速值(km/h)", "持续时长(秒)", "状态"].map(label => ({ key: label, label }));
   const rows = makeRows(columns, 2).map((row, i) => ({ ...row, 策略名称: [tab === "报警规则" ? "超速80报警" : tab === "超速" ? "平台超速策略" : "疲劳驾驶策略", "夜间限速策略"][i], 关联车辆数: [4, 2][i], 状态: i === 0 ? "有效" : "无效" }));
   return <div className="manage-main">
     <div className="mini-tabs padded" role="tablist">{["报警规则", "超速", "疲劳驾驶"].map(value => <button key={value} role="tab" aria-selected={tab === value} className={tab === value ? "active" : ""} onClick={() => setTab(value)}>{tr(value)}</button>)}</div>
-    <RecordPage key={tab} noun={tab} storageKey={"platform-"+tab} fields={[{label:"策略名称",required:true},{label:"开始时间"},{label:"结束时间"},{label:"报警限速值(km/h)",type:"number"},{label:"持续时长(秒)",type:"number"},{label:"状态",options:["有效","无效"]}]} extraEditor={(draft,change)=><section className="record-section"><h3>{tr("规则分配")}</h3><div className="permission-checks">{vehicles.map(vehicle=><label key={vehicle.id}><input type="checkbox" checked={String(draft.关联车辆 || "").split(",").includes(vehicle.name)} onChange={e=>{const old=String(draft.关联车辆 || "").split(",").filter(Boolean);const next=e.target.checked?[...old,vehicle.name]:old.filter(name=>name!==vehicle.name);change({关联车辆:next.join(","),关联车辆数:next.length});}}/>{vehicle.name}</label>)}</div></section>} title={tab} notify={notify} columns={columns} initialRows={rows} exportName="平台规则设置-演示.csv"
+    <RecordPage key={tab} noun={tab} storageKey={"platform-"+tab} fields={[{label:"策略名称",required:true},{label:"开始时间"},{label:"结束时间"},{label:"报警限速值(km/h)",type:"number"},{label:"持续时长(秒)",type:"number"},{label:"状态",options:["有效","无效"]}]} extraEditor={(draft, change) => {
+      const existing = String(draft.关联车辆 || "").split(",").filter(Boolean);
+      const selectedIds = fleet.filter(vehicle => existing.includes(vehicle.name)).map(vehicle => vehicle.id);
+      return <section className="record-section"><h3>{tr("规则分配")}</h3><VehicleFolderPicker vehicles={fleet}
+        selectedIds={selectedIds} searchLabel="搜索规则车辆" emptyMeansAll={false} onChange={ids => {
+          const chosen = new Set(ids);
+          const assigned = [...existing.filter(name => !names.has(name)), ...fleet.filter(vehicle => chosen.has(vehicle.id)).map(vehicle => vehicle.name)];
+          change({ 关联车辆: assigned.join(","), 关联车辆数: assigned.length });
+        }} /></section>;
+    }} title={tab} notify={notify} columns={columns} initialRows={rows} exportName="平台规则设置-演示.csv"
       filters={[{ kind: "input", label: "策略名称", placeholder: "请输入策略名称" }, { kind: "select", label: "车辆", options: vehicles.map(v => v.name) }, { kind: "select", label: "规则状态", options: ["有效", "无效"] }]}
       actions={[{ label: "新增", primary: true }, { label: "删除" }]} />
   </div>;
@@ -110,6 +232,15 @@ export function InstructionPage({ notify }: { notify: (m: string) => void }) {
   const [search,setSearch]=useState(""); const [applied,setApplied]=useState("");
   const [serial,setSerial]=useState(""),[organization,setOrganization]=useState(""),[appliedSerial,setAppliedSerial]=useState(""),[appliedOrg,setAppliedOrg]=useState("");
   const [command,setCommand]=useState("读取终端版本信息");
+  const { directory } = useVehicleOrganizations();
+  const tree = buildOrganizationTree(directory, true);
+  const paths = organizationPaths(tree);
+  const chosenOrganization = paths.find(({ node }) => node.organization.id === appliedOrg);
+  const members = chosenOrganization ? new Set(collectOrganizationVehicles(chosenOrganization.node)) : null;
+  const fleet = backend && directory ? mergeOrganizationFleet(vehicles, directory) : backend ? [] : vehicles;
+  const visibleFleet = fleet.filter(vehicle => vehicle.name.includes(applied) &&
+    (!appliedSerial || (vehicle.productionNo || "").includes(appliedSerial)) &&
+    (!appliedOrg || (backend ? members?.has(vehicle.id) : vehicle.group === appliedOrg)));
   const steps = ["选择车辆", "选择解析规则", "选择采集规则", "指令下发"];
   return <main className="data-page">
     <section className="data-card step-card">
@@ -119,10 +250,11 @@ export function InstructionPage({ notify }: { notify: (m: string) => void }) {
           <form className="data-filters inline" onSubmit={event => { event.preventDefault(); setApplied(search);setAppliedSerial(serial);setAppliedOrg(organization); }}>
             <label className="data-field"><span>{tr("车牌号")}</span><input placeholder={tr("请输入车牌号")} value={search} onChange={e=>setSearch(e.target.value)} /></label>
             <label className="data-field"><span>{tr("生产序号")}</span><input placeholder={tr("请输入生产序号")} value={serial} onChange={event=>setSerial(event.target.value)}/></label>
-            <label className="data-field"><span>{tr("组织名称")}</span><select value={organization} onChange={event=>setOrganization(event.target.value)}><option value="">{tr("请选择")}</option>{orgSelect.map(org => <option value={org} key={org}>{tr(org)}</option>)}</select></label>
-            <div className="filter-buttons"><MotionButton kind="query" className="primary"/><button type="button" onClick={()=>setSelected(vehicles.map(v=>v.id))}>{tr("选择全部车辆")}</button></div>
+            <label className="data-field"><span>{tr("组织名称")}</span><GbosSelect label="组织名称" value={organization} onChange={setOrganization}
+              options={backend ? paths.map(({node,path})=>({value:node.organization.id,label:path})) : orgSelect} /></label>
+            <div className="filter-buttons"><MotionButton kind="query" className="primary"/><button type="button" onClick={()=>setSelected(visibleFleet.map(v=>v.id))}>{tr("全选筛选结果")}</button></div>
           </form>
-          <table className="inline-table"><thead><tr>{["序号", "车牌号", "生产序号", "VIN码", "终端号", "操作"].map(title => <th title={fullText(title)} key={title}>{tr(title)}</th>)}</tr></thead><tbody>{vehicles.filter(v=>v.name.includes(applied)&&(!appliedSerial||(v.productionNo||"").includes(appliedSerial))&&(!appliedOrg||v.group===appliedOrg)).map((v, i) => <tr key={v.id}><td>{tv(i + 1)}</td><td>{v.name}</td><td>{tv(backend?v.productionNo||"—":`SN2026102800${i+1}`)}</td><td>{backend?v.vin||"—":`LZGDEMO20261028${i+1}`}</td><td>{v.terminal}</td><td><button className="text-link" onClick={()=>setSelected(old=>old.includes(v.id)?old.filter(id=>id!==v.id):[...old,v.id])}>{tr(selected.includes(v.id)?"取消选择":"选择")}</button></td></tr>)}</tbody></table>
+          <table className="inline-table"><thead><tr>{["序号", "车牌号", "生产序号", "VIN码", "终端号", "操作"].map(title => <th title={fullText(title)} key={title}>{tr(title)}</th>)}</tr></thead><tbody>{visibleFleet.map((v, i) => <tr key={v.id}><td>{tv(i + 1)}</td><td>{v.name}</td><td>{tv(backend?v.productionNo||"—":`SN2026102800${i+1}`)}</td><td>{backend?v.vin||"—":`LZGDEMO20261028${i+1}`}</td><td>{v.terminal}</td><td><button className="text-link" onClick={()=>setSelected(old=>old.includes(v.id)?old.filter(id=>id!==v.id):[...old,v.id])}>{tr(selected.includes(v.id)?"取消选择":"选择")}</button></td></tr>)}</tbody></table>
         </>}
         {backend&&step===2&&<div className="step-form"><label>{tr("协议版本")}<select value={version} onChange={event=>{setVersion(event.target.value);setResolution("");setCollection("");}}><option value="">{tr("请选择")}</option>{versions.map(row=><option key={row._id} value={row._id}>{tr(row.协议名称)} {tr(row.协议版本)}</option>)}</select></label><label>{tr("解析规则")}<select value={resolution} onChange={event=>setResolution(event.target.value)}><option value="">{tr("请选择")}</option>{resolutions.filter(row=>{const parent=versions.find(value=>value._id===version);return parent&&row.协议名称===parent.协议名称&&row.协议版本===parent.协议版本;}).map(row=><option key={row._id} value={row._id}>{tr(row.Signal)}</option>)}</select></label></div>}
         {!backend&&step === 2 && <div className="step-form"><label>{tr("协议版本")}<select><option value={"演示协议 V1.0"}>{tr("演示协议 V1.0")}</option><option value={"演示协议 V2.0"}>{tr("演示协议 V2.0")}</option></select></label><label>{tr("解析规则")}<select><option value={"演示解析规则"}>{tr("演示解析规则")}</option></select></label></div>}

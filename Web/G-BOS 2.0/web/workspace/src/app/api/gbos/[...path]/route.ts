@@ -69,6 +69,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     if (messageEvents) headers.set("Accept", "text/event-stream");
     const timeout =
       endpoint.startsWith("/gbos2/messages/shared-reports/") ||
+      endpoint.startsWith("/gbos2/vehicle-organizations/vehicles/") ||
       endpoint === "/gbos2/telemetry/ingest" ||
       endpoint === "/gbos2/telemetry/can-frames" ||
       endpoint.startsWith("/gbos2/reports/")
