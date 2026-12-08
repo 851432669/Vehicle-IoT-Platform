@@ -24,7 +24,7 @@ REPORTS = {"报警统计": "alarm-stat", "车辆能耗": "energy", "充电记录
 LOCAL_ZONE = timezone(timedelta(hours=8))
 TIME = re.compile(rb'"dataTime"\s*:\s*"([0-9-]{10}) ([0-9]{2}):([0-9]{2}):([0-9]{2})"')
 SAVE_MINUTE = """
-INSERT INTO gb2_original_signal_minute VALUES (%s,%s,%s,%s,%s,%s,%s)
+INSERT INTO gb2_original_signal_minute (tenant_id,dept_id,vehicle_id,system_name,minute_epoch,second_index,payload) VALUES (%s,%s,%s,%s,%s,%s,%s)
 ON DUPLICATE KEY UPDATE second_index=VALUES(second_index),payload=VALUES(payload)
 """
 

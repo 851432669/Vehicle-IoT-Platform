@@ -71,6 +71,14 @@ SELECT (
 SQL
 )
 [[ $VEHICLE_HISTORY_SCHEMA_READY == 1 ]] || { echo 'Review and apply V029 to V032 before deployment' >&2; exit 1; }
+ORIGINAL_COS_SCHEMA_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
+  'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -N "$MYSQL_DATABASE"' <<'SQL'
+SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+  AND table_name='gb2_original_signal_minute'
+  AND column_name IN ('cos_key','payload_sha256');
+SQL
+)
+[[ $ORIGINAL_COS_SCHEMA_READY == 2 ]] || { echo 'Review and apply V033 before deployment' >&2; exit 1; }
 # 在改变应用前完成拉取；拉取失败时原服务保持运行。
 compose_at "$RELEASE" pull backend web
 if [[ -n $PREVIOUS && $PREVIOUS != "$RELEASE" ]]; then
