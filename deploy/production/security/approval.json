@@ -1,6 +1,6 @@
 {
-  "backendTree": "7a00c0319ade33dd68e8ac5b87bee414def1c15b",
-  "reviewedAt": "2026-12-03T00:49:56Z",
+  "backendTree": "802e56ae0950344994149ecc3c3cb4a74d66177a",
+  "reviewedAt": "2026-12-08T07:43:54Z",
   "expiresAt": "2026-12-10T00:00:00Z",
   "component": "pkg:maven/org.springframework/spring-webmvc@6.2.19",
   "statements": [
