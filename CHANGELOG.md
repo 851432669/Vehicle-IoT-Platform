@@ -2,6 +2,11 @@
 
 由Codex协调者统一维护。dev-rNNNN是开发集成编号，不是正式软件版本；正式版本以VERSION及vX.Y.Z附注标签为准。记录在合并前由协调者核对，本次发布授权来源为用户明确要求提交并发布到master。
 
+## 0.10.1 — 2026-12-08
+
+- 原站历史 16 子系统分钟级压缩载荷接入腾讯云 COS 对象存储（`V033` 新增 `cos_key` 与 `payload_sha256` 校验列，MySQL 仅保留索引并向后兼容内联 `payload`）。
+- 修复 `V030__vehicle_organizations.sql` 显式字符集 `utf8mb4_unicode_ci` 与 `scripts/import-original-gbos.py` 显式列名插入。详见 [发布说明](docs/releases/v0.10.1.md)。
+
 ## 0.10.0 — 2026-12-08
 
 - 统一车辆组织树、监控中心与数据表的车辆筛选。

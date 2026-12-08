@@ -2,18 +2,24 @@ package com.wisdommotor.gbos.mapper.business.telemetry;
 
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 import com.wisdommotor.gbos.domain.business.telemetry.QueryWindow;
+import com.wisdommotor.gbos.service.business.telemetry.archive.CanArchiveStorage;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class OriginalHistoryMapper {
+    private static final int COS_PARALLEL_BATCH = 24;
     private static final String VEHICLE_JOIN = """
             JOIN gb2_vehicle v ON v.id=h.vehicle_id
                 AND v.tenant_id=h.tenant_id AND v.dept_id=h.dept_id
@@ -23,16 +29,27 @@ public class OriginalHistoryMapper {
             JOIN gb2_vehicle v ON v.id=h.vehicle_id AND v.tenant_id=h.tenant_id
             """;
     private final JdbcTemplate jdbc;
+    private final CanArchiveStorage cosStorage;
 
     public OriginalHistoryMapper(DataSource source) {
+        this(source, (CanArchiveStorage) null);
+    }
+
+    @Autowired
+    public OriginalHistoryMapper(DataSource source, ObjectProvider<CanArchiveStorage> storageProvider) {
+        this(source, storageProvider == null ? null : storageProvider.getIfAvailable());
+    }
+
+    public OriginalHistoryMapper(DataSource source, CanArchiveStorage cosStorage) {
         this.jdbc = new JdbcTemplate(source);
+        this.cosStorage = cosStorage;
     }
 
     public record Key(String vehicle, long minute) {}
     public record Minute(Key key, byte[] seconds) {}
     public record ReportRow(String vehicle, LocalDate date, int ordinal, String json) {}
     public record KindReportRow(String vehicle, String kind, LocalDate date, int ordinal, String json) {}
-    private record Payload(Key key, byte[] bytes) {}
+    private record StoredRef(Key key, byte[] bytes, String cosKey, String sha256) {}
 
     /** 仅查找有原站整车控制器分钟块的授权车辆，避免为无明细车辆解压归档。 */
     public List<String> vehiclesWithSignals(RequestIdentity who, String system, List<String> vehicles,
@@ -98,14 +115,48 @@ public class OriginalHistoryMapper {
             args.add(key.minute());
         }
         String tuples = String.join(",", Collections.nCopies(keys.size(), "(?,?)"));
-        return jdbc.query("""
-                SELECT h.vehicle_id,h.minute_epoch,h.payload FROM gb2_original_signal_minute h
+        var stored = jdbc.query("""
+                SELECT h.vehicle_id,h.minute_epoch,h.payload,h.cos_key,h.payload_sha256 FROM gb2_original_signal_minute h
                 """ + VEHICLE_JOIN + """
                 WHERE h.tenant_id=? AND h.dept_id=? AND h.system_name=?
                   AND (h.vehicle_id,h.minute_epoch) IN (
                 """ + tuples + ")",
-                (row, number) -> new Payload(new Key(row.getString(1), row.getLong(2)), row.getBytes(3)),
-                args.toArray()).stream().collect(Collectors.toMap(Payload::key, Payload::bytes));
+                (row, number) -> new StoredRef(
+                        new Key(row.getString(1), row.getLong(2)),
+                        row.getBytes(3), row.getString(4), row.getString(5)),
+                args.toArray());
+        var result = new LinkedHashMap<Key, byte[]>(stored.size());
+        var remote = new ArrayList<StoredRef>();
+        for (var ref : stored) {
+            if (ref.bytes() != null && ref.bytes().length > 0) {
+                result.put(ref.key(), ref.bytes());
+            } else if (ref.cosKey() != null && !ref.cosKey().isBlank()) {
+                remote.add(ref);
+            }
+        }
+        if (!remote.isEmpty()) {
+            if (cosStorage == null) {
+                throw new IllegalStateException("COS 对象存储未启用，无法读取原站历史信号: " + remote.getFirst().cosKey());
+            }
+            for (int start = 0; start < remote.size(); start += COS_PARALLEL_BATCH) {
+                var slice = remote.subList(start, Math.min(start + COS_PARALLEL_BATCH, remote.size()));
+                var futures = slice.stream()
+                        .map(ref -> cosStorage.getAsync(ref.cosKey()).thenApply(bytes -> Map.entry(ref, bytes)))
+                        .toList();
+                CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
+                for (var future : futures) {
+                    var entry = future.join();
+                    var ref = entry.getKey();
+                    byte[] bytes = entry.getValue();
+                    if (ref.sha256() != null && !ref.sha256().isBlank()
+                            && !OriginalSignalObjectKey.sha256Hex(bytes).equals(ref.sha256())) {
+                        throw new IllegalStateException("原站历史 COS 对象摘要校验失败: " + ref.cosKey());
+                    }
+                    result.put(ref.key(), bytes);
+                }
+            }
+        }
+        return result;
     }
 
     public List<ReportRow> report(RequestIdentity who, String kind, String vehicle, LocalDate from, LocalDate to) {
@@ -286,30 +337,51 @@ public class OriginalHistoryMapper {
     public void upsertSignalMinutes(
             RequestIdentity who, String vehicleId, String systemName, List<SignalMinuteInput> rows) {
         if (rows == null || rows.isEmpty()) return;
-        for (int start = 0; start < rows.size(); start += 200) {
-            var slice = rows.subList(start, Math.min(start + 200, rows.size()));
+        record PreparedRow(SignalMinuteInput input, byte[] dbPayload, String cosKey, String sha256) {}
+        var prepared = new ArrayList<PreparedRow>(rows.size());
+        if (cosStorage != null) {
+            for (int start = 0; start < rows.size(); start += COS_PARALLEL_BATCH) {
+                var slice = rows.subList(start, Math.min(start + COS_PARALLEL_BATCH, rows.size()));
+                var uploaded = new ArrayList<CompletableFuture<PreparedRow>>(slice.size());
+                for (var r : slice) {
+                    String sha = OriginalSignalObjectKey.sha256Hex(r.payload());
+                    String key = OriginalSignalObjectKey.key(
+                            who.tenantId(), who.deptId(), vehicleId, systemName, r.minuteEpoch(), sha);
+                    uploaded.add(cosStorage.putAsync(key, r.payload())
+                            .thenApply(ignored -> new PreparedRow(r, null, key, sha)));
+                }
+                CompletableFuture.allOf(uploaded.toArray(CompletableFuture[]::new)).join();
+                uploaded.forEach(f -> prepared.add(f.join()));
+            }
+        } else {
+            for (var r : rows) prepared.add(new PreparedRow(r, r.payload(), null, null));
+        }
+
+        for (int start = 0; start < prepared.size(); start += 200) {
+            var slice = prepared.subList(start, Math.min(start + 200, prepared.size()));
             var deleteArgs = new ArrayList<Object>(4 + slice.size());
             deleteArgs.add(who.tenantId());
             deleteArgs.add(who.deptId());
             deleteArgs.add(vehicleId);
             deleteArgs.add(systemName);
-            for (var r : slice) deleteArgs.add(r.minuteEpoch());
+            for (var item : slice) deleteArgs.add(item.input().minuteEpoch());
             String placeholders = String.join(",", Collections.nCopies(slice.size(), "?"));
             jdbc.update("""
                     DELETE FROM gb2_original_signal_minute
                     WHERE tenant_id=? AND dept_id=? AND vehicle_id=? AND system_name=?
                       AND minute_epoch IN (""" + placeholders + ")", deleteArgs.toArray());
             var insertArgs = new ArrayList<Object[]>(slice.size());
-            for (var r : slice) {
+            for (var item : slice) {
                 insertArgs.add(new Object[]{
                         who.tenantId(), who.deptId(), vehicleId, systemName,
-                        r.minuteEpoch(), r.secondIndex(), r.payload()
+                        item.input().minuteEpoch(), item.input().secondIndex(),
+                        item.dbPayload(), item.cosKey(), item.sha256()
                 });
             }
             jdbc.batchUpdate("""
                     INSERT INTO gb2_original_signal_minute
-                      (tenant_id,dept_id,vehicle_id,system_name,minute_epoch,second_index,payload)
-                    VALUES (?,?,?,?,?,?,?)
+                      (tenant_id,dept_id,vehicle_id,system_name,minute_epoch,second_index,payload,cos_key,payload_sha256)
+                    VALUES (?,?,?,?,?,?,?,?,?)
                     """, insertArgs);
         }
     }

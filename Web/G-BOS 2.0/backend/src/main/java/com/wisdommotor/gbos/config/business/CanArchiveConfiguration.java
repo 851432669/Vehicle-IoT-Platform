@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.concurrent.CompletableFuture;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "gbos.can-archive.enabled", havingValue = "true")
@@ -48,20 +49,31 @@ public class CanArchiveConfiguration {
         return new CanArchiveStorage() {
             @Override
             public void put(String key, byte[] payload) {
+                putAsync(key, payload).join();
+            }
+
+            @Override
+            public byte[] get(String key) {
+                return getAsync(key).join();
+            }
+
+            @Override
+            public CompletableFuture<Void> putAsync(String key, byte[] payload) {
                 String md5;
                 try {
                     md5 = Base64.getEncoder().encodeToString(MessageDigest.getInstance("MD5").digest(payload));
                 } catch (NoSuchAlgorithmException e) {
                     throw new IllegalStateException(e);
                 }
-                canArchiveS3.putObject(r -> r.bucket(config.bucket()).key(key).contentMD5(md5)
-                        .contentType("application/zstd"), AsyncRequestBody.fromBytes(payload)).join();
+                String contentType = key != null && key.endsWith(".gz") ? "application/gzip" : "application/zstd";
+                return canArchiveS3.putObject(r -> r.bucket(config.bucket()).key(key).contentMD5(md5)
+                        .contentType(contentType), AsyncRequestBody.fromBytes(payload)).thenApply(ignored -> null);
             }
 
             @Override
-            public byte[] get(String key) {
+            public CompletableFuture<byte[]> getAsync(String key) {
                 return canArchiveS3.getObject(r -> r.bucket(config.bucket()).key(key),
-                        AsyncResponseTransformer.toBytes()).join().asByteArray();
+                        AsyncResponseTransformer.toBytes()).thenApply(bytes -> bytes.asByteArray());
             }
         };
     }
