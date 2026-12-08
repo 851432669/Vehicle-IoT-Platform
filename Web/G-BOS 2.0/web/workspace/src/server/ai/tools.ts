@@ -831,7 +831,8 @@ export async function toolProposeBatchAlarmHandling(
 /** 故障冻结帧（Freeze Frame）跨子系统关联：同步拉取故障时间前后 VCU + 动力电池 + 驱动电机 + 热管理 采样对齐排查根因。 */
 export async function toolCorrelateFaultFreezeFrame(
   ctx: ToolContext,
-  args: { eventId?: string; vehicleId?: string; vehicleName?: string; faultTime?: string; windowMinutes?: number },
+  args: { eventId?: string; vehicleId?: string; vehicleName?: string; faultTime?: string; windowMinutes?: number;
+    faultCode?: string; fleet?: boolean; from?: string; to?: string },
 ): Promise<ToolExecutionResult> {
   const tool = "correlate_fault_freeze_frame";
   let vehicleId = (args.vehicleId || "").trim();
@@ -855,19 +856,24 @@ export async function toolCorrelateFaultFreezeFrame(
     }
     vehicleId = eventVehicleId;
   }
-  if (!vehicleId) return { tool, summary: "请指定车辆、报警事件 ID，或先在监控页选择车辆。", data: {} };
   if (!event && !targetTime) {
+    if (!vehicleId && !args.fleet) return { tool, summary: "请提供车牌或报警事件 ID，以便定位冻结帧。", data: {} };
+    const from = args.from || beijingDate(-29);
+    const to = args.to || beijingDate(0);
+    const faultCode = args.faultCode?.trim();
     const page = await callGbosBackend<{ rows: Record<string, unknown>[] }>(ctx, "POST", "/gbos2/events/query", {
       page: 1, pageSize: 1,
-      filters: { vehicleId, faultOnly: "true", from: beijingDate(-29), to: beijingDate(0) },
+      filters: { ...(vehicleId ? { vehicleId } : {}), faultOnly: "true", from, to, ...(faultCode ? { faultCode } : {}) },
     });
     event = page.rows?.[0];
-    if (!event) return { tool, summary: "指定车辆近 30 天未查到带报码的事件，请指定实际触发时间或报警事件 ID。", data: {} };
+    if (!event) return { tool, summary: `${from} 至 ${to}，${vehicleId ? "指定车辆" : "授权车队"}未查到${faultCode ? ` ${faultCode} ` : "带报码的"}报警。`, data: { noEvent: true } };
   }
   if (event) {
+    vehicleId ||= String(event.vehicleId || "");
     targetTime = String(event.报警开始时间 || event.startedAt || "");
     plateNo = String(event.车辆 || plateNo);
   }
+  if (!vehicleId) return { tool, summary: "请提供车牌和触发时间，或给出报警事件 ID，以便定位冻结帧。", data: {} };
   const targetTs = parseBeijingTimestamp(targetTime);
   if (!Number.isFinite(targetTs)) {
     return { tool, summary: "缺少可定位的触发时刻，请提供北京时间到分钟或报警事件 ID。", data: {} };
@@ -2037,5 +2043,256 @@ export async function toolProposeVehicleCommand(
     summary: `已生成面向「${veh.name}」的远程指令（${commandType}）高风险人工确认卡，必须点击确认后才允许进入设备队列。`,
     data: { confirmation },
     confirmations: [confirmation],
+  };
+}
+
+/** 深度分析故障时长分档（停驶级 vs 瞬时自恢复）、单车集中度、并发故障簇与未收录定义码。 */
+export async function toolAnalyzeFaultClusters(
+  ctx: ToolContext,
+  args: { vehicleId?: string; vehicleName?: string; minLevel?: number; minDurationSec?: number; from?: string; to?: string },
+): Promise<ToolExecutionResult> {
+  let vehicleId = (args.vehicleId || "").trim();
+  if (!vehicleId && args.vehicleName?.trim()) {
+    const resolved = await resolveVehicleIdentifier(ctx, args.vehicleName);
+    if ("error" in resolved) return { tool: "analyze_fault_clusters", summary: resolved.error, data: {} };
+    vehicleId = resolved.id;
+  }
+
+  const from = args.from || beijingDate(-6);
+  const to = args.to || beijingDate(0);
+  const minFaultLevel = args.minLevel != null ? String(args.minLevel) : "3";
+  const minFaultDurationSec = args.minDurationSec != null ? String(args.minDurationSec) : "10";
+
+  const filters: Record<string, string> = {
+    from,
+    to,
+    reportTemplate: "fault_vcu",
+    minFaultLevel,
+    minFaultDurationSec,
+  };
+  if (vehicleId) filters.vehicleId = vehicleId;
+
+  const report = await callGbosBackend<Record<string, unknown>>(
+    ctx,
+    "POST",
+    "/gbos2/reports/vehicle-profile/query",
+    { page: 1, pageSize: 20, filters },
+  );
+  const fr = (report.faultReport || {}) as {
+    summary?: {
+      totalCount?: number;
+      vehicleCount?: number;
+      totalDurationSeconds?: number;
+      maxDurationSeconds?: number;
+      uncataloguedCodeCount?: number;
+      topDurationCode?: string;
+      topDurationSharePct?: number;
+    };
+    durationBuckets?: { label: string; count: number; sharePct: number; topFaultsSummary: string }[];
+    faultList?: { level: number; faultCode: string; name: string; count: number; vehicleCount: number; durationSharePct: number }[];
+    vehicleProfiles?: { plateNo: string; count: number; teamSharePct: number; topSummary: string }[];
+    clusters?: { vehicleId: string; plateNo: string; startAt: string; count: number; distinctCodes: number; isMultiSystemCascade: boolean; codesSummary: string }[];
+    notablePhenomena?: { index: string; title: string; detail: string }[];
+    uncataloguedCodes?: { rawCode: string; canonicalCode: string; occurrences: number }[];
+  };
+
+  const sum = fr.summary || {};
+  const cascades = (fr.clusters || []).filter(c => c.isMultiSystemCascade || c.count >= 2);
+  const topDriver = sum.topDurationCode ? `耗时主因 ${sum.topDurationCode}(占 ${sum.topDurationSharePct ?? 0}%)` : "无单一主因";
+
+  return {
+    tool: "analyze_fault_clusters",
+    summary: `已完成 ${from}~${to}（≥${minFaultLevel}级、持续≥${minFaultDurationSec}s）深度故障分析：共 ${sum.totalCount ?? 0} 条、涉及 ${sum.vehicleCount ?? 0} 台车，${topDriver}，发现 ${cascades.length} 个并发/长停驶故障簇，未收录码 ${sum.uncataloguedCodeCount ?? 0} 类。`,
+    data: {
+      from,
+      to,
+      filters: { minLevel: Number(minFaultLevel), minDurationSeconds: Number(minFaultDurationSec) },
+      summary: sum,
+      durationBuckets: fr.durationBuckets || [],
+      topFaultList: (fr.faultList || []).slice(0, 10),
+      vehicleProfiles: (fr.vehicleProfiles || []).slice(0, 10),
+      clusters: cascades.slice(0, 10),
+      uncataloguedCodes: fr.uncataloguedCodes || [],
+      notablePhenomena: fr.notablePhenomena || [],
+    },
+    widgets: cascades.slice(0, 2).map(c => ({
+      kind: "risk_strip",
+      title: `并发故障簇 · ${c.plateNo}`,
+      subtitle: `${c.startAt} · ${c.count} 条/${c.distinctCodes} 类`,
+      badge: c.isMultiSystemCascade ? "多系统级联" : "长停驶/连发",
+      vehicleId: c.vehicleId,
+      plateNo: c.plateNo,
+      path: "/base/Irregular",
+      metrics: [
+        { label: "并发条数", value: `${c.count} 条` },
+        { label: "涉及编码", value: `${c.distinctCodes} 类` },
+      ],
+      askPrompt: `查 ${c.plateNo} 在 ${c.startAt} 的冻结帧，分析 ${c.codesSummary} 是否由同一个低压或上电根因引起`,
+    })),
+    actions: [
+      {
+        type: "open_report",
+        label: "打开「VCU 故障情况汇报」完整视图",
+        vehicleId: vehicleId || undefined,
+        from,
+        to,
+      },
+    ],
+  };
+}
+
+/** 基于 1 Hz VCU 明细流执行能量回收积分、单趟行程工况切分与充电窗口容量反推。 */
+export async function toolAnalyzeTripEnergyRegen(
+  ctx: ToolContext,
+  args: { vehicleId?: string; vehicleName?: string; electricityPrice?: number; ratedBatteryKwh?: number; from?: string; to?: string },
+): Promise<ToolExecutionResult> {
+  let vehicleId = (args.vehicleId || "").trim();
+  if (!vehicleId && args.vehicleName?.trim()) {
+    const resolved = await resolveVehicleIdentifier(ctx, args.vehicleName);
+    if ("error" in resolved) return { tool: "analyze_trip_energy_regen", summary: resolved.error, data: {} };
+    vehicleId = resolved.id;
+  }
+
+  const from = args.from || beijingDate(-6);
+  const to = args.to || beijingDate(0);
+  const filters: Record<string, string> = { from, to, reportTemplate: "regen_trip" };
+  if (vehicleId) filters.vehicleId = vehicleId;
+  if (args.electricityPrice != null && Number.isFinite(args.electricityPrice)) filters.electricityPrice = String(args.electricityPrice);
+  if (args.ratedBatteryKwh != null && Number.isFinite(args.ratedBatteryKwh)) filters.ratedBatteryKwh = String(args.ratedBatteryKwh);
+
+  const report = await callGbosBackend<Record<string, unknown>>(
+    ctx,
+    "POST",
+    "/gbos2/reports/vehicle-profile/query",
+    { page: 1, pageSize: 20, filters },
+  );
+  const rr = (report.regenReport || {}) as {
+    status?: string;
+    reason?: string;
+    summary?: Record<string, unknown>;
+    dailyTable?: Record<string, unknown>[];
+    speedBuckets?: Record<string, unknown>[];
+    pedalModes?: Record<string, unknown>[];
+    trips?: Record<string, unknown>[];
+    chargeWindows?: Record<string, unknown>[];
+  };
+  if (rr.status !== "available" || !rr.summary) {
+    return {
+      tool: "analyze_trip_energy_regen",
+      summary: rr.reason || "当前时间窗暂无可做 1 Hz 积分分析的 VCU 子系统明细数据。",
+      data: { status: rr.status || "unavailable", reason: rr.reason, from, to },
+    };
+  }
+  const s = rr.summary;
+  const regenKwh = Number(s.regenKwh ?? 0);
+  const contribPct = Number(s.regenContributionPct ?? 0);
+  const equivKm = Number(s.equivalentRangeKm ?? 0);
+  const savedCost = s.savedCostYuan != null ? `，按电价折算省电 ¥${Number(s.savedCostYuan).toFixed(2)}` : "";
+  const capText = s.estimatedCapacityKwh != null ? `，充电反推容量 ${s.estimatedCapacityKwh} kWh` : "";
+
+  return {
+    tool: "analyze_trip_energy_regen",
+    summary: `已完成「${s.plateNo || vehicleId}」${from}~${to} 1 Hz 能量回收与行程分析（解码 ${s.streamedRows} 行）：回收 ${regenKwh.toFixed(2)} kWh（贡献率 ${contribPct}%），百公里电耗由 ${s.ecWithoutRegen} 降至 ${s.ecWithRegen} kWh/100km（等效多跑 ${equivKm} km${savedCost}${capText}）。`,
+    data: {
+      from,
+      to,
+      summary: s,
+      dailyTable: rr.dailyTable || [],
+      speedBuckets: rr.speedBuckets || [],
+      pedalModes: rr.pedalModes || [],
+      topTrips: [...(rr.trips || [])].sort((a, b) => Number(b.contributionPct || 0) - Number(a.contributionPct || 0)).slice(0, 8),
+      chargeWindows: rr.chargeWindows || [],
+    },
+    widgets: [
+      {
+        kind: "risk_strip",
+        title: `1 Hz 能量回收：${String(s.plateNo || vehicleId)}`,
+        subtitle: `有效行程 ${s.validTripCount ?? 0} 段 · 驻车放电 ${Number(s.parkedDischargeKwh ?? 0).toFixed(2)} kWh`,
+        badge: `回收贡献率 ${contribPct}%`,
+        vehicleId: String(s.vehicleId || vehicleId),
+        plateNo: String(s.plateNo || ""),
+        path: "/base/energyManage/energyConsume",
+        metrics: [
+          { label: "能量回收", value: `${regenKwh.toFixed(2)} kWh` },
+          { label: "电耗降幅", value: `${s.ecWithoutRegen}→${s.ecWithRegen}` },
+          { label: "容量反推", value: s.estimatedCapacityKwh != null ? `${s.estimatedCapacityKwh} kWh` : "样本不足" },
+        ],
+      },
+    ],
+    actions: [
+      {
+        type: "open_report",
+        label: "打开「1 Hz 能量回收行程专报」完整视图",
+        vehicleId: String(s.vehicleId || vehicleId) || undefined,
+        from,
+        to,
+      },
+    ],
+  };
+}
+
+/** 核对 1 Hz 逐秒明细积分、平台统计日表、ffill(1) 丢帧补偿、0xFFFF 上电瞬态与 <1 km 低里程断点差异。 */
+export async function toolReconcileReportMetrics(
+  ctx: ToolContext,
+  args: { vehicleId?: string; vehicleName?: string; from?: string; to?: string },
+): Promise<ToolExecutionResult> {
+  let vehicleId = (args.vehicleId || "").trim();
+  if (!vehicleId && args.vehicleName?.trim()) {
+    const resolved = await resolveVehicleIdentifier(ctx, args.vehicleName);
+    if ("error" in resolved) return { tool: "reconcile_report_metrics", summary: resolved.error, data: {} };
+    vehicleId = resolved.id;
+  }
+
+  const from = args.from || beijingDate(-6);
+  const to = args.to || beijingDate(0);
+  const filters: Record<string, string> = { from, to, reportTemplate: "regen_trip" };
+  if (vehicleId) filters.vehicleId = vehicleId;
+
+  const report = await callGbosBackend<Record<string, unknown>>(
+    ctx,
+    "POST",
+    "/gbos2/reports/vehicle-profile/query",
+    { page: 1, pageSize: 20, filters },
+  );
+  const rr = (report.regenReport || {}) as {
+    status?: string;
+    summary?: { plateNo?: string; netEnergyKwh?: number; strictNetEnergyKwh?: number; regenKwh?: number; strictRegenKwh?: number };
+    reconciliation?: Record<string, unknown>[];
+    qualityStats?: Record<string, unknown>[];
+  };
+  const fleetOps = (report.fleetOps || {}) as { lowMileageOutliers?: Record<string, unknown>[] };
+
+  const outliers = fleetOps.lowMileageOutliers || [];
+  if (rr.status !== "available" || !rr.summary) {
+    return {
+      tool: "reconcile_report_metrics",
+      summary: `已完成 ${from}~${to} 日表异常排查：检测到 ${outliers.length} 个低里程(<1km)畸高电耗日（暂无 1 Hz 明细对账样本）。`,
+      data: { from, to, lowMileageOutliers: outliers, physicsAvailable: false },
+    };
+  }
+  const s = rr.summary;
+  const ffillDelta = Number(((s.netEnergyKwh ?? 0) - (s.strictNetEnergyKwh ?? 0)).toFixed(3));
+  return {
+    tool: "reconcile_report_metrics",
+    summary: `已完成「${s.plateNo || vehicleId}」口径对账：ffill(1) 主口径净能耗 ${Number(s.netEnergyKwh ?? 0).toFixed(2)} kWh vs 严格不补齐 ${Number(s.strictNetEnergyKwh ?? 0).toFixed(2)} kWh（丢帧补齐影响 +${ffillDelta} kWh），并检查了 ${outliers.length} 个低里程(<1km)异常日。`,
+    data: {
+      from,
+      to,
+      physicsAvailable: true,
+      summary: s,
+      ffillDeltaKwh: ffillDelta,
+      reconciliation: rr.reconciliation || [],
+      qualityStats: rr.qualityStats || [],
+      lowMileageOutliers: outliers,
+    },
+    actions: [
+      {
+        type: "open_report",
+        label: "打开图文报告核对数据质量与对账明细",
+        vehicleId: vehicleId || undefined,
+        from,
+        to,
+      },
+    ],
   };
 }

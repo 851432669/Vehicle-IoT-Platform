@@ -2,7 +2,7 @@
 
 import { REPORT_CHART_COLOR } from "./report-charts";
 
-import { AlertTriangle, BookOpen, Cpu, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BookOpen, Cpu, TrendingUp } from "lucide-react";
 import {
   SUBSYSTEM_OPTIONS,
   getSemanticLabel,
@@ -19,6 +19,7 @@ interface Props {
   subsystem: string;
   signalField: string;
   onSelectField: (field: string) => void;
+  onOpenData?: () => void;
 }
 
 const SERIES_COLORS = [REPORT_CHART_COLOR.teal, REPORT_CHART_COLOR.violet, REPORT_CHART_COLOR.coral, "#f3cc78", "#7dbbfb", "#f49bc9"];
@@ -39,7 +40,7 @@ function faultLevelClass(level?: string): string {
 }
 
 /** 子系统语义分类透视面板：故障码/枚举只看协议与n8n词典定义，连续量/累计量看变化曲线与增量。 */
-export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelectField }: Props) {
+export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelectField, onOpenData }: Props) {
   if (!subsystem) return null;
   const sysLabel = SUBSYSTEM_OPTIONS.find(s => s.path === subsystem)?.label || subsystem;
 
@@ -51,6 +52,7 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
             <Cpu size={16} />
             <h3>{sysLabel} · 子系统信号语义透视</h3>
           </div>
+          {onOpenData && <button className="ai-drill-btn no-print" type="button" onClick={onOpenData}><ArrowUpRight size={14} /> 打开数据表</button>}
         </header>
         <p className="ai-chart-empty">
           所选车辆在当前时间范围内暂无「{sysLabel}」CAN 解析采样记录。
@@ -98,27 +100,8 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
     focused?.kind === "state" ? (focused.stats as StateSignalStat | undefined) : undefined;
 
   return (
-    <section className="ai-subsystem-card">
-      <header>
-        <div>
-          <Cpu size={16} />
-          <h3>{sysLabel} · 子系统信号语义分类透视</h3>
-          <span className="ai-mode-pill">
-            采样 {analysis.sampleCount} 条
-            {analysis.targetVehicleCount !== undefined && (
-              <> · 覆盖 {analysis.sampledVehicleCount ?? 0}/{analysis.targetVehicleCount} 辆</>
-            )}
-            {" · "}变化量 {numericSignals.length} · 累计 {cumulativeSignals.length} · 故障码{" "}
-            {faultSignals.length} · 定义/状态 {stateSignals.length}
-          </span>
-        </div>
-        {focused?.field && (
-          <small>
-            当前焦点：<strong>{focused.field}</strong>
-          </small>
-        )}
-      </header>
-
+    <>
+    <section className="ai-subsystem-card" aria-label={sysLabel + " · 信号窗口与排行"}>
       {/* 焦点信号透视区：按信号语义切换渲染形态 */}
       {focused?.field && (
         <div className="ai-focused-signal-box">
@@ -258,7 +241,81 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
         </div>
       )}
 
-      {/* 1. 故障码字典解析表（仅看 n8n 原厂定义与故障等级，独立置于上方） */}
+      <div className="ai-chart-card">
+        <h4>
+          <TrendingUp size={15} />
+          <span>连续变化物理量排行（可看变化曲线 · 点击切换上方视图）</span>
+        </h4>
+        {numericSignals.length ? (
+          <div className="ai-fault-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>信号名称</th>
+                  <th>起 → 止</th>
+                  <th>净变化</th>
+                  <th>实际区间 / 协议范围</th>
+                </tr>
+              </thead>
+              <tbody>
+                {numericSignals.map(sig => (
+                  <tr
+                    key={sig.field}
+                    className={signalField === sig.field || focused?.field === sig.field ? "is-focused-row" : ""}
+                    onClick={() => onSelectField(sig.field)}
+                    style={{ cursor: "pointer" }}
+                  >
+                    <td>
+                      <strong>{sig.field}</strong>
+                      {sig.unit && <small className="ai-muted-sub"> ({sig.unit})</small>}
+                    </td>
+                    <td>
+                      {sig.first} → {sig.last}
+                    </td>
+                    <td style={{ color: sig.delta >= 0 ? "#176a56" : "#b45309", fontWeight: 600 }}>
+                      {sig.delta >= 0 ? "+" : ""}
+                      {sig.delta}
+                    </td>
+                    <td>
+                      {sig.min} ~ {sig.max}
+                      {sig.protocolRange && <small className="ai-muted-sub"> [协议 {sig.protocolRange}]</small>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="ai-chart-empty">当前子系统暂无连续变化型物理量采样</p>
+        )}
+      </div>
+    </section>
+
+    <section className="ai-subsystem-card">
+      <header>
+        <div>
+          <Cpu size={16} />
+          <h3>{sysLabel} · 子系统信号语义分类透视</h3>
+          <span className="ai-mode-pill">
+            采样 {analysis.sampleCount} 条
+            {analysis.targetVehicleCount !== undefined && (
+              <> · 覆盖 {analysis.sampledVehicleCount ?? 0}/{analysis.targetVehicleCount} 辆</>
+            )}
+            {" · "}变化量 {numericSignals.length} · 累计 {cumulativeSignals.length} · 故障码{" "}
+            {faultSignals.length} · 定义/状态 {stateSignals.length}
+            {(analysis.filteredTransientCount ?? 0) > 0 && (
+              <> · 已清洗 {analysis.filteredTransientCount} 点瞬态/超限</>
+            )}
+          </span>
+        </div>
+        {focused?.field && (
+          <small>
+            当前焦点：<strong>{focused.field}</strong>
+          </small>
+        )}
+        {onOpenData && <button className="ai-drill-btn no-print" type="button" onClick={onOpenData}><ArrowUpRight size={14} /> 打开数据表</button>}
+      </header>
+
       {faultSignals.length > 0 && (
         <div className="ai-chart-card">
           <h4>
@@ -322,58 +379,9 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
         </div>
       )}
 
-      {/* 2. 左栏：可连续看变化的物理量 & 累计增量 | 右栏：只看定义与分布的状态/枚举 */}
       <div className="ai-report-charts">
-        <div className="ai-chart-card">
-          <h4>
-            <TrendingUp size={15} />
-            <span>连续变化物理量排行（可看变化曲线 · 点击切换上方视图）</span>
-          </h4>
-          {numericSignals.length ? (
-            <div className="ai-fault-table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>信号名称</th>
-                    <th>起 → 止</th>
-                    <th>净变化</th>
-                    <th>实际区间 / 协议范围</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {numericSignals.map(sig => (
-                    <tr
-                      key={sig.field}
-                      className={signalField === sig.field || focused?.field === sig.field ? "is-focused-row" : ""}
-                      onClick={() => onSelectField(sig.field)}
-                      style={{ cursor: "pointer" }}
-                    >
-                      <td>
-                        <strong>{sig.field}</strong>
-                        {sig.unit && <small className="ai-muted-sub"> ({sig.unit})</small>}
-                      </td>
-                      <td>
-                        {sig.first} → {sig.last}
-                      </td>
-                      <td style={{ color: sig.delta >= 0 ? "#176a56" : "#b45309", fontWeight: 600 }}>
-                        {sig.delta >= 0 ? "+" : ""}
-                        {sig.delta}
-                      </td>
-                      <td>
-                        {sig.min} ~ {sig.max}
-                        {sig.protocolRange && <small className="ai-muted-sub"> [协议 {sig.protocolRange}]</small>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="ai-chart-empty">当前子系统暂无连续变化型物理量采样</p>
-          )}
-
-          {cumulativeSignals.length > 0 && (
-            <>
+        {cumulativeSignals.length > 0 && (
+          <div className="ai-chart-card">
               <h4 style={{ marginTop: 6 }}>累计计数器（看起止累计净增量）</h4>
               <div className="ai-fault-table-wrap">
                 <table>
@@ -408,9 +416,8 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
                   </tbody>
                 </table>
               </div>
-            </>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="ai-chart-card">
           <h4>
@@ -459,5 +466,6 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
         </div>
       </div>
     </section>
+    </>
   );
 }

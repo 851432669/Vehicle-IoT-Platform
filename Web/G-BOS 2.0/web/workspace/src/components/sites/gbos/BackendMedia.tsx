@@ -7,6 +7,7 @@ import { DataPage } from "./DataPage";
 import { GbosDialog, DialogField } from "./GbosDialog";
 import { api } from "./business-api";
 import { vehicles, type DemoRow } from "./data";
+import { VehicleSelect } from "./VehicleSelect";
 
 /** 照片、录像与CAN页面接入真实文件表，上传进度以已完成请求为准。 */
 export function BackendMedia({ kind, notify }: { kind: "PHOTO" | "VIDEO" | "CAN"; notify: (message: string) => void }) {
@@ -53,7 +54,7 @@ export function BackendMedia({ kind, notify }: { kind: "PHOTO" | "VIDEO" | "CAN"
     { label: "批量下载", disabled: !selected.length, onClick: download },
   ]} renderCell={(row, column) => column.label === "操作" ? <div className="record-row-actions">{kind !== "CAN" && <button className="text-link" onClick={() => setPreview(row)}>{tr(kind === "VIDEO" ? "播放" : "预览")}</button>}<a className="text-link" href={"/api/gbos" + row.contentUrl + "?download=true"}>{tr("下载")}</a></div> : undefined} />
     {uploading && <GbosDialog title={"上传文件"} onClose={() => { if (!pending) setUploading(false); }} onSave={pending ? undefined : upload}>
-      <DialogField label="车辆"><select value={vehicle} onChange={event => setVehicle(event.target.value)} required><option value="">{tr("请选择")}</option>{vehicles.map(value => <option key={value.id} value={value.id}>{value.name}</option>)}</select></DialogField>
+      <DialogField label="车辆"><VehicleSelect label="车辆" value={vehicle} onChange={setVehicle} required /></DialogField>
       <DialogField label="文件"><input ref={files} type="file" multiple required accept={kind === "PHOTO" ? "image/png,image/jpeg,image/webp" : kind === "VIDEO" ? "video/mp4,video/webm" : ".bin,.can,.dbc,.log"} /></DialogField>
       {progress && <p role="status">{tr(progress)}</p>}{error && <p className="form-error" role="alert">{tr(error)}</p>}
     </GbosDialog>}

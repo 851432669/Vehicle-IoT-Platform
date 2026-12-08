@@ -24,10 +24,11 @@ export function accessLevel(identity: AccountIdentity): AccessLevel {
     ? "admin"
     : "viewer";
 }
-/** 只读身份仅保留车辆、历史、报表和大屏，组织及角色细分暂不开放。 */
+/** 只读身份仅保留车辆、历史、报表和大屏。 */
 export function canOpenPage(level: AccessLevel, path: string): boolean {
-  if (["/permission/role", "/permission/dept"].includes(path)) return false;
+  if (path === "/permission/role") return false;
   if (level === "admin") return true;
+  if (path === "/statement/original-history/sync") return false;
   return (
     [
       "/index",
@@ -52,6 +53,7 @@ export function viewerRequest(method: string, endpoint: string): boolean {
         "/system/user/getInfo",
         "/system/user/profile",
         "/gbos2/monitor/habit",
+        "/gbos2/vehicle-organizations",
         "/gbos2/media/archive",
         "/gbos2/flash-records",
         "/gbos2/flash-records/accounts",
@@ -80,6 +82,9 @@ export function viewerRequest(method: string, endpoint: string): boolean {
       "/gbos2/telemetry/can-frames/query",
       "/gbos2/telemetry/can-archive/query",
       "/gbos2/reports/screen",
+      "/gbos2/original-history/running/query",
+      "/gbos2/original-history/offline/query",
+      "/gbos2/original-history/alarm-events/query",
     ].includes(endpoint) ||
       /^\/gbos2\/support-tickets\/[a-f0-9-]{36}\/read$/i.test(endpoint) ||
       /^\/gbos2\/messages\/threads\/[1-9]\d*\/(text|read|shares)$/.test(endpoint) ||

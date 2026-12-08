@@ -183,24 +183,24 @@ public class BusinessWorkflowTest {
             "V014__rule_runtime",
             "V016__user_habits",
             "V018__can_reception",
-            "V019__vehicle_location_snapshot"
+            "V019__vehicle_location_snapshot", "V030__vehicle_organizations", "V031__vehicle_organization_membership", "V032__vehicle_organization_sibling_names"
         };
         var files =
                 Arrays.stream(names)
                         .map(name -> new ClassPathResource("db/migration/" + name + ".sql"))
                         .toArray(ClassPathResource[]::new);
-        new ResourceDatabasePopulator(files).execute(source);
         jdbc.execute(
                 "CREATE TABLE sys_dept(tenant_id varchar(20),dept_id bigint,dept_name"
-                        + " varchar(64),del_flag varchar(1))");
-        jdbc.update("INSERT INTO sys_dept VALUES('a',1,'测试组织A','0'),('b',1,'测试组织B','0')");
+                        + " varchar(64),del_flag varchar(1),parent_id bigint default 0)");
+        new ResourceDatabasePopulator(files).execute(source);
+        jdbc.update("INSERT INTO sys_dept(tenant_id,dept_id,dept_name,del_flag) VALUES('a',1,'测试组织A','0'),('b',1,'测试组织B','0')");
     }
 
     /** 个人配置跨用户和租户隔离，重新读取保留用户保存的刷新间隔。 */
     @Test
     void habitsRemainPersonal() {
         var monitor =
-                new MonitoringService(null, null, new MonitoringMapper(source), null, null, null, null, new com.wisdommotor.gbos.config.business.TelemetryReceptionProperties());
+                new MonitoringService(null, null, new MonitoringMapper(source), null, null, null, new com.wisdommotor.gbos.config.business.TelemetryReceptionProperties());
         monitor.habit(a, new UserHabitBo(15, 120, "自编号", "百度地图"));
         assertEquals(15, monitor.habit(a).get("positionRefresh"));
         assertEquals(
@@ -942,7 +942,9 @@ public class BusinessWorkflowTest {
         if (input == null) return null;
         var json = new ObjectMapper();
         String key = json.readValue(path.substring(2), String.class);
-        var value = json.readTree(input).get(key);
+        var document = json.readTree(input);
+        if (document.isTextual()) document = json.readTree(document.asText());
+        var value = document.get(key);
         return value == null ? null : json.writeValueAsString(value);
     }
 

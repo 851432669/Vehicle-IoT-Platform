@@ -30,14 +30,14 @@ public class MonitoringController {
     @PostMapping("/query")
     @SaCheckPermission("gbos2:monitor:read")
     public R<BusinessPageVo> query(@RequestBody BusinessQueryBo query) {
-        return R.ok(service.query(RequestIdentity.current(), query));
+        return R.ok(service.query(RequestIdentity.vehicleData(query.value("vehicleId")), query));
     }
 
     /** 按精确标识查找车辆，鉴权同时支持监控与资产查看角色。 */
     @PostMapping("/vehicles/resolve")
     @SaCheckPermission(value = {"gbos2:monitor:read", "gbos2:asset:read"}, mode = SaMode.OR)
     public R<java.util.List<java.util.Map<String, String>>> resolveVehicle(@Valid @RequestBody VehicleIdentifier input) {
-        return R.ok(service.resolveVehicle(RequestIdentity.current(), input.identifier()));
+        return R.ok(service.resolveVehicle(RequestIdentity.vehicleData(), input.identifier()));
     }
 
     public record VehicleIdentifier(@jakarta.validation.constraints.NotBlank String identifier) {}

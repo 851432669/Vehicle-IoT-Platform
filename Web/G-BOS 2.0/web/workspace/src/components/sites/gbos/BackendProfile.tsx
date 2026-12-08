@@ -12,7 +12,6 @@ type Profile = {
     email: string;
     phonenumber?: string;
     sex: string;
-    deptName?: string;
     createTime?: string;
   };
   roleGroup: string;
@@ -163,7 +162,7 @@ export function BackendProfile({
           <div>
             <h1>{profile?.user.nickName || "个人中心"}</h1>
             <p>
-              {profile?.user.userName} · {tr(profile?.user.deptName || "当前组织")}
+              {profile?.user.userName}
             </p>
             <span>{tr(level === "admin" ? "管理员" : "非管理员")}</span>
           </div>
@@ -346,7 +345,6 @@ export function BackendProfile({
             <dl>
               {[
                 ["账号", profile.user.userName],
-                ["所属组织", profile.user.deptName || "当前组织"],
                 ["角色", profile.roleGroup],
                 ["岗位", profile.postGroup || "未设置"],
                 ["创建时间", profile.user.createTime || "—"],
@@ -358,6 +356,7 @@ export function BackendProfile({
               ))}
             </dl>
             <p>{tr("账号和权限由企业管理员管理。")}</p>
+            {level === "admin" && <p><a href="#/permission/dept">{tr("车辆组织管理")}</a></p>}
             <button
               className="account-logout"
               disabled={saving}

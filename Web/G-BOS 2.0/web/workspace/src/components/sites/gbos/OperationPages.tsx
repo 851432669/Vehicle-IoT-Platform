@@ -4,6 +4,7 @@ import { t as tr, tv, useLocale, fullText } from "@/lib/i18n/react";
 import { Plus } from "lucide-react";
 import { SettingsTable } from "./SettingsTable";
 import { DataPage, StatCards, BarChart, DonutChart } from "./DataPage";
+import { readWorkspaceDrilldown } from "./workspace-links";
 import { RecordPage, recordFields, type RecordField } from "./RecordPage";
 import { makeRows, vehicles, type Column } from "./data";
 
@@ -11,20 +12,16 @@ import { makeRows, vehicles, type Column } from "./data";
 
 export function EnergyConsumePage({ notify }: { notify: (m: string) => void }) {
   useLocale();
-  const grouped: {group:string;labels:string[];subgroup?:string}[] = [
-    {group:"车辆信息",labels:["组织名称","车辆","车型"]},
-    {group:"能耗情况",labels:["日期","出车前SOC(%)","收车后SOC(%)","行驶里程(km)","行驶时长(分钟)","驻车总时长(分钟)","行车空调时长(分钟)","驻车空调时长(分钟)","充电量(kWh)","充电时长(分钟)","总能耗(kWh)","百公里能耗(kWh/100km)"]},
-    {group:"档位整体情况",labels:["总条数","D档/条","L档/条","L档占比(%)"]},
-    {group:"起步阶段档位统计",labels:["总条数","D档/条","L档/条","L档占比(%)"]},
-    {group:"车速",labels:["平均车速(km/h)"]},
-    {group:"超速",labels:["50 < 车速 < 55(km/h)","车速 ≥ 55(km/h)"]},
-    {group:"评价",labels:["总运行和起步阶段L档占比大于50%(×)"]},
-    {group:"全天停车怠速统计",subgroup:"5≤怠速时长<10(分钟)",labels:["怠速次数","怠速时长(分钟)"]},
-    {group:"全天停车怠速统计",subgroup:"怠速时长≥10(分钟)",labels:["怠速次数","怠速时长(分钟)"]},
-    {group:"制动",labels:["制动总次数"]},
-    {group:"加速",labels:["加速踏板深度50以上次数"]},
-  ];
-  const columns:Column[]=grouped.flatMap(group=>group.labels.map(label=>({key:group.group+":"+(group.subgroup||"")+":"+label,label,group:group.group,subgroup:group.subgroup})));
+  const columns: Column[] = [
+    "车辆", "所属组织", "车型", "日期", "开始SOC(%)", "结束SOC(%)", "行驶里程(km)",
+    "行驶时长(分钟)", "停车时长(分钟)", "行车空调时长(分钟)", "停车空调时长(分钟)",
+    "充电量(kWh)", "充电时长(分钟)", "总能耗(kWh)", "百公里能耗(kWh/100km)", "平均车速(km/h)",
+    "运行阶段D/L挡总条数", "运行阶段D挡条数", "运行阶段L挡条数", "运行阶段L挡比例(%)",
+    "起步阶段D/L挡总条数", "起步阶段D挡条数", "起步阶段L挡条数", "起步阶段L挡比例(%)",
+    "50至55km/h条数", "55km/h以上条数", "评估",
+    "5分钟怠速次数", "5分钟怠速时长(分钟)", "10分钟怠速次数", "10分钟怠速时长(分钟)",
+    "制动次数", "油门踏板深度超过50%次数",
+  ].map(label => ({ key: label, label }));
   return <DataPage title={"车辆能耗"} notify={notify} exportName="车辆能耗-演示.csv"
 
     filters={[{ kind: "range", label: "日期" }, { kind: "select", label: "车辆", options: vehicles.map(v => v.name) }]}
@@ -62,7 +59,7 @@ export function AcTemperaturePage({ notify }: { notify: (m: string) => void }) {
 
 export function ChargeRecordPage({ notify }: { notify: (m: string) => void }) {
   useLocale();
-  const columns: Column[] = ["国家", "组织名称", "时区", "车辆", "车型", "VIN码", "日期", "开始时间", "开始SOC(%)", "结束时间", "结束SOC(%)", "经纬度", "充电量(kWh)"].map(label => ({ key: label, label }));
+  const columns: Column[] = ["国家", "所属组织", "时区", "车辆", "车型", "VIN", "日期", "开始时间", "开始SOC(%)", "结束时间", "结束SOC(%)", "充电时长", "经纬度", "充电量(kWh)"].map(label => ({ key: label, label }));
   return <DataPage title={"充电记录"} notify={notify} exportName="充电记录-演示.csv"
     filters={[{ kind: "range", label: "时间" }, { kind: "select", label: "车辆", options: vehicles.map(v => v.name) }, { kind: "select", label: "组织名称", options: ["威驰腾", "售后", "城巴客户", "研发中心"] }, { kind: "select", label: "充电类型", options: ["快充", "慢充"] }]}
     columns={columns} rows={makeRows(columns, 4)} />;
@@ -109,14 +106,14 @@ export function ExpireSettingPage({ notify }: { notify: (m: string) => void }) {
 export function ExpireQueryPage({ notify }: { notify: (m: string) => void }) {
   useLocale();
   const columns: Column[] = ["车辆", "组织名称", "VIN码", "能源类型", "维保初始里程(km)", "维保初始日期", "维保间隔里程(km)", "维保间隔天数", "上次维保日期", "上次维保里程(km)", "上次维保后行驶里程(km)", "提前提醒天数", "提前提醒里程(km)", "提醒日期", "到期日期", "提醒内容"].map(label => ({ key: label, label }));
-  return <DataPage title={"到期提醒查询"} notify={notify} exportName="到期提醒查询-演示.csv"
+  return <DataPage title={"到期提醒查询"} notify={notify} exportName="到期提醒查询-演示.csv" drilldown={readWorkspaceDrilldown()}
     filters={[{ kind: "range", label: "日期" }, { kind: "select", label: "提醒类型", options: ["年检提醒", "保险提醒", "维保提醒"] }, { kind: "select", label: "车辆", options: vehicles.map(v => v.name) }, { kind: "select", label: "组织名称", options: ["威驰腾", "售后", "城巴客户", "研发中心"] }]}
     columns={columns} rows={makeRows(columns, 4)} />;
 }
 
 export function FaultPage({ notify }: { notify: (m: string) => void }) {
   useLocale();
-  const columns: Column[] = ["车辆", "组织名称", "能源类型", "故障类型", "故障描述", "原始故障码", "开始时间", "结束时间", "持续时长(秒)"].map(label => ({ key: label, label }));
+  const columns: Column[] = ["车辆", "平台显示名称", "所属组织", "能源类型", "故障类型", "故障等级", "故障描述", "故障码", "开始时间", "结束时间", "持续时间(秒)"].map(label => ({ key: label, label }));
   return <DataPage title={"新能源故障"} notify={notify} exportName="新能源故障-演示.csv"
     filters={[{ kind: "range", label: "时间" }, { kind: "select", label: "车辆", options: vehicles.map(v => v.name) }, { kind: "select", label: "故障类型", options: ["电池故障", "电机故障", "电控故障", "绝缘故障"] }, { kind: "input", label: "持续时长 >=", placeholder: "秒" }, { kind: "select", label: "故障等级", options: ["零级", "一级", "二级", "三级"] }]}
     columns={columns} rows={makeRows(columns, 4)}>

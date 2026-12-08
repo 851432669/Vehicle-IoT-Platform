@@ -51,7 +51,7 @@ public class AssetManagementController {
     @GetMapping("/{id}")
     @SaCheckPermission("gbos2:asset:read")
     public R<Map<String, Object>> detail(@PathVariable String resource, @PathVariable String id) {
-        return R.ok(service.detail(RequestIdentity.current(), resource, id));
+        return R.ok(service.detail("vehicles".equals(resource) ? RequestIdentity.vehicleData(id) : RequestIdentity.current(), resource, id));
     }
 
     /** 新增表单由领域服务完成计算和引用检查。 */
@@ -69,6 +69,7 @@ public class AssetManagementController {
             @PathVariable String resource,
             @PathVariable String id,
             @Valid @RequestBody RecordChangeBo input) {
+        if ("vehicles".equals(resource)) cn.dev33.satoken.stp.StpUtil.checkRoleOr("superadmin", "gbos_admin");
         return R.ok(service.save(RequestIdentity.current(), resource, id, input));
     }
 
