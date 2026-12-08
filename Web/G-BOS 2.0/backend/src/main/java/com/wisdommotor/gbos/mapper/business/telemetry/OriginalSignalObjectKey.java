@@ -20,7 +20,7 @@ public final class OriginalSignalObjectKey {
     public static String key(
             String tenant, long dept, String vehicleId, String systemName, long minuteEpoch, String sha256) {
         Instant minute = Instant.ofEpochSecond(minuteEpoch);
-        return "prod/original-history/v1/" + safeId(tenant) + "/" + dept + "/"
+        return "prod/telemetry-can/original-history/v1/" + safeId(tenant) + "/" + dept + "/"
                 + safeId(vehicleId) + "/" + minute.atZone(BEIJING).toLocalDate() + "/"
                 + safeId(systemName) + "/" + MINUTE.format(minute) + "-" + sha256 + ".ndjson.gz";
     }
