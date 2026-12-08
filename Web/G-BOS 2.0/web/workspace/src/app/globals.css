@@ -374,6 +374,10 @@
 .tabs-grid{position:sticky;right:0;background:#fff;flex:none}
 .data-page{padding:20px;display:flex;flex-direction:column;gap:24px;overflow:auto}
 .data-page>.data-filters,.data-page>.data-card,.data-page>.data-chart-row{margin:0}
+.desktop-sync-view.gbos-app{height:100dvh;display:flex;flex-direction:column}
+.desktop-sync-view .data-page{padding:12px;gap:16px}
+.desktop-sync-view .data-page>.data-card{flex:none}
+.desktop-sync-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:16px 20px}
 .data-filters{padding:18px 20px;gap:18px 34px;box-shadow:none;border-radius:5px;flex:none;align-items:center}
 .data-field{font-size:14px;gap:10px}
 .data-field>span:first-child{min-width:58px;text-align:right;color:#606266}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -9,11 +9,11 @@ import {
   Check,
   CheckCircle2,
   Cpu,
+  Ellipsis,
   Eraser,
   FileBarChart2,
   History,
   KeyRound,
-  Loader2,
   MessageSquarePlus,
   Minimize2,
   Pencil,
@@ -39,6 +39,8 @@ import { renderAiMarkdown } from "./AiMarkdown";
 import { agentSharePreview, isAgentShareSource } from "@/lib/agent-share";
 import { api } from "./business-api";
 import { beijingTime } from "./beijing-time";
+import type { WorkspaceDrilldown } from "./workspace-links";
+import "./ai-chat-page.css";
 import type {
   AiSessionMeta,
   SessionWorkingContext,
@@ -99,16 +101,12 @@ interface PresetItem {
   fastModel: string;
 }
 
-interface LiveStreamState {
-  stage: string;
-  tools: { tool: string; status: "running" | "done"; summary?: string }[];
-  text: string;
-}
-
 interface Props {
   open: boolean;
-  onClose: () => void;
-  navigate: (path: string) => void;
+  standalone?: boolean;
+  headerExtras?: ReactNode;
+  onClose?: () => void;
+  navigate: (path: string, filters?: WorkspaceDrilldown) => void;
   pageContext?: UiPageContext;
   autoAskRequest?: { id: number; text: string } | null;
   onConsumeAutoAsk?: () => void;
@@ -196,20 +194,6 @@ const ALARM_STATE_LABELS: Record<AlarmTargetState, string> = {
   IGNORED: "已忽略",
   FALSE_POSITIVE: "误报",
 };
-
-function formatSessionTime(iso: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(d);
-}
 
 /** [Tier 1 · 免确认直改] 展示已即时自动落库生效的操作凭证与一键撤销/跳转入口。 */
 function AutoExecutionCard({
@@ -445,6 +429,8 @@ function ConfirmationCard({
 /** 右侧滑出式自带 API + 流式 ReAct + 页面上下文感知 + Hybrid RAG + 持久历史会话 AI 智能助手抽屉。 */
 export function AiAssistantDrawer({
   open,
+  standalone = false,
+  headerExtras,
   onClose,
   navigate,
   pageContext,
@@ -457,7 +443,7 @@ export function AiAssistantDrawer({
   const [sessions, setSessions] = useState<AiSessionMeta[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [workingContext, setWorkingContext] = useState<SessionWorkingContext>({});
-  const [showHistory, setShowHistory] = useState(false);
+  const [showHistory, setShowHistory] = useState(standalone);
   const [showLlmPanel, setShowLlmPanel] = useState(false);
   const [showKnowledgePanel, setShowKnowledgePanel] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
@@ -466,13 +452,14 @@ export function AiAssistantDrawer({
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [liveStream, setLiveStream] = useState<LiveStreamState | null>(null);
+  const [liveStream, setLiveStream] = useState<{ text: string } | null>(null);
   const [loadingSession, setLoadingSession] = useState(false);
   const [meta, setMeta] = useState<{ mode: string; model?: string | null; knowledgeCount: number } | null>(null);
 
   // 自带模型 API 配置状态
   const [llmConfig, setLlmConfig] = useState<MaskedLlmConfig | null>(null);
   const [presets, setPresets] = useState<PresetItem[]>([]);
+  const [localOllamaAvailable, setLocalOllamaAvailable] = useState(true);
   const [configEditable, setConfigEditable] = useState(false);
   const [cfgProvider, setCfgProvider] = useState("custom");
   const [cfgBaseUrl, setCfgBaseUrl] = useState("");
@@ -488,6 +475,7 @@ export function AiAssistantDrawer({
 
   // 自定义知识上传面板状态
   const [customDocs, setCustomDocs] = useState<KnowledgeDoc[]>([]);
+  const [sharedKnowledgeCount, setSharedKnowledgeCount] = useState<number | null>(null);
   const [knowledgeWritable, setKnowledgeWritable] = useState(false);
   const [kbTitle, setKbTitle] = useState("");
   const [kbContent, setKbContent] = useState("");
@@ -517,12 +505,14 @@ export function AiAssistantDrawer({
     }
     if (cfgRes?.ok && !signal?.aborted) {
       const payload = (await cfgRes.json()) as {
-        data?: { config: MaskedLlmConfig; presets: PresetItem[]; editable: boolean };
+        data?: { config: MaskedLlmConfig; presets: PresetItem[]; editable: boolean; localOllamaAvailable?: boolean };
       };
       if (payload?.data) {
         const cfg = payload.data.config;
+        const hasLocalOllama = payload.data.localOllamaAvailable !== false;
         setLlmConfig(cfg);
         setPresets(payload.data.presets || []);
+        setLocalOllamaAvailable(hasLocalOllama);
         setConfigEditable(Boolean(payload.data.editable));
         setCfgHybridEnabled(Boolean(cfg.hybridEnabled));
         setCfgLocalUrl(cfg.localTierUrl || "http://127.0.0.1:11434/v1");
@@ -543,6 +533,7 @@ export function AiAssistantDrawer({
         }
         // 打开抽屉时若使用本地 Ollama 或开启端云路由，后台静默预热显存
         if (
+          hasLocalOllama &&
           cfg.configured &&
           (cfg.hybridEnabled || /127\.0\.0\.1:11434|localhost:11434/i.test(cfg.baseUrl || ""))
         ) {
@@ -562,10 +553,11 @@ export function AiAssistantDrawer({
     }
     if (kbRes?.ok && !signal?.aborted) {
       const payload = (await kbRes.json()) as {
-        data?: { writable?: boolean; customDocs?: KnowledgeDoc[]; stats?: { total?: number } };
+        data?: { writable?: boolean; customDocs?: KnowledgeDoc[]; stats?: { custom?: number } };
       };
       if (payload?.data) {
         setCustomDocs(payload.data.customDocs || []);
+        setSharedKnowledgeCount(payload.data.stats?.custom ?? null);
         setKnowledgeWritable(payload.data.writable === true);
       }
     }
@@ -643,13 +635,13 @@ export function AiAssistantDrawer({
   }, [messages, liveStream, open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || standalone) return;
     const onEsc = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onClose?.();
     };
     document.addEventListener("keydown", onEsc);
     return () => document.removeEventListener("keydown", onEsc);
-  }, [open, onClose]);
+  }, [open, onClose, standalone]);
 
   function startNewSession() {
     streamAbortRef.current?.abort();
@@ -794,9 +786,9 @@ export function AiAssistantDrawer({
           model: cfgModel,
           fastModel: cfgFastModel,
           apiKey: cfgApiKey || undefined,
-          hybridEnabled: cfgHybridEnabled,
-          localTierUrl: cfgLocalUrl,
-          localTierModel: cfgLocalModel,
+          hybridEnabled: localOllamaAvailable ? cfgHybridEnabled : false,
+          localTierUrl: action === "warmup" && !cfgHybridEnabled ? cfgBaseUrl : cfgLocalUrl,
+          localTierModel: action === "warmup" && !cfgHybridEnabled ? cfgModel : cfgLocalModel,
         }),
       });
       const payload = (await res.json()) as {
@@ -857,7 +849,7 @@ export function AiAssistantDrawer({
     setMessages(prev => [...prev, userMsg]);
     setInput("");
     setSending(true);
-    setLiveStream({ stage: "正在建立流式推理通道…", tools: [], text: "" });
+    setLiveStream({ text: "" });
     const controller = new AbortController();
     streamAbortRef.current = controller;
     let partialAccum = "";
@@ -962,35 +954,13 @@ export function AiAssistantDrawer({
         if (evtName === "meta") {
           const s = data.session as AiSessionMeta | undefined;
           if (s?.id) setActiveSessionId(s.id);
-        } else if (evtName === "stage") {
-          const msg = String(data.message || "");
-          setLiveStream(prev => (prev ? { ...prev, stage: msg } : { stage: msg, tools: [], text: "" }));
-        } else if (evtName === "tool_start") {
-          const tool = String(data.tool || "");
-          setLiveStream(prev =>
-            prev
-              ? { ...prev, tools: [...prev.tools, { tool, status: "running" }] }
-              : { stage: `调用 ${tool}…`, tools: [{ tool, status: "running" }], text: "" },
-          );
-        } else if (evtName === "tool_done") {
-          const tool = String(data.tool || "");
-          const summary = String(data.summary || "");
-          setLiveStream(prev => {
-            if (!prev) return { stage: summary, tools: [{ tool, status: "done", summary }], text: "" };
-            const idx = prev.tools.findLastIndex(t => t.tool === tool && t.status === "running");
-            const nextTools = [...prev.tools];
-            if (idx !== -1) nextTools[idx] = { tool, status: "done", summary };
-            else nextTools.push({ tool, status: "done", summary });
-            return { ...prev, tools: nextTools };
-          });
+        } else if (evtName === "stage" && data.resetText === true) {
+          partialAccum = "";
+          setLiveStream({ text: "" });
         } else if (evtName === "delta") {
           const chunk = String(data.text || "");
           partialAccum += chunk;
-          setLiveStream(prev =>
-            prev
-              ? { ...prev, stage: "正在实时输出答复…", text: prev.text + chunk }
-              : { stage: "正在实时输出答复…", tools: [], text: chunk },
-          );
+          setLiveStream(prev => ({ text: (prev?.text || "") + chunk }));
         } else if (evtName === "error") {
           throw new Error(String(data.message || "流式处理中断"));
         } else if (evtName === "done") {
@@ -1081,16 +1051,20 @@ export function AiAssistantDrawer({
 
   function handleAction(action: AgentAction, reportPayload?: VehicleProfileReport) {
     if (action.type === "focus_vehicle" && action.vehicleId) {
+      if (standalone) {
+        navigate(action.path || "/index", { vehicleId: action.vehicleId, plateNo: action.plateNo });
+        return;
+      }
       window.dispatchEvent(
         new CustomEvent("gbos2:focusvehicle", {
           detail: { vehicleId: action.vehicleId, plateNo: action.plateNo || action.vehicleId },
         }),
       );
       if (action.path) navigate(action.path);
-      onClose();
+      onClose?.();
     } else if (action.type === "navigate" && action.path) {
-      navigate(action.path);
-      onClose();
+      navigate(action.path, { vehicleId: action.vehicleId, plateNo: action.plateNo, from: action.from, to: action.to });
+      if (!standalone) onClose?.();
     } else if (action.type === "open_report") {
       onOpenReport({
         vehicleId: action.vehicleId,
@@ -1128,24 +1102,29 @@ export function AiAssistantDrawer({
 
   if (!open) return null;
 
+  const Shell = standalone ? "main" : "aside";
+  const threadTitle = sessions.find(session => session.id === activeSessionId)?.title;
+  const sessionGroups = [
+    { title: "置顶", items: sessions.filter(session => session.pinned) },
+    { title: "最近", items: sessions.filter(session => !session.pinned) },
+  ];
   return (
-    <div className="ai-drawer-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
-      <aside className={`ai-drawer${showHistory ? " is-wide" : ""}`} role="dialog" aria-label="AI 智能助手">
+    <div className={standalone ? "ai-chat-page" : "ai-drawer-backdrop"} onClick={standalone ? undefined : e => e.target === e.currentTarget && onClose?.()}>
+      <Shell className={`ai-drawer${showHistory ? " is-wide" : ""}`} role={standalone ? undefined : "dialog"} aria-label="AI 智能助手">
         <header className="ai-drawer-header">
           <div className="ai-drawer-head-top">
             <div className="ai-drawer-title">
               <Bot size={18} />
               <div>
-                <h2>AI 智能助手</h2>
+                <h2>{standalone ? threadTitle || "G-BOS AI 对话" : "AI 智能助手"}</h2>
                 <small>
                   <Cpu size={12} />
-                  <span>{meta ? `知识库 ${meta.knowledgeCount} 条` : "车辆查询与知识库"}</span>
+                  <span>{meta ? `知识库总计 ${meta.knowledgeCount} 条` : "车辆查询与知识库"}</span>
                 </small>
               </div>
             </div>
-            <button type="button" className="ai-head-close" aria-label="关闭助手" onClick={onClose}>
-              <X size={18} />
-            </button>
+            {standalone ? <a className="ai-chat-back" href="/index">返回工作台 <ArrowRight size={14} /></a> :
+              <button type="button" className="ai-head-close" aria-label="关闭助手" onClick={onClose}><X size={18} /></button>}
           </div>
 
           <div className="ai-drawer-head-actions">
@@ -1183,7 +1162,7 @@ export function AiAssistantDrawer({
               title="上传自定义维修手册、协议或故障表到 RAG 知识库"
             >
               <BookPlus size={13} />
-              <span>知识库 ({customDocs.length})</span>
+              <span>企业资料{sharedKnowledgeCount !== null ? ` (${sharedKnowledgeCount} 条)` : ""}</span>
             </button>
             <button
               type="button"
@@ -1198,10 +1177,11 @@ export function AiAssistantDrawer({
               <History size={14} />
               <span>历史 ({sessions.length})</span>
             </button>
-            <button type="button" className="ai-head-btn" onClick={() => startNewSession()} title="开启新对话">
+            {!standalone && <button type="button" className="ai-head-btn" onClick={() => startNewSession()} title="开启新对话">
               <MessageSquarePlus size={14} />
               <span>新对话</span>
-            </button>
+            </button>}
+            {headerExtras}
           </div>
         </header>
 
@@ -1220,9 +1200,11 @@ export function AiAssistantDrawer({
               </small>
             </div>
 
-            {presets.length > 0 && (
+            {presets.filter(p => localOllamaAvailable || p.id !== "ollama").length > 0 && (
               <div className="ai-llm-presets">
-                {presets.map(p => (
+                {presets
+                  .filter(p => localOllamaAvailable || p.id !== "ollama")
+                  .map(p => (
                   <button
                     key={p.id}
                     type="button"
@@ -1344,33 +1326,41 @@ export function AiAssistantDrawer({
 
             {!/127\.0\.0\.1:11434|localhost:11434/i.test(cfgBaseUrl) && (
               <div className="ai-hybrid-row">
-                <label className="ai-hybrid-toggle">
-                  <input
-                    type="checkbox"
-                    checked={cfgHybridEnabled}
-                    onChange={e => setCfgHybridEnabled(e.target.checked)}
-                    disabled={!configEditable || cfgBusy}
-                  />
-                  <span>端云协同混合路由：简单查车/维保走本机 Ollama GPU，复杂冻结帧与报告自动交由云端</span>
-                </label>
-                {cfgHybridEnabled && (
-                  <div className="ai-hybrid-inputs">
-                    <input
-                      value={cfgLocalUrl}
-                      onChange={e => setCfgLocalUrl(e.target.value)}
-                      disabled={!configEditable || cfgBusy}
-                      placeholder="http://127.0.0.1:11434/v1"
-                    />
-                    <input
-                      value={cfgLocalModel}
-                      onChange={e => setCfgLocalModel(e.target.value)}
-                      disabled={!configEditable || cfgBusy}
-                      placeholder="qwen2.5:3b"
-                    />
-                    <button type="button" onClick={() => void handleConfigAction("warmup")} disabled={cfgBusy}>
-                      预热显存
-                    </button>
-                  </div>
+                {localOllamaAvailable ? (
+                  <>
+                    <label className="ai-hybrid-toggle">
+                      <input
+                        type="checkbox"
+                        checked={cfgHybridEnabled}
+                        onChange={e => setCfgHybridEnabled(e.target.checked)}
+                        disabled={!configEditable || cfgBusy}
+                      />
+                      <span>端云协同混合路由：简单查车/维保走本机 Ollama GPU，复杂冻结帧与报告自动交由云端</span>
+                    </label>
+                    {cfgHybridEnabled && (
+                      <div className="ai-hybrid-inputs">
+                        <input
+                          value={cfgLocalUrl}
+                          onChange={e => setCfgLocalUrl(e.target.value)}
+                          disabled={!configEditable || cfgBusy}
+                          placeholder="http://127.0.0.1:11434/v1"
+                        />
+                        <input
+                          value={cfgLocalModel}
+                          onChange={e => setCfgLocalModel(e.target.value)}
+                          disabled={!configEditable || cfgBusy}
+                          placeholder="qwen2.5:3b"
+                        />
+                        <button type="button" onClick={() => void handleConfigAction("warmup")} disabled={cfgBusy}>
+                          预热显存
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <small>
+                    当前为云端部署，服务端无法直接访问本机 127.0.0.1:11434 的 Ollama；如需端云协同或本机 GPU 预热，请使用本地工作台。
+                  </small>
                 )}
               </div>
             )}
@@ -1410,9 +1400,11 @@ export function AiAssistantDrawer({
         {showKnowledgePanel && (
           <section className="ai-llm-panel">
             <div className="ai-llm-panel-head">
-              <strong>上传自定义手册 / 协议补充（自动切片入 Hybrid RAG）</strong>
+              <strong>企业共享知识库</strong>
               <small>支持 .txt / .md / .csv / .json 文件或直接粘贴内容</small>
             </div>
+            <p>资料入库后保存在平台服务器，供本企业账号的 AI 检索引用。入库只处理文本和检索索引。启用外部模型时，问题和命中的片段可能发送给已配置的模型服务。</p>
+            {knowledgeWritable && <>
             <div className="ai-kb-upload-row">
               <input
                 value={kbTitle}
@@ -1447,6 +1439,7 @@ export function AiAssistantDrawer({
                 {kbBusy ? "入库中…" : "切片写入 RAG 知识库"}
               </button>
             </div>
+            </>}
             {customDocs.length > 0 && (
               <div className="ai-kb-list">
                 {customDocs.slice(0, 8).map(doc => (
@@ -1465,9 +1458,14 @@ export function AiAssistantDrawer({
         <div className="ai-drawer-workspace">
           {showHistory && (
             <aside className="ai-history-rail" aria-label="历史会话列表">
+              {standalone && <div className="ai-chat-sidebar-head">
+                <h2>会话</h2>
+                <button type="button" className="ai-chat-new" onClick={startNewSession}><MessageSquarePlus size={16} /> 新对话</button>
+              </div>}
               <div className="ai-history-search">
                 <Search size={13} />
                 <input
+                  aria-label="搜索会话"
                   value={historySearch}
                   onChange={e => {
                     const val = e.target.value;
@@ -1479,10 +1477,10 @@ export function AiAssistantDrawer({
               </div>
 
               <div className="ai-history-list">
-                {sessions.length === 0 ? (
-                  <p className="ai-history-empty">暂无保存的历史会话</p>
-                ) : (
-                  sessions.map(s => {
+                {sessions.length === 0 && <p className="ai-history-empty">{historySearch.trim() ? "没有匹配的会话" : "暂无会话"}</p>}
+                {sessionGroups.filter(group => group.items.length).map(group => <section className="ai-history-group" key={group.title} aria-label={group.title}>
+                  <h3>{group.title}</h3>
+                  {group.items.map(s => {
                     const isActive = s.id === activeSessionId;
                     const isEditing = editingId === s.id;
                     return (
@@ -1490,6 +1488,7 @@ export function AiAssistantDrawer({
                         {isEditing ? (
                           <div className="ai-history-edit">
                             <input
+                              aria-label="会话标题"
                               value={editingTitle}
                               onChange={e => setEditingTitle(e.target.value)}
                               onKeyDown={e => {
@@ -1507,52 +1506,43 @@ export function AiAssistantDrawer({
                             <button
                               type="button"
                               className="ai-history-select"
+                              aria-current={isActive ? "true" : undefined}
+                              title={s.title}
                               onClick={() => void loadSession(s.id)}
                             >
-                              <strong>
-                                {s.pinned && <Pin size={11} className="is-pin" />}
-                                {s.title}
-                              </strong>
-                              <span>{s.lastMessagePreview || "空白会话"}</span>
-                              <small>
-                                {formatSessionTime(s.updatedAt)} · {Math.ceil(s.messageCount / 2)} 轮
-                                {s.workingContext?.lastVehicleName ? ` · ${s.workingContext.lastVehicleName}` : ""}
-                              </small>
+                              <span className="ai-history-title">{s.title}</span>
                             </button>
-                            <div className="ai-history-ops">
-                              <button
-                                type="button"
-                                className={s.pinned ? "is-pinned" : ""}
-                                onClick={() => void togglePinSession(s)}
-                                title={s.pinned ? "取消置顶" : "置顶会话"}
-                              >
-                                <Pin size={12} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingId(s.id);
-                                  setEditingTitle(s.title);
-                                }}
-                                title="重命名"
-                              >
-                                <Pencil size={12} />
-                              </button>
-                              <button type="button" onClick={() => void removeSession(s.id)} title="删除会话">
-                                <Trash2 size={12} />
-                              </button>
-                            </div>
+                            <details className="ai-history-menu" name="gbos-ai-session-actions"
+                              onKeyDown={e => { if (e.key === "Escape") e.currentTarget.open = false; }}>
+                              <summary aria-label={`会话操作：${s.title}`} title="会话操作"><Ellipsis size={16} /></summary>
+                              <div className="ai-history-menu-items">
+                                <button type="button" onClick={e => {
+                                  e.currentTarget.closest("details")?.removeAttribute("open");
+                                  void togglePinSession(s);
+                                }}><Pin size={13} /> {s.pinned ? "取消置顶" : "置顶"}</button>
+                                <button type="button" onClick={() => { setEditingId(s.id); setEditingTitle(s.title); }}>
+                                  <Pencil size={13} /> 重命名
+                                </button>
+                                <button type="button" className="is-danger" onClick={e => {
+                                  e.currentTarget.closest("details")?.removeAttribute("open");
+                                  if (window.confirm(`删除会话「${s.title}」？`)) void removeSession(s.id);
+                                }}><Trash2 size={13} /> 删除</button>
+                              </div>
+                            </details>
                           </>
                         )}
                       </div>
                     );
-                  })
-                )}
+                  })}
+                </section>)}
               </div>
             </aside>
           )}
 
           <div className="ai-drawer-main">
+            {standalone && !showHistory && <button type="button" className="ai-chat-new ai-chat-new-inline" onClick={startNewSession}>
+              <MessageSquarePlus size={16} /> 新对话
+            </button>}
             {hasContextAnchors && (
               <div className="ai-context-bar" title={workingContext.rollingSummary || "跨轮与当前页面自动继承的上下文锚点"}>
                 <span>记忆：</span>
@@ -1613,17 +1603,6 @@ export function AiAssistantDrawer({
               ) : (
                 messages.map(msg => (
                   <div key={msg.id} className={`ai-msg is-${msg.role}`}>
-                    {msg.toolTrace && msg.toolTrace.length > 0 && (
-                      <div className="ai-trace-list">
-                        {msg.toolTrace.map((t, i) => (
-                          <span key={i} title={t.summary}>
-                            <Wrench size={11} />
-                            {TOOL_LABELS[t.tool] || "查询记录"}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
                     <div className="ai-msg-bubble">{renderAiMarkdown(msg.content)}</div>
 
                     {msg.role === "assistant" && msg.id !== "welcome" && (
@@ -1634,6 +1613,7 @@ export function AiAssistantDrawer({
                               {msg.routedTier === "local" ? `本地模型 ${msg.model || ""}` : `云端模型 ${msg.model || ""}`}
                             </span>
                           )}
+                          {msg.mode === "local-rag" && !msg.routedTier && <small>本地检索</small>}
                           {msg.usage?.totalTokens ? (
                             <small title={`输入 ${msg.usage.promptTokens} + 输出 ${msg.usage.completionTokens}`}>
                               消耗 {msg.usage.totalTokens} tokens
@@ -1738,7 +1718,7 @@ export function AiAssistantDrawer({
                             onUndo={undoText => void send(undoText)}
                             onNavigate={path => {
                               navigate(path);
-                              onClose();
+                              if (!standalone) onClose?.();
                             }}
                           />
                         ))}
@@ -1786,6 +1766,15 @@ export function AiAssistantDrawer({
                         </ul>
                       </details>
                     )}
+                    {msg.toolTrace && msg.toolTrace.length > 0 && (
+                      <details className="ai-msg-citations ai-query-details">
+                        <summary><Wrench size={13} /> 查询过程 ({msg.toolTrace.length})</summary>
+                        <ul>{msg.toolTrace.map((step, i) => <li key={i}>
+                          <strong>{TOOL_LABELS[step.tool] || "查询记录"}</strong>
+                          {step.summary && <p>{step.summary}</p>}
+                        </li>)}</ul>
+                      </details>
+                    )}
                   </div>
                 ))
               )}
@@ -1793,18 +1782,8 @@ export function AiAssistantDrawer({
               {/* 实时流式推送气泡 */}
               {liveStream && (
                 <div className="ai-msg is-assistant">
-                  {liveStream.tools.length > 0 && (
-                    <div className="ai-trace-list">
-                      {liveStream.tools.map((t, i) => (
-                        <span key={i} className={t.status === "running" ? "is-running" : ""} title={t.summary || ""}>
-                          {t.status === "running" ? <Loader2 size={11} className="spin" /> : <Check size={11} />}
-                        {TOOL_LABELS[t.tool] || "正在处理"}
-                        </span>
-                      ))}
-                    </div>
-                  )}
                   <div className="ai-msg-bubble">
-                    {liveStream.text ? renderAiMarkdown(liveStream.text) : <p className="ai-thinking">{liveStream.stage}</p>}
+                    {liveStream.text ? renderAiMarkdown(liveStream.text) : <p className="ai-thinking" role="status">正在核查…</p>}
                   </div>
                 </div>
               )}
@@ -1844,7 +1823,7 @@ export function AiAssistantDrawer({
             </form>
           </div>
         </div>
-      </aside>
+      </Shell>
     </div>
   );
 }

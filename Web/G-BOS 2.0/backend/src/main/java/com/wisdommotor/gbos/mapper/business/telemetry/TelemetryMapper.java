@@ -151,7 +151,7 @@ public class TelemetryMapper {
             boolean dashboardObserved, boolean gpsObserved) {}
     private record MileagePoint(
             LocalDate businessDate, Instant recordedAt, String eventKey,
-            BigDecimal mileage, Double longitude, Double latitude) {}
+            BigDecimal mileage, Double longitude, Double latitude, boolean valid) {}
 
     private static final class MileageAcc {
         BigDecimal dashboard = BigDecimal.ZERO;
@@ -160,7 +160,7 @@ public class TelemetryMapper {
         boolean gpsObserved;
     }
 
-    /** 按租户与授权车辆单趟读取有效定位并在应用侧按车分拣计算仪表与GPS里程，避免数据库CTE窗口排序放大开销。 */
+    /** 按租户与授权车辆单趟读取非漂移遥测并在应用侧按车分拣计算仪表与GPS里程，避免数据库CTE窗口排序放大开销。 */
     public List<MileageTrendRow> mileageTrend(
             String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
         if (vehicles.isEmpty()) return List.of();
@@ -172,10 +172,10 @@ public class TelemetryMapper {
         Map<String, List<MileagePoint>> byVehicle = jdbc.query(
                 """
                 SELECT vehicle_id, DATE(recorded_at) AS business_date,
-                       recorded_at, event_key, mileage, longitude, latitude
+                       recorded_at, event_key, mileage, longitude, latitude, valid
                 FROM gb2_telemetry
                 WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
-                  AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                  AND recorded_at>=:from AND recorded_at<:to AND drift=false
                 """,
                 args,
                 rs -> {
@@ -188,8 +188,9 @@ public class TelemetryMapper {
                         BigDecimal mileage = rs.getBigDecimal("mileage");
                         Double lon = nullableDouble(rs.getObject("longitude"));
                         Double lat = nullableDouble(rs.getObject("latitude"));
+                        boolean valid = rs.getBoolean("valid");
                         grouped.computeIfAbsent(vid, ignored -> new ArrayList<>())
-                                .add(new MileagePoint(businessDate, recordedAt, eventKey, mileage, lon, lat));
+                                .add(new MileagePoint(businessDate, recordedAt, eventKey, mileage, lon, lat, valid));
                     }
                     return grouped;
                 });
@@ -217,7 +218,9 @@ public class TelemetryMapper {
                         acc.dashboardObserved = true;
                         acc.dashboard = acc.dashboard.add(current.mileage().subtract(previous.mileage()));
                     }
-                    if (previous.longitude() != null
+                    if (previous.valid()
+                            && current.valid()
+                            && previous.longitude() != null
                             && previous.latitude() != null
                             && current.longitude() != null
                             && current.latitude() != null
@@ -246,6 +249,127 @@ public class TelemetryMapper {
                                 acc.dashboard,
                                 BigDecimal.valueOf(acc.gpsMeters / 1000.0),
                                 acc.dashboardObserved, acc.gpsObserved));
+            }
+        }
+        return rows;
+    }
+
+    public record DailyOpsRow(
+            String vehicleId,
+            LocalDate businessDate,
+            BigDecimal consumedKwh,
+            BigDecimal chargedKwh,
+            int chargeCount,
+            double drivingMinutes,
+            double parkingMinutes,
+            double idleMinutes,
+            double acMinutes,
+            boolean energyObserved) {}
+
+    private record OpsPoint(
+            Instant recordedAt,
+            String eventKey,
+            double speed,
+            boolean accOn,
+            boolean acOn,
+            BigDecimal consumedKwh,
+            BigDecimal chargedKwh) {}
+
+    private static final class OpsAcc {
+        BigDecimal consumed = BigDecimal.ZERO;
+        BigDecimal charged = BigDecimal.ZERO;
+        boolean energyObserved;
+        int chargeCount;
+        double drivingMin;
+        double parkingMin;
+        double idleMin;
+        double acMin;
+    }
+
+    /** 按租户与授权车辆单趟聚合每日能耗、充电与行驶/待机时长，避免全量 TelemetrySample 进内存。 */
+    public List<DailyOpsRow> dailyOpsSummary(
+            String tenant, Long dept, List<String> vehicles, Instant from, Instant to) {
+        if (vehicles.isEmpty()) return List.of();
+        var args =
+                scope(tenant, dept)
+                        .addValue("vehicles", vehicles)
+                        .addValue("from", Timestamp.from(from))
+                        .addValue("to", Timestamp.from(to));
+        Map<String, List<OpsPoint>> byVehicle = jdbc.query(
+                """
+                SELECT vehicle_id, recorded_at, event_key, speed, acc_on, ac_on, consumed_kwh, charged_kwh
+                FROM gb2_telemetry
+                WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
+                  AND recorded_at>=:from AND recorded_at<:to AND drift=false
+                """,
+                args,
+                rs -> {
+                    Map<String, List<OpsPoint>> grouped = new HashMap<>();
+                    while (rs.next()) {
+                        grouped.computeIfAbsent(rs.getString("vehicle_id"), unused -> new ArrayList<>())
+                                .add(new OpsPoint(
+                                        rs.getTimestamp("recorded_at").toInstant(),
+                                        rs.getString("event_key"),
+                                        rs.getDouble("speed"),
+                                        rs.getBoolean("acc_on"),
+                                        rs.getBoolean("ac_on"),
+                                        rs.getBigDecimal("consumed_kwh"),
+                                        rs.getBigDecimal("charged_kwh")));
+                    }
+                    return grouped;
+                });
+        if (byVehicle == null || byVehicle.isEmpty()) return List.of();
+
+        java.time.ZoneId bj = java.time.ZoneId.of("Asia/Shanghai");
+        Comparator<OpsPoint> order =
+                Comparator.comparing(OpsPoint::recordedAt).thenComparing(OpsPoint::eventKey);
+        var rows = new ArrayList<DailyOpsRow>();
+        for (var entry : byVehicle.entrySet()) {
+            String vid = entry.getKey();
+            var pts = entry.getValue();
+            pts.sort(order);
+            var byDay = new TreeMap<LocalDate, OpsAcc>();
+            OpsPoint prev = null;
+            boolean chargingOpen = false;
+            for (var cur : pts) {
+                LocalDate day = cur.recordedAt().atZone(bj).toLocalDate();
+                var acc = byDay.computeIfAbsent(day, unused -> new OpsAcc());
+                if (prev != null) {
+                    long sec = ChronoUnit.SECONDS.between(prev.recordedAt(), cur.recordedAt());
+                    double min = sec / 60.0;
+                    if (sec > 0) {
+                        if (prev.consumedKwh() != null && cur.consumedKwh() != null
+                                && cur.consumedKwh().compareTo(prev.consumedKwh()) >= 0) {
+                            acc.energyObserved = true;
+                            acc.consumed = acc.consumed.add(cur.consumedKwh().subtract(prev.consumedKwh()));
+                        }
+                        if (prev.chargedKwh() != null && cur.chargedKwh() != null
+                                && cur.chargedKwh().compareTo(prev.chargedKwh()) > 0) {
+                            acc.charged = acc.charged.add(cur.chargedKwh().subtract(prev.chargedKwh()));
+                            if (!chargingOpen || sec > 300) {
+                                acc.chargeCount++;
+                                chargingOpen = true;
+                            }
+                        } else {
+                            chargingOpen = false;
+                        }
+                        if (min <= 5.0) {
+                            if (prev.speed() > 0) acc.drivingMin += min;
+                            else {
+                                acc.parkingMin += min;
+                                if (prev.accOn()) acc.idleMin += min;
+                            }
+                            if (prev.acOn()) acc.acMin += min;
+                        }
+                    }
+                }
+                prev = cur;
+            }
+            for (var d : byDay.entrySet()) {
+                var a = d.getValue();
+                rows.add(new DailyOpsRow(
+                        vid, d.getKey(), a.consumed, a.charged, a.chargeCount,
+                        a.drivingMin, a.parkingMin, a.idleMin, a.acMin, a.energyObserved));
             }
         }
         return rows;
@@ -280,6 +404,7 @@ public class TelemetryMapper {
                 jdbc.queryForList(
                         """
                         SELECT COUNT(*) AS total_points,
+                               SUM(CASE WHEN valid = true THEN 1 ELSE 0 END) AS gps_points,
                                SUM(CASE WHEN speed > 0 THEN 1 ELSE 0 END) AS moving_points,
                                SUM(CASE WHEN speed = 0 AND acc_on = true THEN 1 ELSE 0 END) AS idle_points,
                                SUM(CASE WHEN speed = 0 AND acc_on = false THEN 1 ELSE 0 END) AS parked_points,
@@ -298,7 +423,7 @@ public class TelemetryMapper {
                                SUM(CASE WHEN speed > 80 THEN 1 ELSE 0 END) AS bucket_overspeed
                         FROM gb2_telemetry
                         WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
-                          AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                          AND recorded_at>=:from AND recorded_at<:to AND drift=false
                         """,
                         args);
         return rows.isEmpty() ? Map.of() : rows.getFirst();
@@ -321,7 +446,7 @@ public class TelemetryMapper {
                        ROUND(MAX(speed), 2) AS max_speed
                 FROM gb2_telemetry
                 WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
-                  AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                  AND recorded_at>=:from AND recorded_at<:to AND drift=false
                 GROUP BY DATE(recorded_at)
                 ORDER BY business_date
                 """,
@@ -346,7 +471,7 @@ public class TelemetryMapper {
                        ROUND(MAX(speed), 2) AS max_speed
                 FROM gb2_telemetry
                 WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
-                  AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                  AND recorded_at>=:from AND recorded_at<:to AND drift=false
                 GROUP BY HOUR(recorded_at)
                 ORDER BY utc_hour
                 """,
@@ -373,7 +498,7 @@ public class TelemetryMapper {
                        ROUND(AVG(soc), 2) AS avg_soc
                 FROM gb2_telemetry
                 WHERE tenant_id=:tenant AND dept_id=:dept AND vehicle_id IN(:vehicles)
-                  AND recorded_at>=:from AND recorded_at<:to AND valid=true AND drift=false
+                  AND recorded_at>=:from AND recorded_at<:to AND drift=false
                 GROUP BY vehicle_id
                 """,
                 args);
@@ -387,7 +512,7 @@ public class TelemetryMapper {
                     + " SELECT vehicle_id,DATE(recorded_at) AS d,MAX(mileage)-MIN(mileage) AS delta,"
                     + " COUNT(*) AS n FROM gb2_telemetry WHERE tenant_id=:tenant AND dept_id=:dept"
                     + " AND (:vehicle='' OR vehicle_id=:vehicle) AND recorded_at>=:from"
-                    + " AND recorded_at<:to AND mileage IS NOT NULL AND valid=true AND drift=false"
+                    + " AND recorded_at<:to AND mileage IS NOT NULL AND drift=false"
                     + " GROUP BY vehicle_id,d) t"
                     + " WHERE n>=2 AND delta>0 GROUP BY d ORDER BY d",
                 scope(tenant, dept)

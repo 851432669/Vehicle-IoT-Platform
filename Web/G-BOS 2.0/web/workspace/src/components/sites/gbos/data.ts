@@ -1,6 +1,6 @@
 import { beijingTime } from "./beijing-time";
 export const DEMO_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Shanghai"}).format(new Date());
-export type Vehicle = { regionId?:string;regionName?:string; vin?:string;productionNo?:string;selfNo?:string;favorite?:boolean;customGroup?:string;longitude?:number;latitude?:number;recordedAt?:string;lastReceivedAt?:string;receptionSource?:string;source?:string; id: string; name: string; terminal: string; status: string; soc: number | null; group: string; speed: number | null };
+export type Vehicle = { regionId?:string;regionName?:string; vin?:string;productionNo?:string;selfNo?:string;favorite?:boolean;customGroup?:string;importedGroup?:string;importedTerminal?:string;longitude?:number;latitude?:number;recordedAt?:string;lastReceivedAt?:string;receptionSource?:string;source?:string; id: string; name: string; terminal: string; status: string; soc: number | null; group: string; speed: number | null };
 
 export const vehicles: Vehicle[] = [
   { id: "demo-01", name: "演示车辆-001", terminal: "DEMO0001", status: "行驶", soc: 86, group: "售后", speed: 42 },
@@ -58,7 +58,12 @@ export const navTree: NavSection[] = [
         { title: "今日里程", path: "/statement/mileage/today" },
         { title: "运行统计", path: "/statement/mileage/mile" },
       ] },
-      { title: "报警报表", items: [{ title: "报警统计分析", path: "/statement/alarm/lmproper" }] },
+      { title: "报警报表", items: [
+        { title: "报警统计分析", path: "/statement/alarm/lmproper" },
+      ] },
+      { title: "原站同步", items: [
+        { title: "同步管理", path: "/statement/original-history/sync" },
+      ] },
       { title: "车辆报表", items: [{ title: "驾驶评分", path: "/statement/vehicle/statement_menu_driving_behavior_rating" }] },
     ],
   },
@@ -67,6 +72,7 @@ export const navTree: NavSection[] = [
     icon: "maintenance-manage",
     groups: [
       { items: [
+        { title: "车辆组织管理", path: "/permission/dept" },
         { title: "车辆管理", path: "/manageCenter/vehicles" },
         { title: "终端管理", path: "/manageCenter/terminal" },
         { title: "人员管理", path: "/manageCenter/emp" },
@@ -129,7 +135,6 @@ export const navTree: NavSection[] = [
       { title: "烧录记录", path: "/permission/flash-records" },
       { title: "问题工单", path: "/permission/support-tickets" },
       { title: "角色管理", path: "/permission/role" },
-      { title: "组织管理", path: "/permission/dept" },
     ] }],
   },
 ];

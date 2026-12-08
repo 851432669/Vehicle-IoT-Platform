@@ -34,7 +34,7 @@ public class CanArchiveController {
     @PostMapping("/query")
     @SaCheckPermission("gbos2:telemetry:read")
     public R<BusinessPageVo> query(@RequestBody BusinessQueryBo query) {
-        return R.ok(archive.history(RequestIdentity.current(), query));
+        return R.ok(archive.history(RequestIdentity.vehicleData(query.value("vehicleId")), query));
     }
 
     @PostMapping("/export")

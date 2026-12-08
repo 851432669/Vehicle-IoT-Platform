@@ -2,14 +2,18 @@
 import { t as tr, useLocale, LanguageSetting } from "@/lib/i18n/react";
 
 import { BackendHabit } from "./BackendHabit";
-import { useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { PermissionTree } from "./PermissionTree";
-import { User } from "lucide-react";
+import { ArrowUpRight, Bus, ChevronRight, Folder, Pencil, Plus, User } from "lucide-react";
 import { RecordPage, type RecordField } from "./RecordPage";
 import { DialogField } from "./GbosDialog";
+import { GbosSelect } from "./GbosSelect";
 import { makeRows, orgs, type Column } from "./data";
-import { useBackendMode } from "./business-api";
+import { api, useBackendMode } from "./business-api";
 import { BackendProfile } from "./BackendProfile";
+import { useVehicleOrganizations, vehicleOrganizationsPath, buildOrganizationTree, notifyVehicleOrganizationsChanged, organizationPaths, type VehicleOrganization } from "./vehicle-organizations";
+import { VehicleOrgTree } from "./VehicleOrgTree";
+import "./vehicle-org-tree.css";
 
 const orgSelect = orgs.slice(1);
 
@@ -31,10 +35,113 @@ export function RolePage({notify}:{notify:(m:string)=>void}) {
 }
 export function DeptPage({notify}:{notify:(m:string)=>void}) {
   useLocale();
-  const columns:Column[]=["部门名称","排序","组织ID","国家","时区","状态","创建时间","操作"].map(label=>({key:label,label}));
-  const fields:RecordField[]=[{label:"部门名称",required:true},{label:"上级组织",options:orgs},{label:"排序",type:"number"},{label:"组织ID"},{label:"国家",options:["中国","新加坡","英国","澳大利亚"]},{label:"时区",options:["东8区","UTC","东10区"]},{label:"状态",options:["正常","停用"]}];
-  const rows=orgs.map((name,i)=>({_id:"org-"+i,部门名称:name,上级组织:i?"威驰腾":"",排序:i+1,组织ID:i+1,国家:"中国",时区:"东8区",状态:"正常",创建时间:"2026-01-01 09:00:00"}));
-  return <RecordPage twoColumns title={"组织管理"} noun="组织" storageKey="organizations" fields={fields} initialRows={rows} columns={columns} notify={notify} allowImport={false} filters={[{kind:"input",label:"组织名称",key:"部门名称"},{kind:"select",label:"状态",options:["正常","停用"]}]}/>;
+  const backend = useBackendMode();
+  const { directory, error: loadError, refresh } = useVehicleOrganizations();
+  const [selectedId, setSelectedId] = useState("");
+  const [editing, setEditing] = useState<VehicleOrganization | "new" | null>(null);
+  const [name, setName] = useState("");
+  const [parentId, setParentId] = useState("0");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const tree = useMemo(() => buildOrganizationTree(directory), [directory]);
+  const flat = useMemo(() => organizationPaths(tree), [tree]);
+  const current = flat.find(({ node }) => node.organization.id === selectedId) ?? flat[0];
+  const directIds = new Set(current?.node.vehicleIds ?? []);
+  const directVehicles = directory?.vehicles.filter(vehicle => directIds.has(vehicle.id)) ?? [];
+
+  function selectOrganization(id: string) {
+    if (saving) return;
+    setSelectedId(id);
+    setEditing(null);
+    setError("");
+  }
+
+  function edit(organization: VehicleOrganization | "new", parent = "0") {
+    setError("");
+    setEditing(organization);
+    setName(organization === "new" ? "" : organization.name);
+    setParentId(parent);
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing || !name.trim() || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = editing === "new"
+        ? await api<VehicleOrganization>(vehicleOrganizationsPath, "POST", { name: name.trim(), parentId })
+        : await api<VehicleOrganization>(`${vehicleOrganizationsPath}/${editing.id}`, "PUT", { currentName: editing.name, name: name.trim() });
+      setSelectedId(result.id);
+      setEditing(null);
+      notifyVehicleOrganizationsChanged();
+      notify(editing === "new" ? "车辆组织已创建" : "车辆组织名称已保存");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally { setSaving(false); }
+  }
+  return <main className="data-page org-workspace">
+    <header className="org-workspace-heading">
+      <h2>车辆组织管理</h2>
+      <button type="button" className="primary" disabled={!directory || saving} onClick={() => edit("new")}><Plus size={16} />新增车辆组织</button>
+    </header>
+    <div className="org-workspace-content">
+      <VehicleOrgTree nodes={tree} selectedId={current?.node.organization.id} totalVehicles={directory?.vehicles.length}
+        loading={backend && !directory} error={loadError} onRefresh={backend ? refresh : undefined}
+        onSelect={({ organization }) => selectOrganization(organization.id)} />
+      <section className="org-selection-card">
+        {current && <div className="org-selection-head">
+          <div className="org-selection-heading">
+            <div>
+              {current.depth > 0 && <p className="org-selection-path">{current.path}</p>}
+              <h3>{current.node.organization.name}</h3>
+            </div>
+            <div className="org-selection-actions">
+              <button type="button" disabled={saving} onClick={() => edit(current.node.organization)}><Pencil size={15} />修改名称</button>
+              <button type="button" disabled={saving} onClick={() => edit("new", current.node.organization.id)}><Plus size={15} />新增子组织</button>
+              <a className="org-secondary" href={"#/manageCenter/vehicles?organization=" + encodeURIComponent(current.node.organization.id)}>查看车辆<ArrowUpRight size={14} /></a>
+            </div>
+          </div>
+          <dl className="org-selection-stats">
+            <div><dt>直属车辆</dt><dd>{current.node.vehicleIds.length}</dd></div>
+            <div><dt>含下属组织车辆</dt><dd>{current.node.vehicleCount}</dd></div>
+            <div><dt>直属子组织</dt><dd>{current.node.children.length}</dd></div>
+          </dl>
+        </div>}
+        {!current && !editing && <p className="data-note">{directory ? "暂无车辆组织" : "正在读取车辆组织…"}</p>}
+        {editing && <form className="profile-form" onSubmit={save}>
+          <h3>{editing === "new" ? (parentId === "0" ? "新增车辆组织" : "新增子组织") : "修改组织名称"}</h3>
+          <DialogField label={editing === "new" ? "新车辆组织名称" : "车辆组织名称"}><input required maxLength={30} value={name} onChange={event => setName(event.target.value)} /></DialogField>
+          {editing === "new" && <DialogField label="上级车辆组织">
+            <GbosSelect label="上级车辆组织" value={parentId} onChange={setParentId}
+              options={[{ value: "0", label: "顶层组织" }, ...flat.map(({ node, path }) => ({ value: node.organization.id, label: path }))]} />
+          </DialogField>}
+          {error && <p role="alert" className="data-note">{error}</p>}
+          <div className="filter-buttons">
+            <button type="submit" className="primary" disabled={saving || !name.trim() || (editing !== "new" && name.trim() === editing.name)}>{saving ? "保存中…" : editing === "new" ? "创建组织" : "保存组织名称"}</button>
+            <button type="button" disabled={saving} onClick={() => { setEditing(null); setError(""); }}>取消</button>
+          </div>
+        </form>}
+        {current && !editing && <div className="org-selection-lists">
+          <section aria-labelledby="org-children-heading">
+            <h4 id="org-children-heading">直属子组织</h4>
+            {current.node.children.length > 0 ? <ul>{current.node.children.map(({ organization, vehicleCount }) => <li key={organization.id}>
+              <button type="button" onClick={() => selectOrganization(organization.id)}>
+                <span className="org-list-icon"><Folder size={16} /></span><span>{organization.name}</span><small>{vehicleCount} 辆</small><ChevronRight size={15} />
+              </button>
+            </li>)}</ul> : <p>暂无直属子组织</p>}
+          </section>
+          <section aria-labelledby="org-vehicles-heading">
+            <h4 id="org-vehicles-heading">直属车辆</h4>
+            {directVehicles.length > 0 ? <ul>{directVehicles.map(vehicle => <li key={vehicle.id}>
+              <a href={"#/manageCenter/vehicles?" + new URLSearchParams({ organization: current.node.organization.id, vehicle: vehicle.id })}>
+                <span className="org-list-icon"><Bus size={16} /></span><span>{vehicle.name}</span><ArrowUpRight size={15} />
+              </a>
+            </li>)}</ul> : <p>暂无直属车辆</p>}
+          </section>
+        </div>}
+      </section>
+    </div>
+  </main>;
 }
 export function ProfilePage({ notify }: { notify: (m: string) => void }) {
   useLocale();
@@ -74,7 +181,6 @@ export function HabitPage({ notify }: { notify: (m: string) => void }) {
       <form className="profile-form" onSubmit={event => { event.preventDefault(); try{localStorage.setItem("gbos:habit",JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))));notify("使用习惯已保存到本地");}catch{notify("本地存储不可用");} }}>
         <DialogField label="定位刷新时间"><span className="field-inline"><input name="positionRefresh" type="number" min={5} max={3600} required defaultValue={habit.positionRefresh || 30} />{tr("秒")}</span></DialogField>
         <DialogField label="报警刷新时间"><span className="field-inline"><input name="alarmRefresh" type="number" min={5} max={3600} required defaultValue={habit.alarmRefresh || 60} />{tr("秒")}</span></DialogField>
-        <DialogField label="选择车辆显示名"><select name="vehicleDisplay" defaultValue={habit.vehicleDisplay || "车牌号"}><option value={"车牌号"}>{tr("车牌号")}</option><option value={"自编号"}>{tr("自编号")}</option></select></DialogField>
         <DialogField label="选择地图"><select name="mapProvider" defaultValue={habit.mapProvider || "百度地图"}><option value={"百度地图"}>{tr("百度地图")}</option><option value={"谷歌地图"}>{tr("谷歌地图")}</option></select></DialogField>
         <div className="filter-buttons"><button className="primary">{tr("保存")}</button></div>
       </form>

@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import dns from "node:dns";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { canManageAiKnowledge } from "../src/lib/ai-action-policy.ts";
 import {
-  allowedModelBaseUrl, getMaskedLlmConfig, modelFetch, saveLlmConfig, testLlmConnection,
+  allowedModelBaseUrl, getMaskedLlmConfig, isLocalOllamaEnabled, isLocalOllamaUrl,
+  modelFetch, saveLlmConfig, testLlmConnection, warmupLocalOllama,
 } from "../src/server/ai/llm-config.ts";
 import {
   appendAiSessionMessages, claimAiConfirmation, createAiSession, finishAiConfirmation, getAiSessionDetail,
@@ -68,6 +70,15 @@ test("model requests allow public HTTPS custom endpoints, block SSRF targets, an
     /内网或保留地址/,
   );
   assert.equal(fetch.mock.callCount(), 1);
+
+  const regional = "https://ws-demo.cn-beijing.maas.aliyuncs.com/compatible-mode/v1";
+  await modelFetch(regional, "/chat/completions", { method: "POST" });
+  assert.equal(fetch.mock.calls[1].arguments[0], regional + "/chat/completions");
+  await assert.rejects(
+    () => modelFetch("https://ws-demo.cn-beijing.maas.aliyuncs.com.example/v1", "/chat/completions", { method: "POST" }),
+    /内网或保留地址/,
+  );
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test("a saved personal model key is scoped to its endpoint and the platform key stays platform-owned", async t => {
@@ -119,4 +130,48 @@ test("a confirmation is consumed once and remains settled when the session is re
   finishAiConfirmation(admin, session.id, id, "approved", "saved");
   assert.equal(getAiSessionDetail(admin, session.id).messages[0].confirmations[0].status, "approved");
   assert.equal(claimAiConfirmation(admin, session.id, id, "executing", "retry"), false);
+});
+
+test("outbound fetch raises autoSelectFamily timeout, surfaces root causes, and matches loopback Ollama hosts", async t => {
+  const previousUrl = process.env.GBOS2_AI_OLLAMA_URL;
+  process.env.GBOS2_AI_OLLAMA_URL = "http://127.0.0.1:11434/v1";
+  t.after(() => {
+    if (previousUrl === undefined) delete process.env.GBOS2_AI_OLLAMA_URL;
+    else process.env.GBOS2_AI_OLLAMA_URL = previousUrl;
+  });
+
+  assert.equal(isLocalOllamaEnabled(), true);
+  assert.equal(isLocalOllamaUrl("http://127.0.0.1:11434/v1"), true);
+  assert.equal(isLocalOllamaUrl("http://localhost:11434/v1"), true);
+
+  t.mock.method(dns.promises, "lookup", async () => [{ address: "101.201.58.201", family: 4 }]);
+  const mockFetch = t.mock.method(globalThis, "fetch", async (url) => {
+    if (String(url) === "http://127.0.0.1:11434/api/chat") {
+      return new Response(JSON.stringify({ message: { content: "OK" } }), { status: 200 });
+    }
+    const inner = Object.assign(new Error("connect ETIMEDOUT 101.201.58.201:443"), {
+      code: "ETIMEDOUT",
+      address: "101.201.58.201",
+      port: 443,
+    });
+    const agg = new AggregateError([inner], "");
+    const err = new TypeError("fetch failed", { cause: agg });
+    throw err;
+  });
+
+  const warm = await warmupLocalOllama("http://localhost:11434/v1", "qwen2.5:3b");
+  assert.equal(warm.ok, true);
+  assert.equal(mockFetch.mock.calls[0].arguments[0], "http://127.0.0.1:11434/api/chat");
+
+  const conn = await testLlmConnection(
+    { tenantId: "test", userId: "1" },
+    { baseUrl: "https://ws-demo.cn-beijing.maas.aliyuncs.com/compatible-mode/v1", model: "qwen-plus", apiKey: "sk-test" },
+  );
+  assert.equal(conn.ok, false);
+  assert.match(conn.error || "", /ETIMEDOUT/);
+  assert.match(conn.error || "", /101\.201\.58\.201:443/);
+
+  if (typeof net.getDefaultAutoSelectFamilyAttemptTimeout === "function") {
+    assert.ok(net.getDefaultAutoSelectFamilyAttemptTimeout() >= 3_000);
+  }
 });

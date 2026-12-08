@@ -25,7 +25,7 @@ public class AssetReadMapper {
     public List<Map<String, Object>> vehicles(String tenant, Long dept, BusinessQueryBo query) {
         var args = scope(tenant, dept, query);
         String from = vehicleFrom();
-        String where = predicate(query.filters(), vehicleFields(), args);
+        String where = vehiclePredicate(query, args, dept != null);
         String projection = vehicleProjection();
         return jdbc.queryForList(
                 projection + from + where + " ORDER BY v.id LIMIT :limit OFFSET :offset", args);
@@ -37,7 +37,7 @@ public class AssetReadMapper {
         return jdbc.queryForObject(
                 "SELECT count(*)"
                         + vehicleFrom()
-                        + predicate(query.filters(), vehicleFields(), args),
+                        + vehiclePredicate(query, args, dept != null),
                 args,
                 Long.class);
     }
@@ -85,7 +85,7 @@ public class AssetReadMapper {
     /** 车辆列表和报表共享可见字段投影，模型扩充不会让两处字段漂移。 */
     private String vehicleProjection() {
         return "SELECT v.id AS _id,v.version AS _version,v.id AS vehicleId,v.plate_no AS"
-                + " `车牌号`,v.plate_no AS `车辆`,v.vin AS `VIN码`,v.energy_type AS `能源类型`,d.dept_name"
+                + " `车牌号`,v.plate_no AS `车辆`,v.vin AS `VIN码`,v.energy_type AS `能源类型`,COALESCE(o.name,'未分配组织')"
                 + " AS `组织名称`,"
                 + terminalNumbers()
                 + " AS `终端号`,"
@@ -97,6 +97,10 @@ public class AssetReadMapper {
                 + " AS `车牌颜色`,"
                 + json("p", "生产序号")
                 + " AS `生产序号`,"
+                + json("p", "历史分组")
+                + " AS importedGroup,"
+                + json("p", "原平台终端号")
+                + " AS importedTerminal,"
                 + json("p", "生产厂家")
                 + " AS `生产厂家`,"
                 + json("p", "出厂日期")
@@ -114,8 +118,8 @@ public class AssetReadMapper {
         return " FROM gb2_vehicle v LEFT JOIN gb2_vehicle_profile p ON p.id=v.id AND"
                 + " p.tenant_id=v.tenant_id AND p.dept_id=v.dept_id AND p.kind='vehicle' LEFT"
                 + " JOIN gb2_vehicle_setting s ON s.id=v.id AND s.tenant_id=v.tenant_id AND"
-                + " s.dept_id=v.dept_id AND s.kind='vehicle' LEFT JOIN sys_dept d ON"
-                + " d.tenant_id=v.tenant_id AND d.dept_id=v.dept_id AND d.del_flag='0'";
+                + " s.dept_id=v.dept_id AND s.kind='vehicle'"
+                + " LEFT JOIN gb2_vehicle_organization o ON o.tenant_id=v.tenant_id AND o.dept_id=COALESCE(v.vehicle_org_id,v.dept_id)";
     }
 
     /** 终端与其扩展一对一连接，不把历史绑定乘成多行。 */
@@ -150,7 +154,7 @@ public class AssetReadMapper {
         fields.put("车牌号", "v.plate_no");
         fields.put("VIN码", "v.vin");
         fields.put("能源类型", "v.energy_type");
-        fields.put("组织名称", "d.dept_name");
+        fields.put("组织名称", "COALESCE(o.name,'未分配组织')");
         fields.put("终端号", terminalNumbers());
         for (String field : List.of("车型", "车辆状态", "生产序号", "车牌颜色", "自编号"))
             fields.put(field, json("p", field));
@@ -174,10 +178,39 @@ public class AssetReadMapper {
         return "JSON_UNQUOTE(JSON_EXTRACT(" + alias + ".values_json,'$.\"" + field + "\"'))";
     }
 
+    private String vehiclePredicate(BusinessQueryBo query, MapSqlParameterSource args, boolean scopedToPartition) {
+        var filters = new LinkedHashMap<>(query.filters());
+        String selection = filters.remove("vehicleIds");
+        String organizations = filters.remove("organizationIds");
+        String scoped = predicate(filters, vehicleFields(), args, scopedToPartition);
+        if (organizations != null && !organizations.isBlank()) {
+            var ids = java.util.Arrays.stream(organizations.split(",", -1)).distinct().toList();
+            if (ids.size() > 1000 || ids.stream().anyMatch(id -> !id.matches("[1-9]\\d{0,18}"))) {
+                throw new BusinessFault("QUERY_INVALID", "车辆组织筛选无效。");
+            }
+            args.addValue("selectedOrganizations", ids.stream().map(Long::parseLong).toList());
+            scoped += " AND COALESCE(v.vehicle_org_id,v.dept_id) IN (:selectedOrganizations)";
+        }
+        if (selection == null || selection.isBlank()) return scoped;
+        var ids = java.util.Arrays.stream(selection.split(",")).map(String::strip)
+                .filter(id -> !id.isEmpty()).distinct().toList();
+        if (ids.isEmpty() || ids.size() > 1000 || ids.stream().anyMatch(id -> id.length() > 36)) {
+            throw new BusinessFault("QUERY_INVALID", "车辆分组筛选最多支持 1000 辆有效车辆。");
+        }
+        args.addValue("selectedVehicles", ids);
+        return scoped + " AND v.id IN (:selectedVehicles)";
+    }
+
     /** 标准条件先限定组织，再进行字面子串匹配；未知条件明确拒绝。 */
     private String predicate(
             Map<String, String> input, Map<String, String> fields, MapSqlParameterSource args) {
-        StringBuilder sql = new StringBuilder(" WHERE v.tenant_id=:tenant AND v.dept_id=:dept");
+        return predicate(input, fields, args, true);
+    }
+
+    private String predicate(Map<String, String> input, Map<String, String> fields, MapSqlParameterSource args,
+            boolean scopedToPartition) {
+        StringBuilder sql = new StringBuilder(" WHERE v.tenant_id=:tenant");
+        if (scopedToPartition) sql.append(" AND v.dept_id=:dept");
         int index = 0;
         for (var filter : input.entrySet()) {
             if (filter.getValue().isBlank()) continue;

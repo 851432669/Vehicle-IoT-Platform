@@ -8,6 +8,7 @@ import { GbosDialog, DialogField } from "./GbosDialog";
 import { businessDate } from "./simulation-context";
 import { api } from "./business-api";
 import { vehicles, type DemoRow } from "./data";
+import { readWorkspaceDrilldown } from "./workspace-links";
 
 const labels: Record<string,string> = { UNPROCESSED: "未处理", PROCESSING: "处理中", HANDLED: "已处理", IGNORED: "已忽略", FALSE_POSITIVE: "误报" };
 
@@ -30,8 +31,8 @@ export function BackendAlarm({ notify, onOpenRepair }: { notify: (message: strin
     catch (failure) { setError(failure instanceof Error ? failure.message : "处置失败"); }
     finally { setSaving(false); }
   }
-  const columns = ["车辆","组织名称","报警类型","报警等级","车速(km/h)","报警描述","报警来源","风险级别","报警开始时间","持续时长","处理状态","操作"].map(label => ({ key: label, label }));
-  return <><DataPage title={"报警管理"} columns={columns} rows={[]} notify={notify} filters={[
+  const columns = ["车辆","组织名称","报警类型","报警等级","车速(km/h)","报警描述","报警来源","风险级别","报警开始时间","持续时长","报警结束时间","经度","纬度","发生地点","处理状态","处理方式","处理内容","处理人","处理时间","操作"].map(label => ({ key: label, label }));
+  return <><DataPage title={"报警管理"} columns={columns} rows={[]} notify={notify} drilldown={readWorkspaceDrilldown()} filters={[
     { kind: "range", label: "日期",from:businessDate(),to:businessDate() }, { kind: "select", label: "车辆", options: vehicles.map(vehicle => vehicle.name) }, { kind: "select", label: "处理状态", options: Object.values(labels) }, { kind: "input", label: "报警类型" }, {kind:"select",label:"处理方式",options:["人工处理","自动处理"]}, { kind: "select", label: "报警等级", options: ["一级","二级","三级"] },
   ]} renderCell={(row, column) => {
       if (column.label === "处理状态") return labels[String(row.处理状态)] || row.处理状态;

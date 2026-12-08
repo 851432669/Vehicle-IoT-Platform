@@ -1,6 +1,7 @@
 import { buildReportCacheKey, type ReportCacheScope } from "./report-cache-key";
 import { searchKnowledge } from "./rag";
 import { modelFetch, getLlmConfig, isLocalOllamaUrl, type LlmOwner } from "./llm-config";
+import { faultCodeVariants, lookupFaultCode } from "@/components/sites/gbos/subsystem-analyzer";
 
 export interface ReportSummaryInput {
   vehicleIds?: string[];
@@ -14,6 +15,8 @@ export interface ReportSummaryInput {
   summary?: {
     totalMileage?: number;
     totalPoints?: number;
+    operationSamples?: number;
+    gpsPoints?: number;
     avgSpeed?: number;
     movingAvgSpeed?: number;
     maxSpeed?: number;
@@ -67,6 +70,26 @@ export interface ReportSummaryInput {
     healthScore?: number;
     healthGrade?: string;
   }[];
+  fleetOps?: {
+    lowMileageOutliers?: { date: string; mileageKm: number; energyKwh: number; rawEc100km: number }[];
+    kpis?: { onlineRatePct?: number; energyPer100Km?: number | null; totalChargeKwh?: number; chargeCount?: number };
+  };
+  faultReport?: {
+    summary?: { totalCount?: number; vehicleCount?: number; totalDurationSeconds?: number; maxDurationSeconds?: number; uncataloguedCodeCount?: number; topDurationCode?: string; topDurationSharePct?: number };
+    clusters?: { plateNo: string; startAt: string; count: number; distinctCodes: number; isMultiSystemCascade?: boolean; codesSummary: string }[];
+  };
+  regenReport?: {
+    summary?: {
+      plateNo?: string;
+      regenKwh?: number;
+      regenContributionPct?: number;
+      ecWithoutRegen?: number;
+      ecWithRegen?: number;
+      equivalentRangeKm?: number;
+      estimatedCapacityKwh?: number | null;
+      savedCostYuan?: number | null;
+    };
+  };
   subsystemAnalysis?: {
     system?: string;
     sampleCount?: number;
@@ -147,19 +170,26 @@ function extractJsonObject(raw: string): Partial<AiReportInsights> | null {
 
 function matchFaultKnowledge(faultCodes: NonNullable<ReportSummaryInput["faultCodes"]>, tenantId?: string) {
   return faultCodes.slice(0, 5).map(fault => {
-    const query = [fault.faultCode, fault.eventType, fault.description].filter(Boolean).join(" ");
-    const hits = searchKnowledge(query, { category: "all", limit: 2, tenantId });
-    const code = fault.faultCode.trim().toLowerCase();
-    const protocolHit = code && hits.find(({ doc }) =>
+    const variants = faultCodeVariants(fault.faultCode);
+    const variantSet = new Set(variants.map(v => v.toLowerCase()));
+    const query = [fault.faultCode, ...variants.slice(0, 4), fault.eventType, fault.description].filter(Boolean).join(" ");
+    const hits = searchKnowledge(query, { category: "all", limit: 3, tenantId });
+    const protocolHit = variantSet.size && hits.find(({ doc }) =>
       doc.category !== "navigation" &&
       [doc.title, ...(doc.keywords || []), doc.content].some(text =>
-        text.toLowerCase().split(/[^a-z0-9]+/).includes(code),
+        text.toLowerCase().split(/[^a-z0-9]+/).some(token => variantSet.has(token)),
       ),
     );
+    const dictHit = !protocolHit ? lookupFaultCode(fault.faultCode) : null;
+    const matchedDict = dictHit && dictHit.matchedDictionary && !dictHit.isNormal;
     return {
       fault,
-      protocolRef: protocolHit ? `${protocolHit.doc.title}（${protocolHit.doc.source}）` : "当前协议库未命中精确条目，建议核对整车厂 VCU/电机故障字典",
-      snippet: protocolHit ? protocolHit.doc.content.slice(0, 180) : "",
+      protocolRef: protocolHit
+        ? `${protocolHit.doc.title}（${protocolHit.doc.source}）`
+        : matchedDict
+          ? `整车故障字典（十进制 ${dictHit.normalizedCode} · ${dictHit.level || ""}）`
+          : "当前协议库未命中精确条目，建议核对整车厂 VCU/电机故障字典",
+      snippet: protocolHit ? protocolHit.doc.content.slice(0, 180) : matchedDict ? dictHit.description : "",
     };
   });
 }
@@ -169,20 +199,48 @@ function buildExpertInsights(input: ReportSummaryInput, matched: ReturnType<type
   const p = input.prediction || {};
   const faults = input.faultCodes || [];
 
-  const hasPoints = (s.totalPoints ?? 0) > 0;
+  const operationSamples = s.operationSamples ?? s.totalPoints ?? 0;
+  const hasOperationData =
+    operationSamples > 0 ||
+    (s.totalMileage ?? 0) > 0 ||
+    (s.maxSpeed ?? 0) > 0 ||
+    (input.dailyMileage?.length ?? 0) > 0 ||
+    (input.subsystemAnalysis?.sampleCount ?? 0) > 0;
+  const hasFaultOrAlarm = (s.totalAlarms ?? 0) > 0 || (s.totalFaults ?? 0) > 0;
+  const missingGpsOnly = hasOperationData && s.gpsPoints === 0;
   const unresolved = s.unprocessedAlarms ?? 0;
   const severe = s.levelCounts?.level3 ?? 0;
   const topFault = faults[0];
   const activeSignal = input.subsystemAnalysis?.faultCodeSignals?.find(signal => signal.faultSamples > 0);
   const activeCode = activeSignal?.occurrences?.find(code => !code.isNormal);
+  const frSum = input.faultReport?.summary;
+  const stoppageNote =
+    frSum?.topDurationCode && (frSum.topDurationSharePct ?? 0) >= 50
+      ? `累计耗时主因 ${frSum.topDurationCode} 占总故障时长 ${frSum.topDurationSharePct}%${frSum.uncataloguedCodeCount ? `，另有 ${frSum.uncataloguedCodeCount} 类未收录码` : ""}。`
+      : "";
+  const outlierNote =
+    input.fleetOps?.lowMileageOutliers?.length
+      ? `已自动屏蔽 ${input.fleetOps.lowMileageOutliers.length} 个低里程(<1km)百公里电耗异常日。`
+      : "";
+  const regenSum = input.regenReport?.summary;
+  const regenNote =
+    regenSum?.regenKwh != null
+      ? `1 Hz 能量回收 ${Number(regenSum.regenKwh).toFixed(2)} kWh（贡献率 ${regenSum.regenContributionPct ?? 0}% · 等效续航 ${regenSum.equivalentRangeKm ?? 0} km${regenSum.estimatedCapacityKwh != null ? ` · 容量反推 ${regenSum.estimatedCapacityKwh} kWh` : ""}）。`
+      : "";
   const executiveSummary = [
     severe ? `三级报警 ${severe} 条，待处理报警 ${unresolved} 条（全部等级）。`
       : unresolved ? `待处理报警 ${unresolved} 条。` : "",
-    topFault ? `最高频故障码 ${topFault.faultCode}，出现 ${topFault.occurrences} 次。` : "",
+    stoppageNote || (topFault ? `最高频故障码 ${topFault.faultCode}，出现 ${topFault.occurrences} 次。` : ""),
+    regenNote,
+    outlierNote,
     activeSignal && activeCode && !topFault
       ? `${activeSignal.field}检出 ${activeCode.normalizedCode}，命中 ${activeCode.count} 个采样点。` : "",
-  ].filter(Boolean).slice(0, 2).join(" ") ||
-    (!hasPoints ? "当前区间缺少有效定位样本，无法评估运行趋势。" : "当前范围未发现需优先处理的报警或故障码。");
+  ].filter(Boolean).slice(0, 3).join(" ") ||
+    (!hasOperationData && !hasFaultOrAlarm
+      ? "当前区间缺少运行遥测、仪表里程及 CAN 采样样本，暂无法评估运行趋势。"
+      : missingGpsOnly
+        ? "运行与 CAN 数据完整，未发现需优先处理的异常报警；缺定位仅影响轨迹与 GPS 里程。"
+        : "当前范围未发现需优先处理的报警或故障码。");
   const observedDays = p.observedDays ?? 0;
   const riskForecast = p.status === "available" && p.projected7DayTotal != null
     ? `未来 7 天里程约 ${p.projected7DayTotal.toFixed(1)} km（基于 ${observedDays} 个观测日外推）。`
@@ -216,8 +274,11 @@ function buildExpertInsights(input: ReportSummaryInput, matched: ReturnType<type
     });
   }
   const focusCode = topFault?.faultCode || activeCode?.normalizedCode;
+  const focusVariants = new Set(faultCodeVariants(focusCode).map(v => v.toLowerCase()));
   const related = (input.recentEvents || []).find(row =>
-    focusCode && String(row.原始故障码 || row.故障码 || "") === focusCode && typeof row._id === "string",
+    focusVariants.size &&
+    faultCodeVariants(row.原始故障码 || row.故障码 || "").some(v => focusVariants.has(v.toLowerCase())) &&
+    typeof row._id === "string",
   );
   if (focusCode) {
     actionPlan.push({
@@ -230,12 +291,19 @@ function buildExpertInsights(input: ReportSummaryInput, matched: ReturnType<type
       eventId: typeof related?._id === "string" ? related._id : undefined,
     });
   }
-  if (!hasPoints) {
+  if (!hasOperationData && !hasFaultOrAlarm) {
     actionPlan.push({
       priority: "P2",
       target: "数据覆盖",
-      action: "优先核对车辆最后在线时间及定位上报。",
-      expectedImpact: "确认可用于趋势分析的数据范围",
+      action: "优先核对车辆 CAN/工况及仪表里程上报；如需轨迹回放或 GPS 里程，请同步检查定位模块。",
+      expectedImpact: "确认可用于运行与能耗趋势分析的数据范围",
+    });
+  } else if (missingGpsOnly) {
+    actionPlan.push({
+      priority: "P2",
+      target: "定位坐标覆盖",
+      action: "当前缺少 GPS 定位，仅轨迹回放与 GPS 里程受限；运行工况与 CAN 诊断已正常生成，可按需排查定位天线。",
+      expectedImpact: "补齐轨迹回放与 GPS 里程核算能力",
     });
   }
 
@@ -264,7 +332,15 @@ export async function analyzeVehicleReport(
     modelUsed: "本地规则 + Hybrid RAG",
     generatedAt: new Date().toISOString(),
   };
-  if (!llm || !(input.summary?.totalPoints || input.summary?.totalAlarms || input.subsystemAnalysis?.sampleCount)) return expertFallback;
+  const hasAnalysisBasis = Boolean(
+    (input.summary?.operationSamples ?? input.summary?.totalPoints ?? 0) > 0 ||
+    (input.summary?.totalMileage ?? 0) > 0 ||
+    input.dailyMileage?.length ||
+    input.summary?.totalAlarms ||
+    input.summary?.totalFaults ||
+    input.subsystemAnalysis?.sampleCount,
+  );
+  if (!llm || !hasAnalysisBasis) return expertFallback;
 
   const baseUrl = llm.baseUrl;
   const apiKey = llm.apiKey;

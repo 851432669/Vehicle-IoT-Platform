@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -22,14 +22,24 @@ import {
 } from "lucide-react";
 import { api, type BusinessPage, useBackendMode } from "./business-api";
 import { beijingDate, beijingTime } from "./beijing-time";
-import type { Vehicle } from "./data";
+import { routeTitles, type Vehicle } from "./data";
 import type { ReportShareDraft } from "./DirectMessages";
 import type { AiReportInsights } from "@/server/ai/report-analyzer";
-import { buildReportPdf } from "./report-pdf";
+import { buildEvidencePng, buildReportPdf } from "./report-pdf";
+import { buildReportEvidence, evidenceMarkdown, VCU_DATA_QUALITY_TITLE, type VcuDataQuality } from "./report-evidence";
+import { ReportEvidenceView } from "./ReportEvidenceView";
 import { ReportChartCard } from "./ReportChartCard";
 import { paintReportChart, reportCharts, REPORT_CHART_COLOR } from "./report-charts";
 import { VehicleFolderPicker } from "./VehicleFolderPicker";
 import { SubsystemSignalPanel } from "./SubsystemSignalPanel";
+import {
+  FaultVcuReportView,
+  RegenTripReportView,
+  type FaultReportPayload,
+  type FleetOpsPayload,
+  type RegenReportPayload,
+  type ReportTemplateKind,
+} from "./ReportSpecialViews";
 import {
   SUBSYSTEM_OPTIONS,
   analyzeSubsystemRows,
@@ -41,6 +51,7 @@ import {
 
 export interface VehicleProfileReport {
   scope: string;
+  reportTemplate?: ReportTemplateKind;
   vehicleId: string;
   vehicleIds?: string[];
   vehicleCount: number;
@@ -51,6 +62,8 @@ export interface VehicleProfileReport {
   summary: {
     totalMileage?: number;
     totalPoints?: number;
+    operationSamples?: number;
+    gpsPoints?: number;
     movingPoints?: number;
     idlePoints?: number;
     parkedPoints?: number;
@@ -127,6 +140,10 @@ export interface VehicleProfileReport {
     unprocessedCount?: number;
     durationSeconds?: number;
   }[];
+  faultReport?: FaultReportPayload;
+  fleetOps?: FleetOpsPayload;
+  regenReport?: RegenReportPayload;
+  dataQuality?: VcuDataQuality;
   alarmTypes: { eventType: string; count: number }[];
   recentEvents: Record<string, unknown>[];
   highlights: string[];
@@ -170,7 +187,7 @@ interface Props {
   notify?: (message: string) => void;
   onAskAi?: (prompt: string) => void;
   onOpenRepair?: (alarmId: string) => void;
-  onNavigateWorkspace?: (target: { path: string; vehicleId?: string; plateNo?: string }) => void;
+  onNavigateWorkspace?: (target: { path: string; vehicleId?: string; plateNo?: string; from?: string; to?: string }) => void;
 }
 
 function shiftBeijingDate(offsetDays: number): string {
@@ -273,8 +290,14 @@ function exportReportPng(
   ctx.fillText(title, 44, 50);
   ctx.font = "15px 'Microsoft YaHei', sans-serif";
   ctx.fillStyle = "#d9efe8";
+  const hasHealthBasis =
+    (s.operationSamples ?? s.totalPoints ?? 0) > 0 ||
+    (s.totalMileage ?? 0) > 0 ||
+    (report.dailyMileage?.length ?? 0) > 0 ||
+    (s.totalAlarms ?? 0) > 0 ||
+    (s.totalFaults ?? 0) > 0;
   ctx.fillText(
-    `区间：${report.from} 至 ${report.to}   车辆数：${report.vehicleCount}   综合健康分：${s.totalPoints ? s.healthScore ?? "—" : "—"} (${s.healthGrade ?? "A"}级)`,
+    `区间：${report.from} 至 ${report.to}   车辆数：${report.vehicleCount}   综合健康分：${hasHealthBasis ? s.healthScore ?? "—" : "—"} (${s.healthGrade ?? "A"}级)`,
     44,
     88,
   );
@@ -341,7 +364,7 @@ function exportReportPng(
       ctx.fillText(`环比上一周期 (${comparison.prevFrom} ~ ${comparison.prevTo})`, 64, nextY + 34);
       ctx.font = "13px 'Microsoft YaHei', sans-serif";
       ctx.fillStyle = "#26303c";
-      ctx.fillText(`健康评分：${s.totalPoints ? s.healthScore ?? "—" : "—"} 分（上期 ${comparison.prevHealthScore} 分，Δ ${comparison.healthScoreDelta >= 0 ? "+" : ""}${comparison.healthScoreDelta}）`, 64, nextY + 78);
+      ctx.fillText(`健康评分：${hasHealthBasis ? s.healthScore ?? "—" : "—"} 分（上期 ${comparison.prevHealthScore} 分，Δ ${comparison.healthScoreDelta >= 0 ? "+" : ""}${comparison.healthScoreDelta}）`, 64, nextY + 78);
       ctx.fillText(`里程对比：本期 ${Number(s.totalMileage || 0).toFixed(1)} km / 上期 ${comparison.prevMileage.toFixed(1)} km`, 64, nextY + 114);
       ctx.fillText(`百公里报警：本期 ${Number(s.alarmsPer100Km || 0).toFixed(2)} / 上期 ${comparison.prevAlarmsPer100Km.toFixed(2)}`, 64, nextY + 150);
       if (comparison.fleetAvgScore != null) {
@@ -431,15 +454,26 @@ export function VehicleVisualReportModal({
   );
   const [subsystem, setSubsystem] = useState(initialReport?.subsystemAnalysis?.system || "vehicleControlUnit");
   const [signalField, setSignalField] = useState(initialReport?.subsystemAnalysis?.focusedSignal?.field || "");
+  const [reportTemplate, setReportTemplate] = useState<ReportTemplateKind>(initialReport?.reportTemplate || "comprehensive");
+  const manualReportRequest = useRef<AbortController | null>(null);
+  const [minFaultLevel, setMinFaultLevel] = useState<string>("3");
+  const [minFaultDurationSec, setMinFaultDurationSec] = useState<string>("10");
+  const [electricityPrice, setElectricityPrice] = useState<string>("");
+  const [ratedBatteryKwh, setRatedBatteryKwh] = useState<string>("");
   const [from, setFrom] = useState(initialFrom || shiftBeijingDate(-6));
   const [to, setTo] = useState(initialTo || today);
+  const [regenDates, setRegenDates] = useState<string[]>(initialReport?.regenReport?.selectedDates ?? []);
+  const appliedRegenDates = useRef(regenDates);
   const [loading, setLoading] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [error, setError] = useState("");
   const [exportingPdf, setExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState("");
-  const [report, setReport] = useState<VehicleProfileReport | null>(initialReport || null);
+  const [loadedReport, setReport] = useState<VehicleProfileReport | null>(initialReport || null);
+  const report = (loadedReport?.reportTemplate ?? "comprehensive") === reportTemplate ? loadedReport : null;
+  const qualityOnly = reportTemplate === "vcu_data_quality";
   const charts = useMemo(() => report ? reportCharts(report) : null, [report]);
+  const evidence = useMemo(() => report ? buildReportEvidence(report, reportTemplate) : null, [report, reportTemplate]);
   const [insights, setInsights] = useState<AiReportInsights | null>(null);
   const [comparison, setComparison] = useState<PeriodComparison | null>(null);
   const [freezeMicro, setFreezeMicro] = useState<FreezeFrameMicroChart | null>(null);
@@ -466,6 +500,15 @@ export function VehicleVisualReportModal({
             prediction: rep.prediction,
             faultCodes: rep.faultCodes,
             vehicleRanking: rep.vehicleRanking,
+            faultReport: rep.faultReport
+              ? { summary: rep.faultReport.summary, clusters: rep.faultReport.clusters?.slice(0, 6) }
+              : undefined,
+            fleetOps: rep.fleetOps
+              ? { lowMileageOutliers: rep.fleetOps.lowMileageOutliers, kpis: rep.fleetOps.kpis }
+              : undefined,
+            regenReport: rep.regenReport?.status === "available"
+              ? { summary: rep.regenReport.summary, speedBuckets: rep.regenReport.speedBuckets, pedalModes: rep.regenReport.pedalModes }
+              : undefined,
             subsystemAnalysis: sub
               ? {
                   system: sub.system,
@@ -626,17 +669,38 @@ export function VehicleVisualReportModal({
       targetSubsystem: string,
       targetField: string,
       signal?: AbortSignal,
+      options?: { template?: ReportTemplateKind; faultLevel?: string; faultDur?: string; elecPrice?: string; ratedKwh?: string },
     ) => {
       if (!backend) {
         throw new Error("当前未连接业务后端，请登录后使用数据库报告聚合功能");
       }
-      const filters: Record<string, string> = { from: targetFrom, to: targetTo };
+      const tpl = options?.template ?? reportTemplate;
+      const lvl = options?.faultLevel ?? (tpl === "fault_vcu" ? minFaultLevel : "0");
+      const dur = options?.faultDur ?? (tpl === "fault_vcu" ? minFaultDurationSec : "0");
+      const price = (options?.elecPrice ?? electricityPrice).trim();
+      const cap = (options?.ratedKwh ?? ratedBatteryKwh).trim();
+      const filters: Record<string, string> = {
+        from: targetFrom,
+        to: targetTo,
+        reportTemplate: tpl,
+        minFaultLevel: lvl === "3" ? "0" : lvl,
+        minFaultDurationSec: dur,
+      };
+      if (tpl === "fault_vcu" && lvl === "3") filters.exactFaultLevel = "3";
+      if (price) filters.electricityPrice = price;
+      if (cap) filters.ratedBatteryKwh = cap;
+      if (tpl === "regen_trip") {
+        const dates = appliedRegenDates.current.filter(date => date >= targetFrom && date <= targetTo);
+        if (dates.length) filters.regenDates = dates.join(",");
+      }
       if (targetIds.length === 1) filters.vehicleId = targetIds[0];
       else if (targetIds.length > 1) {
         filters.vehicleIds = targetIds.join(",");
       }
-      if (targetSubsystem) filters.subsystem = targetSubsystem;
-      if (targetField) filters.signalField = targetField;
+      if (tpl !== "vcu_data_quality") {
+        if (targetSubsystem) filters.subsystem = targetSubsystem;
+        if (targetField) filters.signalField = targetField;
+      }
 
       const result = await api<VehicleProfileReport>(
         "/gbos2/reports/vehicle-profile/query",
@@ -644,13 +708,14 @@ export function VehicleVisualReportModal({
         { page: 1, pageSize: 20, filters },
         signal,
       );
+      result.reportTemplate = tpl;
 
       if (result.subsystemAnalysis) {
         result.subsystemAnalysis = enrichSubsystemAnalysis(result.subsystemAnalysis);
       }
 
       // 历史模拟库里程/速度补充
-      if ((result.summary?.totalPoints ?? 0) === 0 && targetTo <= "2026-11-05") {
+      if (tpl === "comprehensive" && (result.summary?.totalPoints ?? 0) === 0 && targetTo <= "2026-11-05") {
         try {
           const idSet = targetIds.length ? new Set(targetIds) : null;
           const sim = await api<BusinessPage>(
@@ -722,7 +787,7 @@ export function VehicleVisualReportModal({
 
       return result;
     },
-    [backend],
+    [backend, reportTemplate, minFaultLevel, minFaultDurationSec, electricityPrice, ratedBatteryKwh],
   );
 
   const generate = useCallback(
@@ -732,37 +797,66 @@ export function VehicleVisualReportModal({
       to?: string;
       subsystem?: string;
       signalField?: string;
+      template?: ReportTemplateKind;
+      faultLevel?: string;
+      faultDur?: string;
+      elecPrice?: string;
+      ratedKwh?: string;
     }) => {
       const targetIds = override?.ids ?? selectedIds;
       const targetFrom = override?.from ?? from;
       const targetTo = override?.to ?? to;
       const targetSubsystem = override?.subsystem ?? subsystem;
       const targetField = override?.signalField ?? signalField;
+      if ((override?.template ?? reportTemplate) === "regen_trip") {
+        appliedRegenDates.current = regenDates.filter(date => date >= targetFrom && date <= targetTo);
+      }
+      manualReportRequest.current?.abort();
+      const controller = new AbortController();
+      manualReportRequest.current = controller;
       setLoading(true);
       setError("");
       setInsights(null);
       try {
-        const result = await fetchReport(targetIds, targetFrom, targetTo, targetSubsystem, targetField);
+        const result = await fetchReport(
+          targetIds,
+          targetFrom,
+          targetTo,
+          targetSubsystem,
+          targetField,
+          controller.signal,
+          { template: override?.template, faultLevel: override?.faultLevel, faultDur: override?.faultDur, elecPrice: override?.elecPrice, ratedKwh: override?.ratedKwh },
+        );
+        if (controller.signal.aborted) return;
         setReport(result);
-        void fetchAiInsights(result);
-        void fetchEnrichments(result, targetIds);
+        if (result.reportTemplate === "comprehensive") {
+          void fetchAiInsights(result, controller.signal);
+          void fetchEnrichments(result, targetIds, controller.signal);
+        }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "生成图文报告失败");
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "生成图文报告失败");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [fetchReport, fetchAiInsights, fetchEnrichments, selectedIds, from, to, subsystem, signalField],
+    [fetchReport, fetchAiInsights, fetchEnrichments, selectedIds, from, to, subsystem, signalField, reportTemplate, regenDates],
   );
 
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    if (initialReport) {
+    if (initialReport && reportTemplate === (initialReport.reportTemplate || "comprehensive") &&
+        from === initialReport.from && to === initialReport.to &&
+        (initialReport.vehicleIds?.join(",") || initialReport.vehicleId || "") === selectedIds.join(",")) {
       Promise.resolve().then(() => {
         if (controller.signal.aborted) return;
-        void fetchAiInsights(initialReport, controller.signal);
-        void fetchEnrichments(initialReport, selectedIds, controller.signal);
+        setReport(initialReport);
+        setLoading(false);
+        setError("");
+        if (reportTemplate === "comprehensive") {
+          void fetchAiInsights(initialReport, controller.signal);
+          void fetchEnrichments(initialReport, selectedIds, controller.signal);
+        }
       });
       return () => controller.abort();
     }
@@ -776,8 +870,10 @@ export function VehicleVisualReportModal({
       .then(result => {
         if (result && !controller.signal.aborted) {
           setReport(result);
-          void fetchAiInsights(result, controller.signal);
-          void fetchEnrichments(result, selectedIds, controller.signal);
+          if (result.reportTemplate === "comprehensive") {
+            void fetchAiInsights(result, controller.signal);
+            void fetchEnrichments(result, selectedIds, controller.signal);
+          }
         }
       })
       .catch(err => {
@@ -789,7 +885,7 @@ export function VehicleVisualReportModal({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [open, initialReport, fetchReport, fetchAiInsights, fetchEnrichments, selectedIds, from, to, subsystem, signalField]);
+  }, [open, initialReport, fetchReport, fetchAiInsights, fetchEnrichments, selectedIds, from, to, subsystem, signalField, reportTemplate]);
 
   useEffect(() => {
     if (!open) return;
@@ -802,18 +898,27 @@ export function VehicleVisualReportModal({
 
   if (!open) return null;
 
-  const title =
+  const title = evidence?.title || (qualityOnly ? VCU_DATA_QUALITY_TITLE : (
     selectedIds.length === 1 && report?.vehicle
-      ? `${String(report.vehicle.车牌号 || selectedIds[0])} · 深度图文体检与信号分析`
+      ? `${String(report.vehicle.车牌号 || selectedIds[0])} · 综合深度分析`
       : selectedIds.length > 1
         ? `已选 ${selectedIds.length} 辆车 · 深度对比与子系统报告`
-        : "授权车队深度图文体检与预测报告";
+        : "授权车队综合深度分析"));
+  const rangeDays = Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+  const regenDateOptions = Array.from({ length: rangeDays >= 1 && rangeDays <= 31 ? rangeDays : 0 }, (_, i) => shiftDateString(from, i));
 
   const summary = report?.summary || {};
   const observedDays = report?.prediction?.observedDays ?? 0;
   const prediction = report?.prediction;
   const forecastAvailable = prediction?.status === "available";
-  const healthScore = (summary.totalPoints ?? 0) > 0 || (summary.totalAlarms ?? 0) > 0 ? summary.healthScore ?? null : null;
+  const healthScore =
+    (summary.operationSamples ?? summary.totalPoints ?? 0) > 0 ||
+    (summary.totalMileage ?? 0) > 0 ||
+    (report?.dailyMileage?.length ?? 0) > 0 ||
+    (summary.totalAlarms ?? 0) > 0 ||
+    (summary.totalFaults ?? 0) > 0
+      ? summary.healthScore ?? null
+      : null;
   const healthGrade = summary.healthGrade || "A";
   const currentSystemFields =
     report?.subsystemAnalysis?.availableFields?.length
@@ -831,6 +936,7 @@ export function VehicleVisualReportModal({
     groupedSystemFields[def.semanticType].push(field);
   }
   const effectiveSubsystemAnalysis = enrichSubsystemAnalysis(report?.subsystemAnalysis);
+  const subsystemRoute = Object.keys(routeTitles).find(path => path.startsWith("/screen/dbcDataQuery/") && path.endsWith("/" + subsystem));
 
   function handleSelectSignalField(nextField: string) {
     setSignalField(nextField);
@@ -842,11 +948,18 @@ export function VehicleVisualReportModal({
     }
   }
 
+  function selectReportTemplate(template: ReportTemplateKind) {
+    if (template === reportTemplate) return;
+    manualReportRequest.current?.abort();
+    setReportTemplate(template);
+  }
+
   function shareReport() {
     if (!onShare || !report) return;
     const filters: Record<string, string> = { from: report.from, to: report.to };
     const ids = report.vehicleIds?.length ? report.vehicleIds : report.vehicleId ? [report.vehicleId] : [];
     if (ids.length) filters.vehicleIds = ids.join(",");
+    if (qualityOnly) filters.reportTemplate = "vcu_data_quality";
     if (report.subsystemAnalysis?.system) filters.subsystem = report.subsystemAnalysis.system;
     if (report.subsystemAnalysis?.focusedSignal?.field) filters.signalField = report.subsystemAnalysis.focusedSignal.field;
     onShare({ kind: "report", filters });
@@ -857,8 +970,9 @@ export function VehicleVisualReportModal({
     setExportingPdf(true);
     setPdfError("");
     try {
-      const blob = await buildReportPdf(report, title, insights);
-      downloadBlob(blob, `G-BOS-车辆报告-${report.from}-${report.to}.pdf`);
+      const blob = await buildReportPdf({ ...report, reportTemplate }, title, insights);
+      const tag = qualityOnly ? VCU_DATA_QUALITY_TITLE : reportTemplate === "fault_vcu" ? "VCU故障汇报" : reportTemplate === "fleet_ops" ? "总体运行报告" : reportTemplate === "regen_trip" ? "能量回收行程" : "车辆报告";
+      downloadBlob(blob, `G-BOS-${tag}-${report.from}-${report.to}.pdf`);
     } catch {
       setPdfError("PDF 生成失败，请重试。");
     } finally {
@@ -866,8 +980,28 @@ export function VehicleVisualReportModal({
     }
   }
 
+  async function downloadReportPng() {
+    if (!report) return;
+    if (!evidence) {
+      exportReportPng(report, insights, title, comparison, freezeMicro);
+      return;
+    }
+    try {
+      const blob = await buildEvidencePng(evidence);
+      downloadBlob(blob, "G-BOS-" + evidence.title + "-" + report.from + "-" + report.to + ".png");
+    } catch {
+      setPdfError("图册生成失败，请缩小日期范围后重试。");
+    }
+  }
+
   function exportMarkdown() {
     if (!report) return;
+    if (evidence) {
+      downloadBlob(new Blob([evidenceMarkdown(evidence)], { type: "text/markdown;charset=utf-8" }),
+        "G-BOS-" + evidence.title + "-" + report.from + "-" + report.to + ".md");
+      notify?.("已导出专题分析 Markdown");
+      return;
+    }
     const subLines = effectiveSubsystemAnalysis
       ? [
           "",
@@ -934,13 +1068,13 @@ export function VehicleVisualReportModal({
             </button>}
             <button
               type="button"
-              onClick={() => report && exportReportPng(report, insights, title, comparison, freezeMicro)}
-              disabled={!report}
+              onClick={() => void downloadReportPng()}
+              disabled={!report || loading}
             >
               <Download size={15} />
               <span>导出全图表 PNG</span>
             </button>
-            <button type="button" onClick={exportMarkdown} disabled={!report}>
+            <button type="button" onClick={exportMarkdown} disabled={!report || loading}>
               <FileText size={15} />
               <span>导出 MD</span>
             </button>
@@ -954,12 +1088,136 @@ export function VehicleVisualReportModal({
           </div>
         </header>
 
+        <div className="ai-report-template-bar no-print">
+          <div className="ai-report-tabs" role="tablist" aria-label="报告专题模式">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reportTemplate === "comprehensive"}
+              className={reportTemplate === "comprehensive" ? "is-active" : ""}
+              onClick={() => selectReportTemplate("comprehensive")}
+            >
+              综合深度分析
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reportTemplate === "fault_vcu"}
+              className={reportTemplate === "fault_vcu" ? "is-active" : ""}
+              onClick={() => selectReportTemplate("fault_vcu")}
+            >
+              VCU 故障情况汇报
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reportTemplate === "fleet_ops"}
+              className={reportTemplate === "fleet_ops" ? "is-active" : ""}
+              onClick={() => selectReportTemplate("fleet_ops")}
+            >
+              组织总体运行报告
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reportTemplate === "regen_trip"}
+              className={reportTemplate === "regen_trip" ? "is-active" : ""}
+              onClick={() => selectReportTemplate("regen_trip")}
+            >
+              能量回收行程 (1 Hz)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={qualityOnly}
+              className={qualityOnly ? "is-active" : ""}
+              onClick={() => selectReportTemplate("vcu_data_quality")}
+            >
+              {VCU_DATA_QUALITY_TITLE}
+            </button>
+          </div>
+          {reportTemplate === "regen_trip" && (
+            <div className="ai-report-template-opts">
+              <label>
+                <span>电价(元/kWh)</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="可选"
+                  style={{ width: 76 }}
+                  value={electricityPrice}
+                  onChange={e => setElectricityPrice(e.target.value)}
+                />
+              </label>
+              <label>
+                <span>铭牌容量(kWh)</span>
+                <input
+                  type="number"
+                  step="1"
+                  placeholder="可选"
+                  style={{ width: 78 }}
+                  value={ratedBatteryKwh}
+                  onChange={e => setRatedBatteryKwh(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="ai-drill-btn"
+                onClick={() => void generate({ template: "regen_trip", elecPrice: electricityPrice, ratedKwh: ratedBatteryKwh })}
+                disabled={loading}
+              >
+                重算积分
+              </button>
+              {regenDateOptions.length > 1 && <details className="report-evidence-dates">
+                <summary>指定分析日期（可选不连续日期）</summary>
+                <p>留空时分析整个日期范围。选择后点击「重算积分」。</p>
+                <div>{regenDateOptions.map(date => <label key={date}>
+                  <input type="checkbox" checked={regenDates.includes(date)}
+                    onChange={event => setRegenDates(previous => event.target.checked
+                      ? [...previous, date].sort() : previous.filter(day => day !== date))} />{date}
+                </label>)}</div>
+              </details>}
+            </div>
+          )}
+          {reportTemplate === "fault_vcu" && (
+            <div className="ai-report-template-opts">
+              <label>
+                <span>最低等级</span>
+                <select
+                  value={minFaultLevel}
+                  onChange={e => {
+                    setMinFaultLevel(e.target.value);
+                  }}
+                >
+                  <option value="3">仅 3 级</option>
+                  <option value="2">2 级及以上</option>
+                  <option value="0">全部等级</option>
+                </select>
+              </label>
+              <label>
+                <span>最小时长</span>
+                <select
+                  value={minFaultDurationSec}
+                  onChange={e => {
+                    setMinFaultDurationSec(e.target.value);
+                  }}
+                >
+                  <option value="10">持续 ≥ 10 秒</option>
+                  <option value="0">不限时长</option>
+                  <option value="60">持续 ≥ 1 分钟</option>
+                  <option value="1800">持续 ≥ 30 分钟</option>
+                </select>
+              </label>
+            </div>
+          )}
+        </div>
+
         <div className="ai-report-filters no-print">
           <div className="ai-filter-field">
             <span>分析对象（文件夹多选）</span>
             <VehicleFolderPicker vehicles={vehicles} selectedIds={selectedIds} onChange={setSelectedIds} />
           </div>
-          <label>
+          {!qualityOnly && <label>
             <span>子系统分析</span>
             <select
               value={subsystem}
@@ -975,8 +1233,8 @@ export function VehicleVisualReportModal({
                 </option>
               ))}
             </select>
-          </label>
-          {subsystem && (
+          </label>}
+          {!qualityOnly && subsystem && (
             <label>
               <span>具体关注信号</span>
               <select value={signalField} onChange={e => handleSelectSignalField(e.target.value)}>
@@ -1071,7 +1329,18 @@ export function VehicleVisualReportModal({
         <div className="ai-report-body">
           {error && <div className="ai-report-error">{error}</div>}
           {pdfError && <div role="alert" className="ai-report-error">{pdfError}</div>}
-          {report && (
+          {evidence && <ReportEvidenceView evidence={evidence} />}
+          {evidence && onAskAi && reportTemplate === "fault_vcu" && report?.faultReport && (
+            <details className="ai-chart-card"><summary>展开交互故障明细与 AI 排查</summary>
+              <FaultVcuReportView faultReport={report.faultReport} charts={charts} onAskAi={onAskAi} />
+            </details>
+          )}
+          {evidence && onAskAi && reportTemplate === "regen_trip" && report?.regenReport?.status === "available" && (
+            <details className="ai-chart-card"><summary>展开交互行程明细与 AI 工况对比</summary>
+              <RegenTripReportView regenReport={report.regenReport} charts={charts} onAskAi={onAskAi} />
+            </details>
+          )}
+          {report && (reportTemplate === "comprehensive" || (!report.faultReport && reportTemplate === "fault_vcu") || (!report.fleetOps && reportTemplate === "fleet_ops") || (!report.regenReport && reportTemplate === "regen_trip")) && (
             <>
               <section className="ai-report-findings" aria-label="报告重点">
                 <div>
@@ -1097,7 +1366,7 @@ export function VehicleVisualReportModal({
                   )}
                 </div>
                 <dl>
-                  <div><dt>有效定位</dt><dd>{(summary.totalPoints ?? 0).toLocaleString()} 点</dd></div>
+                  <div><dt>运行与遥测采样</dt><dd>{(summary.operationSamples ?? summary.totalPoints ?? 0).toLocaleString()} 条{summary.gpsPoints === 0 ? "（缺定位）" : ""}</dd></div>
                   <div><dt>可比完整日期</dt><dd>{observedDays} 天</dd></div>
                   <div><dt>待处置报警</dt><dd>{summary.unprocessedAlarms ?? 0} 条</dd></div>
                 </dl>
@@ -1298,6 +1567,11 @@ export function VehicleVisualReportModal({
                 subsystem={subsystem}
                 signalField={signalField}
                 onSelectField={handleSelectSignalField}
+                onOpenData={subsystemRoute && onNavigateWorkspace ? () => {
+                  const vehicleId = report.vehicleId || (selectedIds.length === 1 ? selectedIds[0] : undefined);
+                  onNavigateWorkspace({ path: subsystemRoute, vehicleId, plateNo: vehicles.find(v => v.id === vehicleId)?.name,
+                    from: report.from, to: report.to });
+                } : undefined}
               />
 
               {/* 诊断与处理建议 */}
@@ -1361,16 +1635,18 @@ export function VehicleVisualReportModal({
                                     onClick={() =>
                                       onNavigateWorkspace({
                                         path: /维保|保养|到期/.test(item.target + item.action)
-                                          ? "/base/maintenance/remind"
+                                          ? "/base/maintenance/expireQuery"
                                           : /回放|超速|轨迹/.test(item.target + item.action)
                                             ? "/history/playline"
                                             : "/base/Irregular",
                                         vehicleId: selectedIds[0],
                                         plateNo: selectedIds.length === 1 ? vehicles.find(v => v.id === selectedIds[0])?.name : undefined,
+                                        from: report.from,
+                                        to: report.to,
                                       })
                                     }
                                   >
-                                    <ArrowUpRight size={11} /> 直达处置页
+                                    <ArrowUpRight size={11} /> 新标签页打开处置页
                                   </button>
                                 )}
                               </div>

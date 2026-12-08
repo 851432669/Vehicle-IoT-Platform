@@ -44,8 +44,9 @@ export function accountRepository(request: NextRequest) {
       clientid: process.env.GBOS2_CLIENT_ID || "",
       "Content-Type": "application/json",
     };
-    let body = input === undefined ? undefined : JSON.stringify(input);
-    if (body && endpoint === "/system/user/resetPwd") {
+    let body = input instanceof FormData ? input : input === undefined ? undefined : JSON.stringify(input);
+    if (body instanceof FormData) delete headers["Content-Type"];
+    if (typeof body === "string" && body && endpoint === "/system/user/resetPwd") {
       const encrypted = encryptBody(body);
       body = encrypted.body;
       headers["encrypt-key"] = encrypted.key;

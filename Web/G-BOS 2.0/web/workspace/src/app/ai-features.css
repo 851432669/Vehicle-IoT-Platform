@@ -532,3 +532,161 @@ tr.is-focused-row { background: var(--v-selected); }
 .ai-forecast-days > div { padding: 7px 9px; border: 1px solid #dce7e0; border-radius: 8px; background: #fff; }
 .ai-forecast-days dt, .ai-forecast-days dd:last-child { font-size: 11px; color: #526c61; }
 .ai-forecast-days dd { margin: 0; }
+
+
+/* Phase 1 专题报表视图（VCU故障汇报 & 组织总体运行报告） */
+.ai-report-template-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--v-line);
+  background: color-mix(in srgb, var(--v-accent), var(--v-surface) 96%);
+}
+.ai-report-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-report-tabs button {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid var(--v-line);
+  background: var(--v-surface);
+  color: var(--v-text);
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.ai-report-tabs button.is-active {
+  background: var(--v-accent);
+  border-color: var(--v-accent);
+  color: #fff;
+}
+.ai-report-template-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--v-muted);
+}
+.ai-report-template-opts label { display: inline-flex; align-items: center; gap: 6px; }
+.ai-report-template-opts select,
+.ai-report-template-opts input {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--v-line);
+  background: var(--v-surface);
+  color: var(--v-text);
+  font-size: 12px;
+}
+.ai-phenomena-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ai-phenomena-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--v-line);
+  background: var(--v-surface);
+}
+.ai-phenomena-card h5 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-phenomena-idx {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #e6f2ef;
+  color: #176a56;
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+}
+.ai-phenomena-card p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--v-muted); }
+.ai-bucket-track {
+  width: 100px;
+  height: 7px;
+  border-radius: 99px;
+  background: #eceff2;
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+}
+.ai-bucket-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: #dc2626;
+}
+.ai-callout-note {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #f5d0a9;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ai-cluster-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 650;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.ai-report-table-scroll { max-height: 340px; overflow: auto; }
+.report-evidence { display: grid; gap: 22px; color: #18334c; }
+.report-evidence > section { display: grid; gap: 12px; min-width: 0; }
+.report-evidence h3, .report-evidence h4, .report-evidence p { margin: 0; }
+.report-evidence > section > h3 { font-size: 19px; letter-spacing: .01em; }
+.report-evidence p, .report-evidence li { color: #496074; font-size: 13px; line-height: 1.65; }
+.report-evidence-cover { padding: 22px; border-radius: 12px; color: #fff; background: linear-gradient(112deg, #112e48, #245889); }
+.report-evidence-cover h3 { font-size: clamp(20px, 2.7vw, 30px); }
+.report-evidence-cover > p { color: #e0edfa; margin-top: 8px; }
+.report-evidence-cover dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 8px; margin: 18px 0 0; }
+.report-evidence-cover dl > div { border-radius: 7px; padding: 10px 12px; background: #fff; color: #18334c; min-width: 0; }
+.report-evidence-cover dt { font-size: 12px; color: #526b81; }
+.report-evidence-cover dd { margin: 4px 0 0; font-weight: 700; font-size: 18px; overflow-wrap: anywhere; }
+.report-evidence-findings { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(270px,100%), 1fr)); }
+.report-evidence-findings > div { padding: 13px 16px; border-radius: 8px; background: #f3f7fb; border: 1px solid #dce6ef; }
+.report-evidence-findings h4 { margin-bottom: 4px; font-size: 14px; }
+.report-evidence-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(384px,100%), 1fr)); gap: 12px; }
+.report-evidence-figure { display: grid; align-content: start; min-width: 0; gap: 5px; }
+.report-evidence-figure > canvas { display: block; width: 100%; height: auto; }
+.report-evidence-figure:has(> canvas) { grid-column: 1 / -1; }
+.report-evidence .ai-report-table-scroll { max-height: 430px; }
+.report-evidence .ai-report-table-scroll td { white-space: normal; min-width: 50px; overflow-wrap: anywhere; }
+.report-evidence ol { margin: 0; padding: 2px 0 2px 24px; }
+.report-evidence-dates { flex-flow: column; font-size: 12px; }
+.report-evidence-dates summary { cursor: pointer; }
+.report-evidence-dates > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 4px 8px; max-height: 145px; overflow: auto; padding: 4px; }
+.report-evidence-dates input[type="checkbox"] { margin: 0; accent-color: #245889; }
+.ai-report-table-scroll table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ai-report-table-scroll th, .ai-report-table-scroll td {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--v-line);
+  text-align: left;
+  vertical-align: top;
+}
+.ai-report-table-scroll th {
+  position: sticky;
+  top: 0;
+  background: var(--v-surface);
+  z-index: 1;
+  font-weight: 650;
+  color: var(--v-muted);
+}
+.ai-kpi-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 820px) {
+  .ai-phenomena-grid, .ai-kpi-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

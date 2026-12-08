@@ -1,5 +1,7 @@
 "use client";
 
+import { VehicleSelect } from "./VehicleSelect";
+
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check as CheckIcon, ClipboardList, RefreshCw, ShieldCheck, Wrench, X } from "lucide-react";
 import { canWorkOrder } from "@/lib/work-order-policy";
@@ -182,11 +184,7 @@ export function RepairWorkOrderDesk({ permissions, alarmId, vehicles, onClose, o
     {view === "scope" ? <section className="repair-scope">
       <div className="repair-fields">
         <label>完整登录账号<input value={scopeUser} maxLength={30} disabled={busy} onChange={e => { setScopeUser(e.target.value); setGrants([]); }} /></label>
-        <label>车辆 ID<input value={scopeVehicle} maxLength={64} list="repair-vehicle-options" disabled={busy}
-          onChange={e => setScopeVehicle(e.target.value)} /></label>
-        <datalist id="repair-vehicle-options">
-          {vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>)}
-        </datalist>
+        <label>车辆 ID<VehicleSelect label="车辆 ID" value={scopeVehicle} onChange={setScopeVehicle} disabled={busy} fleet={vehicles} /></label>
       </div>
       <div className="repair-actions">
         <button type="button" disabled={busy || !scopeUser.trim()} onClick={() => void manageGrant()}>查询授权</button>
