@@ -18,6 +18,12 @@ public final class AccountApplications {
 
     public enum Decision { APPROVED, REJECTED }
 
+    public record Recover(
+            @NotBlank @Pattern(regexp = "[0-9]{6}", message = "请选择有效租户") String tenantId,
+            @NotBlank @Size(max = 30) String username,
+            @NotBlank @Size(max = 12) String code,
+            @NotBlank @Size(max = 64) String uuid) {}
+
     public record Row(String id, String username, String displayName, String status,
                       Instant requestedAt, Instant reviewedAt) {}
 

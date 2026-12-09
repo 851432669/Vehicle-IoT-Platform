@@ -21,7 +21,7 @@ export async function packageRelease(output, values) {
     'V026__desktop_flash_records.sql', 'V027__account_applications.sql', 'V028__support_tickets.sql',
     'V029__original_gbos_history.sql', 'V030__vehicle_organizations.sql',
     'V031__vehicle_organization_membership.sql', 'V032__vehicle_organization_sibling_names.sql',
-    'V033__original_signal_cos_storage.sql'
+    'V033__original_signal_cos_storage.sql', 'V034__account_recoveries.sql'
   ]){
    await fs.copyFile(path.resolve(source,'../../Web/G-BOS 2.0/backend/src/main/resources/db/migration',name),path.join(output,'migrations',name));
   }

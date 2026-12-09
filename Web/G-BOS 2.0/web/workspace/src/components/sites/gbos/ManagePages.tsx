@@ -16,7 +16,6 @@ import { api, useBackendMode, type BusinessPage } from "./business-api";
 import { makeRows, orgs, vehicles, type Column, type DemoRow } from "./data";
 import { useAccess } from "./AccessContext";
 import { GbosSelect } from "./GbosSelect";
-import { VehicleSelect } from "./VehicleSelect";
 import { VehicleFolderPicker } from "./VehicleFolderPicker";
 import { useVehicleOrganizations, vehicleOrganizationsPath, buildMonitorGroupTree, useMonitorDirectory, buildOrganizationTree, collectOrganizationIds, collectOrganizationVehicles, mergeOrganizationFleet, notifyVehicleOrganizationsChanged, organizationPaths, unassignedOrganizationId } from "./vehicle-organizations";
 import { VehicleOrgTree } from "./VehicleOrgTree";
@@ -55,6 +54,7 @@ export function VehicleManagePage({notify}:{notify:(m:string)=>void}) {
   const [transferError, setTransferError] = useState("");
 
   const allVehicles = useMemo(() => backend ? mergeOrganizationFleet(monitorFleet, directory) : vehicles, [backend, directory, monitorFleet]);
+  const byVehicle = useMemo(() => new Map(allVehicles.map(vehicle => [vehicle.id, vehicle])), [allVehicles]);
   const tree = useMemo(() => backend ? buildOrganizationTree(directory, true) : buildMonitorGroupTree(allVehicles), [backend, directory, allVehicles]);
   const paths = useMemo(() => organizationPaths(tree), [tree]);
   const organizationOf = useMemo(() => new Map((directory?.vehicles ?? []).map(item => [item.id, item.organizationId])), [directory]);
@@ -66,7 +66,6 @@ export function VehicleManagePage({notify}:{notify:(m:string)=>void}) {
   const selectedVehicleId = selectedVehicle?.id ?? "";
   const currentOrganizationId = organizationOf.get(selectedVehicleId);
   const currentOrganizationPath = currentOrganizationId ? byOrganization.get(currentOrganizationId)?.path : undefined;
-  const sidebarTitle = selectedOrganization?.node.organization.name ?? "全部车辆";
   const groupVehicleIds = selection === unassignedOrganizationId ? visibleVehicles.map(vehicle => vehicle.id).join(",") : "";
   const organizationFilter = backend && selectedOrganization && !groupVehicleIds
     ? collectOrganizationIds(selectedOrganization.node).join(",") : "";
@@ -115,20 +114,28 @@ export function VehicleManagePage({notify}:{notify:(m:string)=>void}) {
   }
   return <div className="manage-split vehicle-management">
     <VehicleOrgTree nodes={tree} selectedId={selection} loading={backend && !directory} error={error}
-      onRefresh={backend ? reload : undefined} rootLabel="全部车辆"
-      onSelectRoot={() => select("")} onSelect={node => select(node.organization.id)}
+      onRefresh={backend ? reload : undefined} searchPlaceholder="搜索组织、车辆名或终端号"
+      onClearSelection={selection || selectedVehicle ? () => select("") : undefined}
+      onSelect={node => select(node.organization.id)}
+      vehicleSearch={{
+        matches: (id, needle) => {
+          const vehicle = byVehicle.get(id);
+          return Boolean(vehicle && [vehicle.name, vehicle.selfNo, vehicle.terminal].some(value => value?.toLocaleLowerCase().includes(needle)));
+        },
+        renderVehicle: (id, organizationId) => {
+          const vehicle = byVehicle.get(id);
+          if (!vehicle) return null;
+          return <button key={id} type="button" className="vehicle-org-search-result" aria-pressed={id === selectedVehicleId}
+            disabled={saving} title={vehicle.name} onClick={() => {
+              setSelection(organizationId);
+              setVehicleId(id);
+              resetTransfer();
+            }}>{vehicle.name}</button>;
+        },
+      }}
       onManage={backend && administrator ? () => { location.hash = "#/permission/dept"; } : undefined}
       totalVehicles={allVehicles.length} />
     <div className="manage-split-main">
-      <div className="vehicle-management-heading">
-        <div><strong>{sidebarTitle}</strong><span className="vehicle-org-context">{selectedOrganization && selectedOrganization.depth > 0 ? selectedOrganization.path + " · " : ""}{visibleVehicles.length} 辆车</span></div>
-        <div className="filter-buttons">
-        <VehicleSelect label="查找车辆" placeholder="搜索车牌、自编号或终端号" value={selectedVehicleId}
-          disabled={saving} onChange={id => { setVehicleId(id); resetTransfer(); }} fleet={visibleVehicles} />
-        {selectedVehicle && <a className="primary" href={"#/index?vehicle=" + encodeURIComponent(selectedVehicle.id)}><MapPin size={15} />地图定位</a>}
-        {backend && administrator && selectedVehicle && <button type="button" className="org-secondary" disabled={saving} onClick={() => startTransfer(selectedVehicle.id)}>调整所属组织</button>}
-        </div>
-      </div>
       {showTransfer && selectedVehicle && <form className="vehicle-transfer-card" onSubmit={transfer}>
         <strong>{selectedVehicle.name} · 当前组织 {currentOrganizationPath ?? "未分配组织"}</strong>
         {targets.length ? <GbosSelect label="目标车辆组织" placeholder="请选择目标车辆组织" value={targetId} disabled={saving}
@@ -142,11 +149,15 @@ export function VehicleManagePage({notify}:{notify:(m:string)=>void}) {
       </form>}
       {visibleVehicles.length > 0 ? <RecordPage key={selection + ":" + selectedVehicleId} fixedFilterQuery={fixedFilterQuery}
         title="车辆管理" noun="车辆" storageKey="vehicles" initialRows={rows} columns={columns} fields={vehicleFields} notify={notify}
-        extraRowAction={backend && administrator ? row => {
+        extraRowAction={row => {
           const id = String(row._id);
-          return <button type="button" title="调整所属组织" aria-label={"调整 " + String(row.车牌号) + " 的所属组织"}
-            disabled={saving || !organizationOf.has(id)} onClick={() => startTransfer(id)}><Folder size={14} /></button>;
-        } : undefined}
+          return <>
+            <a className="vehicle-row-map" href={"#/index?vehicle=" + encodeURIComponent(id)}
+              title="地图定位" aria-label={"定位 " + String(row.车牌号)}><MapPin size={14} /></a>
+            {backend && administrator && <button type="button" title="调整所属组织" aria-label={"调整 " + String(row.车牌号) + " 的所属组织"}
+              disabled={saving || !organizationOf.has(id)} onClick={() => startTransfer(id)}><Folder size={14} /></button>}
+          </>;
+        }}
         filters={[{kind:"select",label:"能源类型",options:["燃油车","混合动力","燃气车","纯电动","氢燃料"]},{kind:"input",label:"车型"},{kind:"input",label:"终端号"},{kind:"select",label:"车辆状态",options:["在用","停用","报废"]}]}
         extraEditor={(draft,change)=><VehicleExtras draft={draft} change={change}/>}/> :
         directory || !backend ? <p className="data-note">此处暂无车辆。</p> : null}
