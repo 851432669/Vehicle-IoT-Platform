@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -477,6 +477,51 @@ export function VehicleVisualReportModal({
   const [insights, setInsights] = useState<AiReportInsights | null>(null);
   const [comparison, setComparison] = useState<PeriodComparison | null>(null);
   const [freezeMicro, setFreezeMicro] = useState<FreezeFrameMicroChart | null>(null);
+  const [backdrop, setBackdrop] = useState<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogOffset = useRef({ x: 0, y: 0 });
+  const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+
+  const moveDialog = useCallback((dx: number, dy: number) => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const inset = 8;
+    const x = dialogOffset.current.x + Math.max(inset - rect.left, Math.min(dx, window.innerWidth - inset - rect.right));
+    const y = dialogOffset.current.y + Math.max(inset - rect.top, Math.min(dy, window.innerHeight - inset - rect.bottom));
+    dialogOffset.current = { x, y };
+    dialog.style.setProperty("--report-offset-x", `${x}px`);
+    dialog.style.setProperty("--report-offset-y", `${y}px`);
+  }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const keepOnscreen = () => moveDialog(0, 0);
+    const observer = new ResizeObserver(keepOnscreen);
+    observer.observe(dialog);
+    window.addEventListener("resize", keepOnscreen);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", keepOnscreen);
+      dialogOffset.current = { x: 0, y: 0 };
+      drag.current = null;
+    };
+  }, [open, moveDialog]);
+
+  function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0 || !dialogRef.current) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function dragDialog(event: ReactPointerEvent<HTMLDivElement>) {
+    const pointer = drag.current;
+    if (pointer?.pointerId !== event.pointerId) return;
+    moveDialog(event.clientX - pointer.x, event.clientY - pointer.y);
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+  }
 
   const fetchAiInsights = useCallback(
     async (rep: VehicleProfileReport, signal?: AbortSignal, forceRefresh = false) => {
@@ -905,7 +950,7 @@ export function VehicleVisualReportModal({
   useEffect(() => {
     if (!open) return;
     const onEsc = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) onClose();
     };
     document.addEventListener("keydown", onEsc);
     return () => document.removeEventListener("keydown", onEsc);
@@ -1065,10 +1110,11 @@ export function VehicleVisualReportModal({
   }
 
   return (
-    <div className="ai-report-backdrop" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="ai-report-modal">
+    <div ref={setBackdrop} className="ai-report-backdrop" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={dialogRef} className="ai-report-modal">
         <header className="ai-report-header">
-          <div>
+          <div className="ai-report-drag-handle" title="拖动报告窗口"
+            onPointerDown={startDrag} onPointerMove={dragDialog} onLostPointerCapture={() => { drag.current = null; }}>
             <h2>{title}</h2>
             <p>
               {report
@@ -1230,7 +1276,7 @@ export function VehicleVisualReportModal({
         <div className="ai-report-filters no-print">
           <div className="ai-filter-field">
             <span>分析对象（文件夹多选）</span>
-            <VehicleFolderPicker vehicles={vehicles} selectedIds={selectedIds} onChange={setSelectedIds} />
+            <VehicleFolderPicker vehicles={vehicles} selectedIds={selectedIds} onChange={setSelectedIds} overlay={backdrop} />
           </div>
           {!qualityOnly && <label>
             <span>子系统分析</span>
