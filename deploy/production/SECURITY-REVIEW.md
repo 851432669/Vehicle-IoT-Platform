@@ -54,3 +54,7 @@
 ### 2026-12-08 · G-BOS 0.10.2
 
 仅调整 `OriginalSignalObjectKey` 的 COS 键前缀与对应单元测试为 `prod/telemetry-can/original-history/v1/`（后端树 `1e46856a0ac557b66190b930f8b72cca60e0db33`）。Maven 依赖、Controller 路由、SSE 实现与 MVC 视图配置均无变化。两项 Spring 适用性评估绑定至该后端树，到期时间仍为北京时间 2026-12-10 08:00。
+
+### 2026-12-09 · G-BOS 0.10.4
+
+基于本次用户授权的后端树 `54b486100b8b7b5a731aa0407c58f3d5d2f27aac` 复核：仅优化 `CanArchiveConfiguration`（Netty 并发配置）、`OriginalHistoryMapper` / `OriginalHistoryService`（有界信号量 COS 流水线并发读写与无符号秒偏移读取）、`AlarmEventService`（支持 `orig-fault` / `orig-alarm` 单条事件详情反查，复用既有权限隔离）及 `ReportService`（统一事件 ID 分隔符并跳过重复子系统扫描）。Maven 依赖（Spring Boot 3.5.15 / Spring Framework 6.2.19）、Controller 路由、SSE 实现（`SseEmitterManager`）与 MVC 视图配置均无变化，未引入 `XsltView`、通配视图推导或 SSE 视图片段渲染。项目所有者确认将两项既有 Spring 适用性评估（`CVE-2026-47884` 与 `CVE-2026-47890`）绑定至本版后端树，到期时间仍为北京时间 2026-12-10 08:00（`2026-12-10T00:00:00Z`），正式镜像继续执行完整漏洞与密钥扫描。
