@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Folder, Search } from "lucide-react";
 import type { Vehicle } from "./data";
 import { useBackendMode } from "./business-api";
@@ -13,28 +14,86 @@ interface Props {
   onChange: (nextIds: string[]) => void;
   emptyMeansAll?: boolean;
   searchLabel?: string;
+  overlay?: HTMLDivElement | null;
 }
 
-export function VehicleFolderPicker({ vehicles, selectedIds, onChange, emptyMeansAll = true, searchLabel = "搜索报告车辆" }: Props) {
+export function VehicleFolderPicker({ vehicles, selectedIds, onChange, emptyMeansAll = true, searchLabel = "搜索报告车辆", overlay }: Props) {
   const backend = useBackendMode();
   const { directory, error, refresh } = useVehicleOrganizations();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const keyboardOpened = useRef(false);
+
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    const popup = popupRef.current;
+    if (!open || !overlay || !trigger || !popup) return;
+
+    const viewport = window.visualViewport;
+    const position = () => {
+      const anchor = trigger.getBoundingClientRect();
+      const gap = 8;
+      const left = (viewport?.offsetLeft ?? 0) + gap;
+      const top = (viewport?.offsetTop ?? 0) + gap;
+      const right = left + (viewport?.width ?? window.innerWidth) - 2 * gap;
+      const bottom = top + (viewport?.height ?? window.innerHeight) - 2 * gap;
+      const width = Math.min(320, right - left);
+      const above = anchor.top - gap - top;
+      const below = bottom - anchor.bottom - gap;
+      const flipped = below < 270 && above > below;
+      const available = flipped ? above : below;
+      const overlap = available < 230;
+      Object.assign(popup.style, {
+        left: `${Math.max(left, Math.min(anchor.left, right - width))}px`,
+        width: `${width}px`,
+        top: overlap ? `${top}px` : flipped ? "auto" : `${anchor.bottom + gap}px`,
+        bottom: !overlap && flipped ? `${window.innerHeight - anchor.top + gap}px` : "auto",
+        maxHeight: `${Math.min(390, overlap ? bottom - top : available)}px`,
+      });
+    };
+
+    position();
+    if (keyboardOpened.current) searchRef.current?.focus();
+    const observer = new ResizeObserver(position);
+    observer.observe(trigger);
+    const dialog = trigger.closest(".ai-report-modal");
+    if (dialog) observer.observe(dialog);
+    window.addEventListener("resize", position);
+    viewport?.addEventListener("resize", position);
+    viewport?.addEventListener("scroll", position);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      viewport?.removeEventListener("resize", position);
+      viewport?.removeEventListener("scroll", position);
+    };
+  }, [open, overlay]);
 
   useEffect(() => {
     if (!open) return;
     const onOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !popupRef.current?.contains(target)) setOpen(false);
     };
-    const onEsc = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    const onEsc = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      if (overlay) {
+        event.preventDefault();
+        triggerRef.current?.focus();
+      }
+      setOpen(false);
+    };
     document.addEventListener("pointerdown", onOutside);
-    document.addEventListener("keydown", onEsc);
+    document.addEventListener("keydown", onEsc, true);
     return () => {
       document.removeEventListener("pointerdown", onOutside);
-      document.removeEventListener("keydown", onEsc);
+      document.removeEventListener("keydown", onEsc, true);
     };
-  }, [open]);
+  }, [open, overlay]);
 
   const byId = new Map(vehicles.map(vehicle => [vehicle.id, vehicle]));
   const selected = new Set(selectedIds);
@@ -47,16 +106,12 @@ export function VehicleFolderPicker({ vehicles, selectedIds, onChange, emptyMean
     onChange(checked ? [...new Set([...selectedIds, ...ids])] : selectedIds.filter(id => !branch.has(id)));
   }
 
-  return <div ref={rootRef} className="ai-folder-picker">
-    <button type="button" className="ai-folder-trigger" aria-expanded={open} onClick={() => setOpen(previous => !previous)}>
-      <Folder size={14} /><span>{summary}</span><ChevronDown size={14} />
-    </button>
-    {open && <div className="ai-folder-popover vehicle-picker-popover">
+  const popup = open && <div ref={popupRef} className={`ai-folder-popover vehicle-picker-popover${overlay ? " ai-report-vehicle-popover" : ""}`}>
       <VehicleOrgTree nodes={nodes} title="车辆组织" rootLabel="车辆范围" searchPlaceholder={null}
         revealBranches={Boolean(query.trim())} loading={backend && !directory} error={error} onRefresh={backend ? refresh : undefined}
         emptyText="没有匹配的车辆"
         headerExtras={<label className="vehicle-org-search"><Search size={14} />
-          <input aria-label={searchLabel} value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索组织、车牌或终端号" />
+          <input ref={searchRef} aria-label={searchLabel} value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索组织、车牌或终端号" />
         </label>}
         footer={<><span>已勾选 {selectedIds.length} / {vehicles.length}</span><button type="button" onClick={() => onChange([])}>清空</button></>}
         vehicleSelection={{ selected, onToggle: toggle, renderVehicle: id => {
@@ -67,6 +122,15 @@ export function VehicleFolderPicker({ vehicles, selectedIds, onChange, emptyMean
             <span>{vehicle.name}</span><small>{vehicle.status}</small>
           </label>;
         } }} />
-    </div>}
+    </div>;
+
+  return <div ref={rootRef} className="ai-folder-picker">
+    <button ref={triggerRef} type="button" className="ai-folder-trigger" aria-expanded={open} onClick={event => {
+      keyboardOpened.current = event.detail === 0;
+      setOpen(previous => !previous);
+    }}>
+      <Folder size={14} /><span>{summary}</span><ChevronDown size={14} />
+    </button>
+    {popup && (overlay ? createPortal(popup, overlay) : popup)}
   </div>;
 }
