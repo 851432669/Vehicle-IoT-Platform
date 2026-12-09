@@ -12,7 +12,7 @@ import { Waiting } from "./Waiting";
 import { GbosSelect, type SelectChoice } from "./GbosSelect";
 import { GbosDateRange } from "./GbosDateRange";
 import { BusinessCharts } from "./BusinessCharts";
-import { filterRows, initialFilters } from "./tableModel";
+import { exclusiveDatetimeEnd, filterRows, initialFilters, normalizeRangeEndpoint } from "./tableModel";
 import { reportCacheKey, reportCacheTtl, reportPages } from "./report-cache";
 import { originalReportColumns } from "./original-signal-columns";
 import { VehicleSelect } from "./VehicleSelect";
@@ -52,8 +52,8 @@ export function DataPage({ title, filters = [], columns: featureColumns, rows, n
     const seed = initialFilters(filters);
     if (hasVehicleSelect && drillVehicle) seed.车辆 = drillVehicle;
     const range = filters.find(field => field.kind === "range");
-    if (range && drilldown?.from) seed[range.label + ":from"] = drilldown.from;
-    if (range && drilldown?.to) seed[range.label + ":to"] = drilldown.to;
+    if (range && drilldown?.from) seed[range.label + ":from"] = normalizeRangeEndpoint(drilldown.from, "from", range.precision || "date") || seed[range.label + ":from"];
+    if (range && drilldown?.to) seed[range.label + ":to"] = normalizeRangeEndpoint(drilldown.to, "to", range.precision || "date") || seed[range.label + ":to"];
     return seed;
   });
   const [values, setValues] = useState(seedFilters);
@@ -71,13 +71,22 @@ export function DataPage({ title, filters = [], columns: featureColumns, rows, n
   const [applied, setApplied] = useState(seedFilters);
   const scopedFilters = useMemo(() => {
     const result = { ...applied, ...Object.fromEntries(new URLSearchParams(fixedFilterQuery)) };
+    if (backend) {
+      for (const field of filters) {
+        if (field.kind !== "range" || field.precision !== "datetime") continue;
+        const fromVal = normalizeRangeEndpoint(result[field.label + ":from"], "from", "datetime");
+        const toVal = normalizeRangeEndpoint(result[field.label + ":to"], "to", "datetime");
+        if (fromVal) result[field.label + ":from"] = fromVal;
+        if (toVal) result[field.label + ":to"] = exclusiveDatetimeEnd(toVal);
+      }
+    }
     if (backend && hasVehicleSelect && result.车辆 && !result.vehicleId) {
       const vehicle = directory?.vehicles.find(item => item.name === result.车辆 || item.id === result.车辆);
       const vehicleId = result.车辆 === drillVehicle && drillVehicleId ? drillVehicleId : vehicle?.id;
       if (vehicleId) { result.vehicleId = vehicleId; delete result.车辆; }
     }
     return result;
-  }, [applied, fixedFilterQuery, directory, backend, hasVehicleSelect, drillVehicleId, drillVehicle]);
+  }, [applied, fixedFilterQuery, filters, directory, backend, hasVehicleSelect, drillVehicleId, drillVehicle]);
   const [initialQueryKey] = useState(() => JSON.stringify([endpoint,1,pageSize,scopedFilters,0]));
   const [initialSnapshot] = useState<BusinessPage|undefined>(() => {
     if (!endpoint) return undefined;
@@ -169,10 +178,26 @@ export function DataPage({ title, filters = [], columns: featureColumns, rows, n
     return all;
   }, []);
   function query() {
-    if(filters.some(field => field.kind === "range" && values[field.label + ":from"] && values[field.label + ":to"] && values[field.label + ":from"] > values[field.label + ":to"])) { notify("结束日期不能早于开始日期"); return; }
+    const submitted = { ...values };
+    for (const field of filters) {
+      if (field.kind !== "range") continue;
+      const precision = field.precision || "date";
+      const fromKey = field.label + ":from";
+      const toKey = field.label + ":to";
+      const fromNorm = submitted[fromKey] ? normalizeRangeEndpoint(submitted[fromKey], "from", precision) : "";
+      const toNorm = submitted[toKey] ? normalizeRangeEndpoint(submitted[toKey], "to", precision) : "";
+      if (submitted[fromKey] && !fromNorm) { notify(precision === "datetime" ? "开始时间格式无效，请使用 YYYY-MM-DD HH:mm:ss" : "开始日期格式无效"); return; }
+      if (submitted[toKey] && !toNorm) { notify(precision === "datetime" ? "结束时间格式无效，请使用 YYYY-MM-DD HH:mm:ss" : "结束日期格式无效"); return; }
+      if (fromNorm) submitted[fromKey] = fromNorm;
+      if (toNorm) submitted[toKey] = toNorm;
+      if (fromNorm && toNorm && fromNorm > toNorm) {
+        notify(precision === "datetime" ? "结束时间不能早于开始时间" : "结束日期不能早于开始日期");
+        return;
+      }
+    }
     // 每次主动查询都有独立版本，同条件重查也准确显示请求等待状态。
     reportPages.clear();
-    const submitted={...values};
+    setValues(submitted);
     if(cascadeFields?.includes("协议版本")) {submitted.protocolId=submitted.协议版本||"";delete submitted.协议版本;}
     setApplied(submitted); setPage(1); setRevision(value => value + 1); onSelectionChange?.([]);
   }
@@ -218,7 +243,7 @@ export function DataPage({ title, filters = [], columns: featureColumns, rows, n
     {backend && error && <p className="form-error" role="alert">{tr(error)}</p>}
     {!full && !!filters.length && <form className="data-filters" onSubmit={event => { event.preventDefault(); query(); }}>
       {visibleFilters.map(field => <label className={"data-field"+(field.kind==="check"?" data-field-check":"")} key={field.label}>{field.kind!=="check"&&<span>{tr(field.label)}</span>}
-        {field.kind === "range" && <GbosDateRange label={field.label} from={values[field.label+":from"] || ""} to={values[field.label+":to"] || ""} onChange={(from,to)=>setValues(old=>({...old,[field.label+":from"]:from,[field.label+":to"]:to}))}/>}
+        {field.kind === "range" && <GbosDateRange label={field.label} precision={field.precision} from={values[field.label+":from"] || ""} to={values[field.label+":to"] || ""} onChange={(from,to)=>setValues(old=>({...old,[field.label+":from"]:from,[field.label+":to"]:to}))}/>}
         {field.kind === "select" && (field.label === "车辆" ?
           <VehicleSelect label={field.label} value={values[field.label] || ""} valueKind="name"
             allowedChoices={backend ? choices[field.label] : field.options.filter(Boolean)}

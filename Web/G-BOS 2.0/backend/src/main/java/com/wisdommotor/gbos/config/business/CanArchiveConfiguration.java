@@ -10,6 +10,7 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
+import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.S3Configuration;
@@ -39,8 +40,12 @@ public class CanArchiveConfiguration {
                 .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(config.secretId(), config.secretKey())))
                 .region(Region.of(config.region()))
                 .endpointOverride(URI.create("https://cos." + config.region() + ".myqcloud.com"))
+                .httpClientBuilder(NettyNioAsyncHttpClient.builder()
+                        .maxConcurrency(64)
+                        .connectionAcquisitionTimeout(Duration.ofSeconds(10)))
                 .serviceConfiguration(S3Configuration.builder().chunkedEncodingEnabled(false).build())
-                .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(12)))
+                .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(20))
+                        .apiCallAttemptTimeout(Duration.ofSeconds(10)))
                 .build();
     }
 

@@ -90,6 +90,7 @@ tr.is-focused-row { background: var(--v-selected); }
 
 .ai-report-body { flex: 1; overflow: auto; padding: 18px 22px 24px; display: flex; flex-direction: column; gap: 16px; background: var(--v-bg, #f5f6f8); }
 .ai-report-error { padding: 12px 14px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 13px; }
+.ai-report-banner { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 8px; background: var(--v-selected, #edf7f3); border: 1px solid var(--v-line, #cfe3da); color: var(--v-accent, #176a56); font-size: 13px; font-weight: 500; }
 .ai-report-hero { display: grid; grid-template-columns: 146px minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .ai-health-gauge { background: var(--v-surface); border: 1px solid var(--v-line); border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 10px; }
 .ai-health-gauge svg { width: 118px; height: 118px; }

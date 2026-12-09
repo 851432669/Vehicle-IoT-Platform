@@ -10,8 +10,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN node scripts/build.mjs
 
 FROM node:24-alpine
-# 运行镜像不需要包管理器，缩小体积和依赖攻击面。
-RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+# 运行镜像不需要包管理器，缩小体积和依赖攻击面（强制拉取最新 OpenSSL 修复包避免命中旧构建缓存）。
+RUN apk update && apk upgrade --no-cache && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0     NODE_OPTIONS=--max-old-space-size=320 NEXT_TELEMETRY_DISABLED=1     GBOS2_AVATAR_DIR=/app/data/avatars GBOS2_SIMULATION_DIR=/app/data/simulation GBOS2_AI_DIR=/app/data/ai-sessions
 COPY --from=build --chown=node:node /build/workspace/.next/standalone ./

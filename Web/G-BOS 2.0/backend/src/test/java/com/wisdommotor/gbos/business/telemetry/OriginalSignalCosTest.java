@@ -65,6 +65,19 @@ class OriginalSignalCosTest {
         assertArrayEquals(cosPayload, loaded.get(keys.get(0)));
         assertArrayEquals(inlinePayload, loaded.get(keys.get(1)));
 
+        // Verify > 48 COS objects flow through sliding-window semaphore cleanly.
+        var manyInputs = new java.util.ArrayList<SignalMinuteInput>();
+        var manyKeys = new java.util.ArrayList<Key>();
+        for (int i = 1; i <= 60; i++) {
+            long ep = 1760000100L + i * 60L;
+            byte[] data = ("{\"carNo\":\"沪A00001\",\"seq\":" + i + "}\n").getBytes(StandardCharsets.UTF_8);
+            manyInputs.add(new SignalMinuteInput(ep, new byte[]{(byte) (i % 60)}, data));
+            manyKeys.add(new Key("v1", ep));
+        }
+        cosMapper.upsertSignalMinutes(who, "v1", "整车控制器", manyInputs);
+        var manyLoaded = cosMapper.payloads(who, "整车控制器", manyKeys);
+        assertEquals(60, manyLoaded.size());
+
         // Corrupt COS bytes -> checksum failure.
         objects.get(cosKey)[0] ^= 0x55;
         assertThrows(IllegalStateException.class, () -> cosMapper.payloads(who, "整车控制器", List.of(keys.get(0))));

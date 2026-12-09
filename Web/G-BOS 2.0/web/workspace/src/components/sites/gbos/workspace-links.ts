@@ -18,8 +18,12 @@ export function readWorkspaceDrilldown(): WorkspaceDrilldown {
   const hash = typeof window === "undefined" ? "" : window.location.hash;
   const params = new URLSearchParams(hash.split("?", 2)[1]);
   const date = (name: string) => {
-    const value = params.get(name) || "";
-    return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : undefined;
+    const value = (params.get(name) || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))) return value;
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}$/.test(value) && Number.isFinite(Date.parse(value.replace(" ", "T") + "+08:00"))) {
+      return value.replace("T", " ");
+    }
+    return undefined;
   };
   return { vehicleId: params.get("vehicleId") || undefined, plateNo: params.get("plateNo") || undefined,
     from: date("from"), to: date("to"), alarmId: params.get("alarmId") || undefined };

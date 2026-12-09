@@ -755,18 +755,33 @@ export function VehicleVisualReportModal({
       );
       while ("jobId" in result) {
         const jobId = result.jobId;
-        await new Promise<void>((resolve, reject) => {
-          signal?.throwIfAborted();
-          const onAbort = () => { window.clearTimeout(timer); reject(signal?.reason); };
-          const timer = window.setTimeout(() => {
-            signal?.removeEventListener("abort", onAbort);
-            resolve();
-          }, 2000);
-          signal?.addEventListener("abort", onAbort, { once: true });
-        });
-        result = await api<VehicleProfileReport | { jobId: string }>(
-          endpoint + "?profileJob=" + encodeURIComponent(jobId), "POST", undefined, signal,
-        );
+        const cancelServerJob = () => {
+          void fetch("/api/gbos" + endpoint + "?profileJob=" + encodeURIComponent(jobId), {
+            method: "DELETE",
+            credentials: "same-origin",
+            keepalive: true,
+          }).catch(() => {});
+        };
+        try {
+          await new Promise<void>((resolve, reject) => {
+            if (signal?.aborted) {
+              reject(signal.reason);
+              return;
+            }
+            const onAbort = () => { window.clearTimeout(timer); reject(signal?.reason); };
+            const timer = window.setTimeout(() => {
+              signal?.removeEventListener("abort", onAbort);
+              resolve();
+            }, 2000);
+            signal?.addEventListener("abort", onAbort, { once: true });
+          });
+          result = await api<VehicleProfileReport | { jobId: string }>(
+            endpoint + "?profileJob=" + encodeURIComponent(jobId), "POST", undefined, signal,
+          );
+        } catch (err) {
+          if (signal?.aborted) cancelServerJob();
+          throw err;
+        }
       }
       result.reportTemplate = tpl;
 
@@ -1390,6 +1405,16 @@ export function VehicleVisualReportModal({
         <div className="ai-report-body">
           {error && <div className="ai-report-error">{error}</div>}
           {pdfError && <div role="alert" className="ai-report-error">{pdfError}</div>}
+          {loading && (
+            <div className="ai-report-banner" role="status">
+              <RefreshCw size={14} className="spin" />
+              <span>
+                {reportTemplate === "regen_trip" || reportTemplate === "vcu_data_quality"
+                  ? "正在后台读取整车控制器（VCU）1 Hz 归档并分段计算，切换条件或模板会自动取消旧任务…"
+                  : "正在聚合当前车辆与时间范围内的图文报告数据…"}
+              </span>
+            </div>
+          )}
           {evidence && <ReportEvidenceView evidence={evidence} />}
           {evidence && onAskAi && reportTemplate === "fault_vcu" && report?.faultReport && (
             <details className="ai-chart-card"><summary>展开交互故障明细与 AI 排查</summary>

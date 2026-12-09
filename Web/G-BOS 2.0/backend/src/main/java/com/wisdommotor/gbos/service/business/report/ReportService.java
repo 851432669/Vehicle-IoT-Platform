@@ -687,24 +687,25 @@ public class ReportService {
         var selectedDates = includePhysics
                 ? OriginalEnergyPhysicsService.selectedDates(query.value("regenDates"), window)
                 : List.<LocalDate>of();
+        Object regenStatus = null;
         if (includePhysics) {
             Double elecPrice = parseNullableNum(query.value("electricityPrice"));
             Double ratedCap = parseNullableNum(query.value("ratedBatteryKwh"));
             var physicsDaily = original == null
                     ? List.<OriginalHistoryService.KindDaily>of()
                     : original.dailyFactsBatch(who, List.of("energy", "charge"), ids, window);
-            profile.put(
-                    "regenReport",
-                    OriginalEnergyPhysicsService.analyze(
-                            who, original, ids, vehicles, physicsDaily, window,
-                            selectedDates, elecPrice, ratedCap));
+            var regenReport = OriginalEnergyPhysicsService.analyze(
+                    who, original, ids, vehicles, physicsDaily, window,
+                    selectedDates, elecPrice, ratedCap);
+            regenStatus = regenReport.get("status");
+            profile.put("regenReport", regenReport);
         }
         if ("true".equals(query.value("includeDataQuality"))) {
             profile.put("dataQuality", VcuDataQuality.analyze(who, original, vehicles, window, selectedDates));
         }
 
         String subsystem = query.value("subsystem");
-        if (!subsystem.isBlank()) {
+        if (!subsystem.isBlank() && !("regen_trip".equals(reportTpl) && "available".equals(regenStatus))) {
             profile.put(
                     "subsystemAnalysis",
                     buildSubsystemAnalysis(
@@ -2400,8 +2401,9 @@ public class ReportService {
                 boolean catalogued = FaultCodeCatalog.isCatalogued(code);
                 String mech = FaultCodeCatalog.mechanism(code);
                 String resolvedTitle = fName.isEmpty() ? fType : fName;
+                String originalEventId = "orig-fault|" + vid + "|" + fact.date() + "|" + fact.ordinal();
                 overlay.faultItems.add(new ReportDeepDiveHelper.FaultItem(
-                        "orig-fault-" + vid + "-" + fact.date() + "-" + fact.ordinal(),
+                        originalEventId,
                         vid,
                         plateNo,
                         orgName,
@@ -2418,7 +2420,7 @@ public class ReportService {
                         "历史归档"));
 
                 var event = new LinkedHashMap<String, Object>();
-                event.put("_id", "orig-fault-" + vid + "-" + fact.date() + "-" + fact.ordinal());
+                event.put("_id", originalEventId);
                 event.put("vehicleId", vid);
                 event.put("车牌号", plateNo);
                 event.put("报警类型", fName.isEmpty() ? fType : fName);

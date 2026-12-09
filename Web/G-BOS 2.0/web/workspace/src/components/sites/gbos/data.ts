@@ -156,7 +156,7 @@ export function allNavItems(): NavItem[] {
 export type DemoRow = Record<string, string | number>;
 export type Column = { key: string; label: string; width?: number; group?: string; subgroup?: string };
 export type FilterField = { key?: string } & (
-  | { kind: "range"; label: string; from?: string; to?: string }
+  | { kind: "range"; label: string; from?: string; to?: string; precision?: "date" | "datetime" }
   | { kind: "select"; label: string; options: string[] }
   | { kind: "input"; label: string; placeholder?: string }
   | { kind: "check"; label: string; text: string });

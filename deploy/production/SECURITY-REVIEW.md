@@ -33,3 +33,28 @@
 2026-11-30 复核 0.6.1 候选版本。后端仅新增 `ReportController#vehicleProfile`（`POST /gbos2/reports/vehicle-profile/query`，受 `@SaCheckPermission("gbos2:report:read")` 保护，返回 `R<Map<String, Object>>` JSON）及相关聚合查询 `ReportService` / `AlarmEventMapper` / `TelemetryMapper`；后端依赖版本、SSE 实现与 MVC 视图配置均未变化，源码仍未引入 `XsltView`、通配视图映射或 SSE 视图片段。经用户确认沿用原两项限期评估（`2026-12-10T00:00:00Z` 到期），`approval.json` 绑定至后端树 `dbb795659b35df5a73bf06d9ae631ff027f147d0`。
 
 2026-11-30 复核 0.6.2 候选版本。后端仅优化 `TelemetryMapper#mileageTrend`（改用单趟区间读取并在应用侧按车分拣增量统计）及 `CanSecondPipeline#query`（并发预取 COS 秒级归档对象），未改动控制器路由、依赖版本、SSE 实现或 MVC 视图配置，源码仍未引入 `XsltView`、通配视图映射或 SSE 视图片段。经用户此前确认的同一两项限期评估继续沿用（`2026-12-10T00:00:00Z` 到期），`approval.json` 绑定至后端树 `ecde1f27a3daa1c395bcbf7b2209716e50cf1ffd`。
+
+### 2026-12-01 · G-BOS 0.8.0
+
+项目所有者批准将两项现有评估重新绑定至本次后端代码树，到期日仍为 2026-12-10（UTC）。
+工单与消息业务接口返回 JSON。新增消息 SSE 通道发送固定的刷新提示及连接注释，源码中未使用 Spring 视图片段渲染或 XsltView。
+
+### 2026-12-03 · G-BOS 0.9.0
+
+项目所有者确认继续采用两项现有限期适用性评估，截止时间保持 2026-12-10 00:00 UTC。新增账号申请、烧录记录和问题工单控制器均返回 JSON。Spring 依赖、SSE 实现和 MVC 视图配置沿用已发布版本。评估绑定后端树 `7a00c0319ade33dd68e8ac5b87bee414def1c15b`。
+
+### 2026-12-08 · G-BOS 0.10.0
+
+项目所有者确认将原两项限期适用性评估绑定至本版后端代码树 `802e56ae0950344994149ecc3c3cb4a74d66177a`。Maven 依赖、SSE 实现和 MVC 视图配置沿用 v0.9.0。复核新增控制器与现有配置，未发现 XSLT 视图、可推导名称的通配视图映射或 SSE 视图片段。有效期仍至北京时间 2026-12-10 08:00，正式镜像继续执行完整扫描。
+
+### 2026-12-08 · G-BOS 0.10.1
+
+基于本次用户授权的后端树 `ace03f08e7d08f018bab924a31eab7fa9413ba83` 复核：仅新增 `gb2_original_signal_minute` 的 COS 落盘/回读（复用既有 `CanArchiveStorage` / `S3AsyncClient`）与迁移脚本 `V033`、`V030` 字符集修正；Maven 依赖、Controller 路由、SSE 实现与 MVC 视图配置均沿用 v0.10.0，未引入 XSLT 视图或 SSE 视图片段。两项 Spring 适用性评估继续绑定至该后端树，到期时间仍为北京时间 2026-12-10 08:00。
+
+### 2026-12-08 · G-BOS 0.10.2
+
+仅调整 `OriginalSignalObjectKey` 的 COS 键前缀与对应单元测试为 `prod/telemetry-can/original-history/v1/`（后端树 `1e46856a0ac557b66190b930f8b72cca60e0db33`）。Maven 依赖、Controller 路由、SSE 实现与 MVC 视图配置均无变化。两项 Spring 适用性评估绑定至该后端树，到期时间仍为北京时间 2026-12-10 08:00。
+
+### 2026-12-09 · G-BOS 0.10.4
+
+基于本次用户授权的后端树 `54b486100b8b7b5a731aa0407c58f3d5d2f27aac` 复核：仅优化 `CanArchiveConfiguration`（Netty 并发配置）、`OriginalHistoryMapper` / `OriginalHistoryService`（有界信号量 COS 流水线并发读写与无符号秒偏移读取）、`AlarmEventService`（支持 `orig-fault` / `orig-alarm` 单条事件详情反查，复用既有权限隔离）及 `ReportService`（统一事件 ID 分隔符并跳过重复子系统扫描）。Maven 依赖（Spring Boot 3.5.15 / Spring Framework 6.2.19）、Controller 路由、SSE 实现（`SseEmitterManager`）与 MVC 视图配置均无变化，未引入 `XsltView`、通配视图推导或 SSE 视图片段渲染。项目所有者确认将两项既有 Spring 适用性评估（`CVE-2026-47884` 与 `CVE-2026-47890`）绑定至本版后端树，到期时间仍为北京时间 2026-12-10 08:00（`2026-12-10T00:00:00Z`），正式镜像继续执行完整漏洞与密钥扫描。

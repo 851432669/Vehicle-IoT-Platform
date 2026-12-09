@@ -40,7 +40,7 @@ export function DbcQueryPage({ path, notify }: { path: string; notify: (m: strin
     ...originalSignalColumns[system].map(([key, label]) => ({ key, label: label.replace(/ \[S\d+\]$/, "") })),
   ], [system]);
   return <DataPage title={config.title} notify={notify} columns={columns} rows={makeRows(columns, 2)} pageSize={10} exportName={`${config.title}.csv`} protectCsvFormulas drilldown={readWorkspaceDrilldown()}
-    filters={[{ kind: "select", label: "车辆", options: vehicles.map(v => v.name) }, { kind: "range", label: "时间" }]} />;
+    filters={[{ kind: "select", label: "车辆", options: vehicles.map(v => v.name) }, { kind: "range", label: "时间", precision: "datetime" }]} />;
 }
 
 function linePoints(values: number[], width = 480, height = 120) {
