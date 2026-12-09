@@ -50,4 +50,30 @@ public class AccountApplicationController {
         service.decide(id, decision);
         return R.ok();
     }
+
+    @SaIgnore
+    @ApiEncrypt
+    @RateLimiter(time = 60, count = 15, limitType = LimitType.IP)
+    @PostMapping("/auth/account-recoveries")
+    public R<Void> requestRecovery(@RequestBody String body) {
+        Recover input = JsonUtils.parseObject(body, Recover.class);
+        if (input == null) throw new BusinessFault("APPLICATION_INVALID", "请输入密码找回申请信息");
+        ValidatorUtils.validate(input);
+        service.requestRecovery(input);
+        return R.ok();
+    }
+
+    @SaCheckLogin
+    @GetMapping("/gbos2/account-recoveries")
+    public R<Page> recoveries(@RequestParam(defaultValue = "1") @Min(1) @Max(10000) int page,
+                              @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize) {
+        return R.ok(service.listRecoveries(page, pageSize));
+    }
+
+    @SaCheckLogin
+    @PostMapping("/gbos2/account-recoveries/{id}/{decision}")
+    public R<Void> reviewRecovery(@PathVariable UUID id, @PathVariable Decision decision) {
+        service.reviewRecovery(id, decision);
+        return R.ok();
+    }
 }

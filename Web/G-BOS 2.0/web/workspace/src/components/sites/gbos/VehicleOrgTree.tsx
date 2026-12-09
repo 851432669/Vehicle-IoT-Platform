@@ -30,6 +30,11 @@ type Props = {
   footer?: ReactNode;
   headerExtras?: ReactNode;
   vehicleSelection?: VehicleSelection;
+  vehicleSearch?: {
+    matches: (id: string, needle: string) => boolean;
+    renderVehicle: (id: string, organizationId: string) => ReactNode;
+  };
+  onClearSelection?: () => void;
 };
 
 function BranchCheck({ ids, label, selection }: { ids: string[]; label: string; selection: VehicleSelection }) {
@@ -43,7 +48,7 @@ function BranchCheck({ ids, label, selection }: { ids: string[]; label: string; 
 export function VehicleOrgTree({
   nodes, selectedId, onSelect, onSelectRoot, loading, error, onRefresh, onManage, totalVehicles,
   title = "车辆组织", rootLabel, searchPlaceholder = "搜索组织名称", emptyText = "暂无车辆组织",
-  footer, headerExtras, vehicleSelection, revealBranches,
+  footer, headerExtras, vehicleSelection, vehicleSearch, onClearSelection, revealBranches,
 }: Props) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState("");
@@ -56,11 +61,14 @@ export function VehicleOrgTree({
         if (!showEmpty && !node.vehicleCount) return [];
         const matches = parentMatches || node.organization.name.toLocaleLowerCase().includes(needle);
         const children = retain(node.children, matches);
-        return matches || children.length ? [{ ...node, children }] : [];
+        const vehicleIds = needle && vehicleSearch
+          ? node.vehicleIds.filter(id => vehicleSearch.matches(id, needle)) : node.vehicleIds;
+        return matches || children.length || (needle && vehicleSearch && vehicleIds.length)
+          ? [{ ...node, children, vehicleIds }] : [];
       });
     }
     return retain(nodes);
-  }, [nodes, needle, showEmpty]);
+  }, [nodes, needle, showEmpty, vehicleSearch]);
   const paths = useMemo(() => organizationPaths(nodes), [nodes]);
   const rootIds = useMemo(() => visible.flatMap(collectOrganizationVehicles), [visible]);
   const unfoldable = paths.filter(({ node }) => node.children.length > 0 || Boolean(vehicleSelection && node.vehicleIds.length));
@@ -74,7 +82,8 @@ export function VehicleOrgTree({
     const { id, name } = node.organization;
     const path = parent ? parent + " / " + name : name;
     const ids = vehicleSelection ? collectOrganizationVehicles(node) : [];
-    const hasContent = node.children.length > 0 || Boolean(vehicleSelection && node.vehicleIds.length);
+    const renderVehicle = vehicleSelection?.renderVehicle ?? (needle && vehicleSearch ? vehicleSearch.renderVehicle : undefined);
+    const hasContent = node.children.length > 0 || Boolean(renderVehicle && node.vehicleIds.length);
     const containsFocus = vehicleSelection?.focusVehicleId ? ids.includes(vehicleSelection.focusVehicleId) : false;
     const open = Boolean(needle) || Boolean(revealBranches) || (expanded[id] ?? (node.children.length > 0 || containsFocus));
     const selected = selectedId === id;
@@ -95,8 +104,8 @@ export function VehicleOrgTree({
       </div>
       {hasContent && open && <div className="vehicle-org-children" role="group">
         {node.children.map(child => branch(child, depth + 1, path))}
-        {vehicleSelection && node.vehicleIds.length > 0 &&
-          <div className="vehicle-org-vehicle-list">{node.vehicleIds.map(vehicleSelection.renderVehicle)}</div>}
+        {renderVehicle && node.vehicleIds.length > 0 &&
+          <div className="vehicle-org-vehicle-list">{node.vehicleIds.map(vehicleId => renderVehicle(vehicleId, id))}</div>}
       </div>}
     </div>;
   }
@@ -116,6 +125,7 @@ export function VehicleOrgTree({
     <div className="vehicle-org-tools">
       <button type="button" onClick={toggleAll} disabled={!unfoldable.length}>{allClosed ? "全部展开" : "全部折叠"}</button>
       <button type="button" aria-pressed={!showEmpty} onClick={() => setShowEmpty(!showEmpty)}>{showEmpty ? "隐藏空组织" : "显示空组织"}</button>
+      {onClearSelection && <button type="button" onClick={onClearSelection}>清除筛选</button>}
       {onRefresh && <button type="button" className="vehicle-org-refresh" aria-label="刷新组织" title="刷新组织" onClick={onRefresh}><RefreshCw size={14} /></button>}
     </div>
     <div className="vehicle-org-body" role="tree" aria-label={title}>
@@ -136,7 +146,7 @@ export function VehicleOrgTree({
           {rootOpen && visible.length > 0 && <div className="vehicle-org-children" role="group">{visible.map(node => branch(node, 0))}</div>}
         </div>}
         {!rootLabel && visible.map(node => branch(node, 0))}
-        {visible.length === 0 && <div className="vehicle-org-empty">{needle ? "没有匹配的组织" : emptyText}</div>}
+        {visible.length === 0 && <div className="vehicle-org-empty">{needle ? (vehicleSearch ? "没有匹配的组织或车辆" : "没有匹配的组织") : emptyText}</div>}
       </>}
     </div>
     <div className="vehicle-org-foot">

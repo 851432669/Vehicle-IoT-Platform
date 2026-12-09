@@ -45,7 +45,8 @@ class MvcBoundaryTest {
                 if (!AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class)) continue;
                 boolean personalMessage = controller == DirectMessageController.class
                         && !method.getName().equals("share") && !method.getName().equals("openReport");
-                boolean publicApplication = controller == AccountApplicationController.class && method.getName().equals("submit");
+                boolean publicApplication = controller == AccountApplicationController.class
+                        && (method.getName().equals("submit") || method.getName().equals("requestRecovery"));
                 if (publicApplication) {
                     assertNotNull(method.getAnnotation(SaIgnore.class), method.toString());
                     assertNotNull(method.getAnnotation(ApiEncrypt.class), method.toString());

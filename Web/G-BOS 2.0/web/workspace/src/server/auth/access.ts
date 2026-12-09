@@ -6,6 +6,10 @@ import {
 } from "@/lib/access-policy";
 import { accountRepository, BackendError } from "../accounts/repository";
 import { canWorkOrder, isWorkOrderEndpoint, workOrderRoute } from "@/lib/work-order-policy";
+
+export function isAccountRequestSubmission(method: string, endpoint: string): boolean {
+  return method === "POST" && ["/auth/account-applications", "/auth/account-recoveries"].includes(endpoint);
+}
 /** 每次验证原生会话及实时账号状态，不缓存跨请求的权限结果。 */
 export async function requestIdentity(
   request: NextRequest,
@@ -22,7 +26,7 @@ export async function authorizeRequest(
   request: NextRequest,
   endpoint: string,
 ): Promise<AccountIdentity | NextResponse | null> {
-  if (request.method === "POST" && endpoint === "/auth/account-applications") return null;
+  if (isAccountRequestSubmission(request.method, endpoint)) return null;
   if (
     ["/auth/code", "/auth/login", "/auth/logout", "/auth/tenant/list"].includes(
       endpoint,
