@@ -10,6 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Semaphore;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,7 +21,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class OriginalHistoryMapper {
-    private static final int COS_PARALLEL_BATCH = 24;
+    private static final int COS_MAX_IN_FLIGHT = 48;
     private static final String VEHICLE_JOIN = """
             JOIN gb2_vehicle v ON v.id=h.vehicle_id
                 AND v.tenant_id=h.tenant_id AND v.dept_id=h.dept_id
@@ -138,25 +140,55 @@ public class OriginalHistoryMapper {
             if (cosStorage == null) {
                 throw new IllegalStateException("COS 对象存储未启用，无法读取原站历史信号: " + remote.getFirst().cosKey());
             }
-            for (int start = 0; start < remote.size(); start += COS_PARALLEL_BATCH) {
-                var slice = remote.subList(start, Math.min(start + COS_PARALLEL_BATCH, remote.size()));
-                var futures = slice.stream()
-                        .map(ref -> cosStorage.getAsync(ref.cosKey()).thenApply(bytes -> Map.entry(ref, bytes)))
-                        .toList();
-                CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
-                for (var future : futures) {
-                    var entry = future.join();
-                    var ref = entry.getKey();
-                    byte[] bytes = entry.getValue();
-                    if (ref.sha256() != null && !ref.sha256().isBlank()
-                            && !OriginalSignalObjectKey.sha256Hex(bytes).equals(ref.sha256())) {
-                        throw new IllegalStateException("原站历史 COS 对象摘要校验失败: " + ref.cosKey());
-                    }
-                    result.put(ref.key(), bytes);
+            for (var entry : mapBounded(remote,
+                    ref -> cosStorage.getAsync(ref.cosKey()).thenApply(bytes -> Map.entry(ref, bytes)))) {
+                var ref = entry.getKey();
+                byte[] bytes = entry.getValue();
+                if (ref.sha256() != null && !ref.sha256().isBlank()
+                        && !OriginalSignalObjectKey.sha256Hex(bytes).equals(ref.sha256())) {
+                    throw new IllegalStateException("原站历史 COS 对象摘要校验失败: " + ref.cosKey());
                 }
+                result.put(ref.key(), bytes);
             }
         }
         return result;
+    }
+
+    public ReportRow reportRow(RequestIdentity who, String kind, String vehicleId, LocalDate date, int ordinal) {
+        var rows = jdbc.query("""
+                SELECT h.vehicle_id,h.report_date,h.source_row,h.payload FROM gb2_original_daily_report h
+                """ + REPORT_VEHICLE_JOIN + """
+                WHERE h.tenant_id=? AND v.dept_id=? AND h.report_kind=? AND h.report_date=? AND h.source_row=? AND h.vehicle_id=?
+                LIMIT 1
+                """,
+                (row, number) -> new ReportRow(row.getString(1), row.getObject(2, LocalDate.class),
+                        row.getInt(3), row.getString(4)),
+                who.tenantId(), who.deptId(), kind, date, ordinal, vehicleId);
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    /** 使用有界信号量保持 COS 并发流水线，消除固定批次等待慢尾请求。 */
+    private static <T, R> List<R> mapBounded(List<T> items, Function<T, CompletableFuture<R>> task) {
+        var semaphore = new Semaphore(COS_MAX_IN_FLIGHT);
+        var futures = new ArrayList<CompletableFuture<R>>(items.size());
+        for (T item : items) {
+            try {
+                semaphore.acquire();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("原站历史 COS 请求被中断", interrupted);
+            }
+            try {
+                futures.add(task.apply(item).whenComplete((ignored, error) -> semaphore.release()));
+            } catch (RuntimeException ex) {
+                semaphore.release();
+                throw ex;
+            }
+        }
+        CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
+        var results = new ArrayList<R>(futures.size());
+        for (var future : futures) results.add(future.join());
+        return results;
     }
 
     public List<ReportRow> report(RequestIdentity who, String kind, String vehicle, LocalDate from, LocalDate to) {
@@ -340,19 +372,13 @@ public class OriginalHistoryMapper {
         record PreparedRow(SignalMinuteInput input, byte[] dbPayload, String cosKey, String sha256) {}
         var prepared = new ArrayList<PreparedRow>(rows.size());
         if (cosStorage != null) {
-            for (int start = 0; start < rows.size(); start += COS_PARALLEL_BATCH) {
-                var slice = rows.subList(start, Math.min(start + COS_PARALLEL_BATCH, rows.size()));
-                var uploaded = new ArrayList<CompletableFuture<PreparedRow>>(slice.size());
-                for (var r : slice) {
-                    String sha = OriginalSignalObjectKey.sha256Hex(r.payload());
-                    String key = OriginalSignalObjectKey.key(
-                            who.tenantId(), who.deptId(), vehicleId, systemName, r.minuteEpoch(), sha);
-                    uploaded.add(cosStorage.putAsync(key, r.payload())
-                            .thenApply(ignored -> new PreparedRow(r, null, key, sha)));
-                }
-                CompletableFuture.allOf(uploaded.toArray(CompletableFuture[]::new)).join();
-                uploaded.forEach(f -> prepared.add(f.join()));
-            }
+            prepared.addAll(mapBounded(rows, r -> {
+                String sha = OriginalSignalObjectKey.sha256Hex(r.payload());
+                String key = OriginalSignalObjectKey.key(
+                        who.tenantId(), who.deptId(), vehicleId, systemName, r.minuteEpoch(), sha);
+                return cosStorage.putAsync(key, r.payload())
+                        .thenApply(ignored -> new PreparedRow(r, null, key, sha));
+            }));
         } else {
             for (var r : rows) prepared.add(new PreparedRow(r, r.payload(), null, null));
         }

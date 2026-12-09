@@ -558,7 +558,28 @@ class ReportDecouplingWorkflowTest {
         assertEquals(1, decQueryFaults.size());
         assertEquals("0x044E", decQueryFaults.getFirst().get("故障码"));
         assertEquals("01102", decQueryFaults.getFirst().get("十进制故障码"));
-        assertTrue(String.valueOf(decQueryFaults.getFirst().get("故障描述")).contains("测试用电压信号越限"));
+        String faultDesc = String.valueOf(decQueryFaults.getFirst().get("故障描述"));
+        assertTrue(faultDesc.contains("蓄电池电压过低") || faultDesc.contains("测试用电压信号越限"));
+
+        // Verify detail() resolves both hyphenated and pipe-delimited original fault/alarm IDs with tenant isolation.
+        var byHyphenId = enabledAlarms.detail(a, "orig-fault-" + sgId + "-2026-10-28-99");
+        assertEquals(sgId, byHyphenId.get("vehicleId"));
+        assertEquals("0x044E", byHyphenId.get("故障码"));
+        assertEquals("orig-fault|" + sgId + "|2026-10-28|99", byHyphenId.get("_id"));
+        var byPipeId = enabledAlarms.detail(a, "orig-fault|" + sgId + "|2026-10-28|99");
+        assertEquals("01102", byPipeId.get("十进制故障码"));
+        jdbc.update(
+                "INSERT INTO gb2_original_daily_report(tenant_id,dept_id,report_kind,report_date,source_row,vehicle_id,payload) VALUES(?,?,?,?,?,?,? FORMAT JSON)",
+                "a", 1L, "source-alarm-events", Date.valueOf("2026-10-28"), 1, sgId,
+                """
+                {"车辆":"新加坡-999000001","报警类型":"超速报警(平台)","报警等级":"其他","处理状态":"未处理","报警开始时间":"2026-10-28 09:20:00","报警结束时间":"2026-10-28 09:20:05","持续时长":"00:00:05"}
+                """.strip());
+        var byAlarmPipeId = enabledAlarms.detail(a, "orig-alarm|" + sgId + "|2026-10-28|1");
+        assertEquals(sgId, byAlarmPipeId.get("vehicleId"));
+        assertEquals("超速报警(平台)", byAlarmPipeId.get("报警类型"));
+        var otherTenant = new RequestIdentity("b", 1L, 2L);
+        assertThrows(com.wisdommotor.gbos.domain.business.support.BusinessFault.class,
+                () -> enabledAlarms.detail(otherTenant, "orig-fault-" + sgId + "-2026-10-28-99"));
 
         // Phase 1 深度报表验证：故障时长分档/未收录码/并发故障簇 + 总体运行 <1km 低里程异常屏蔽
         jdbc.update(

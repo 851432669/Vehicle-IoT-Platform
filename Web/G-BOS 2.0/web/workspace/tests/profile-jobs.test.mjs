@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import {
-  isOriginalProfileTemplate, profileJobOwner, readProfileJob, startProfileJob,
+  cancelProfileJob, isOriginalProfileTemplate, profileJobOwner, readProfileJob, startProfileJob,
 } from "../src/server/reports/profile-jobs.ts";
 
 test("specialized archive reports return a ticket while COS reads are still running", async () => {
@@ -30,4 +30,28 @@ test("only VCU data quality and energy recovery use the specialized path", () =>
   assert.equal(isOriginalProfileTemplate("regen_trip"), true);
   assert.equal(isOriginalProfileTemplate("vcu_data_quality"), true);
   assert.equal(isOriginalProfileTemplate("comprehensive"), false);
+});
+
+test("switching queries or cancelling releases the active slot without triggering 429", async () => {
+  const owner = profileJobOwner("tenant", "dept", "member", "session-switch");
+  let firstAborted = false;
+  const first = startProfileJob(owner, '{"template":"vcu_data_quality"}', signal => new Promise(() => {
+    signal.addEventListener("abort", () => { firstAborted = true; }, { once: true });
+  }));
+  assert.equal(first.status, 202);
+  const firstId = first.body.data.jobId;
+  await setImmediate();
+
+  let finishSecond;
+  const second = startProfileJob(owner, '{"template":"regen_trip"}', () => new Promise(resolve => {
+    finishSecond = resolve;
+  }));
+  assert.equal(second.status, 202);
+  assert.equal(firstAborted, true);
+  assert.equal(readProfileJob(owner, firstId).status, 404);
+
+  const cancelled = cancelProfileJob(owner, second.body.data.jobId);
+  assert.equal(cancelled.status, 200);
+  assert.equal(readProfileJob(owner, second.body.data.jobId).status, 404);
+  finishSecond?.({ status: 200, body: { code: 200, data: {} } });
 });

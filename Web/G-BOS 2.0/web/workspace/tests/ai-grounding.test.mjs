@@ -28,7 +28,7 @@ const {
 const { addCustomKnowledgeDoc, findMaintenanceSop, searchKnowledge } = await import("../src/server/ai/rag.ts");
 const { analyzeVehicleReport } = await import("../src/server/ai/report-analyzer.ts");
 const { analyzeSubsystemRows, faultCodeVariants, lookupFaultCode } = await import("../src/components/sites/gbos/subsystem-analyzer.ts");
-const { runAgentChat, selectToolsForTurn } = await import("../src/server/ai/agent.ts");
+const { extractEventIdHint, finalizeAgentWidgets, runAgentChat, selectToolsForTurn } = await import("../src/server/ai/agent.ts");
 hooks.deregister();
 
 const ctx = {
@@ -254,4 +254,45 @@ test("analyzeVehicleReport evaluates operation and CAN data normally even when g
   assert.match(deepInsights.executiveSummary, /2 类未收录码/);
   assert.match(deepInsights.executiveSummary, /39\.19 kWh/);
   assert.match(deepInsights.executiveSummary, /124 kWh/);
+});
+
+test("eventId prompts route to freeze-frame lookup and isolate target widgets", async t => {
+  const hyphenId = "orig-fault-43573e02-53a7-4184-bf30-5077155fa284-2026-12-03-346";
+  const pipeId = "orig-alarm|aaf7715c-722d-47f1-aeef-75abe89b1d96|2026-12-03|1";
+  assert.equal(extractEventIdHint(`查报警事件 ID ${hyphenId}。只给关键证据`), hyphenId);
+  assert.equal(extractEventIdHint(`核查 ${pipeId}`), pipeId);
+
+  const selected = selectToolsForTurn(`查报警事件 ID ${hyphenId}。`, true, ctx.identity).tools.map(x => x.function.name);
+  assert.ok(selected.includes("correlate_fault_freeze_frame"));
+
+  const filtered = finalizeAgentWidgets(
+    [
+      { kind: "risk_strip", title: "澳洲-268710004 · 超速报警", vehicleId: "other-1", eventId: "orig-alarm|other|2026-12-03|1" },
+      { kind: "freeze_strip", title: "冻结帧关联：WZ3357", vehicleId: "43573e02-53a7-4184-bf30-5077155fa284", eventId: hyphenId },
+      { kind: "risk_strip", title: "WZ3357 · 超速报警", vehicleId: "43573e02-53a7-4184-bf30-5077155fa284", eventId: "orig-alarm|43573e02|2026-12-01|1" },
+    ],
+    { eventId: hyphenId, vehicleId: "43573e02-53a7-4184-bf30-5077155fa284", fleetScope: false },
+  );
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].kind, "freeze_strip");
+
+  mockBackend(t, path => {
+    if (path.startsWith("/gbos2/events/")) {
+      return {
+        _id: hyphenId,
+        vehicleId: "43573e02-53a7-4184-bf30-5077155fa284",
+        车辆: "WZ3357",
+        故障码: "0x046C",
+        原始故障码: "0x046C",
+        报警类型: "整车气压（低于6BAR）过低故障",
+        报警开始时间: "2026-12-03T04:04:57Z",
+        处理状态: "历史归档",
+      };
+    }
+    return { total: 0, rows: [] };
+  });
+  const res = await toolCorrelateFaultFreezeFrame(ctx, { eventId: hyphenId });
+  assert.equal(res.data.vehicleId, "43573e02-53a7-4184-bf30-5077155fa284");
+  assert.equal(res.data.evidence?.code, "0x046C");
+  assert.equal(res.widgets?.[0]?.kind, "freeze_strip");
 });
