@@ -331,6 +331,7 @@ export function faultEventEvidence(row: Record<string, unknown>) {
     level: row.报警等级 ?? null,
     status: String(row.处理状态 || "未记录"),
     occurredAt: Number.isFinite(time) ? displayBeijingTimestamp(time) : "",
+    terminalId: row.终端号 ? String(row.终端号) : undefined,
   };
 }
 
@@ -373,12 +374,19 @@ export async function toolQueryFaultAlarms(
   const repeatNote = Array.isArray(groups) ? groups.length
     ? ` 按车辆和故障码统计，以下为重复报码最多的 ${groups.length} 组。`
     : " 同一车辆同一故障码未达到重复两次。" : "";
+  const seenWidgetKeys = new Set<string>();
+  const uniqueEvidence = evidence.filter(event => {
+    const key = event.eventId || `${event.vehicleId}|${event.type}|${event.occurredAt}`;
+    if (seenWidgetKeys.has(key)) return false;
+    seenWidgetKeys.add(key);
+    return true;
+  });
   return {
     tool: "query_fault_alarms",
     summary: `${from} 至 ${to} 共检索到 ${page.total} 条${args.faultOnly ? "故障" : "报警/故障"}记录。${repeatNote}`,
     data: { total: page.total, summary: page.summary || {}, rows, evidence, filters, timeZone: "Asia/Shanghai" },
     actions: [{ type: "navigate", label: targetLabel, path: targetPath }],
-    widgets: evidence.slice(0, 3).map(event => ({
+    widgets: uniqueEvidence.slice(0, 3).map(event => ({
       kind: "risk_strip",
       title: `${event.plateNo} · ${event.type || "报警"}`,
       subtitle: event.occurredAt ? `${event.occurredAt}（北京时间）` : undefined,
@@ -847,9 +855,18 @@ export async function toolCorrelateFaultFreezeFrame(
   let event: Record<string, unknown> | undefined;
   let targetTime = (args.faultTime || "").trim();
   if (args.eventId?.trim()) {
-    event = await callGbosBackend<Record<string, unknown>>(
-      ctx, "GET", `/gbos2/events/${encodeURIComponent(args.eventId.trim())}`,
-    );
+    const requestedId = args.eventId.trim();
+    try {
+      event = await callGbosBackend<Record<string, unknown>>(
+        ctx, "GET", `/gbos2/events/${encodeURIComponent(requestedId)}`,
+      );
+    } catch (error) {
+      return {
+        tool,
+        summary: `未能读取报警事件 ID「${requestedId}」：${error instanceof Error ? error.message : "事件不存在或无权查看"}`,
+        data: { noEvent: true, eventId: requestedId },
+      };
+    }
     const eventVehicleId = String(event.vehicleId || "");
     if (!eventVehicleId || (vehicleId && eventVehicleId !== vehicleId)) {
       return { tool, summary: "报警事件与指定车辆不一致。请核对报警事件 ID 和车辆。", data: {} };

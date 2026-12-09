@@ -3,7 +3,9 @@ package com.wisdommotor.gbos.business.telemetry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wisdommotor.gbos.domain.business.support.bo.BusinessQueryBo;
 import com.wisdommotor.gbos.domain.business.support.vo.BusinessPageVo;
+import com.wisdommotor.gbos.domain.business.telemetry.QueryWindow;
 import com.wisdommotor.gbos.service.business.telemetry.OriginalHistoryService;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -14,6 +16,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @Tag("dev")
 class OriginalHistoryPageTest {
+    @Test
+    void queryWindowParsesSecondPrecisionBeijingTimestamps() {
+        var window = QueryWindow.from(Map.of(
+                "时间:from", "2026-12-03 12:04:50",
+                "时间:to", "2026-12-03 12:05:11"));
+        assertEquals(Instant.parse("2026-12-03T04:04:50Z"), window.from());
+        assertEquals(Instant.parse("2026-12-03T04:05:11Z"), window.to());
+    }
+
     @Test
     void aPartialArchivePageDoesNotSkipOrRepeatCurrentRows() {
         var history = new OriginalHistoryService(null, new ObjectMapper());

@@ -1,11 +1,47 @@
 import { businessDate } from "./simulation-context";
+import { beijingInputTime, beijingTime } from "./beijing-time";
 import { type Column, type DemoRow, type FilterField } from "./data";
 
 export type FilterValues = Record<string, string>;
+
+const FULL_DATETIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})$/;
+const SHORT_DATETIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 将日期或日期时间统一规整为边界值；precision 为 datetime 时起止分别补齐 00:00:00 / 23:59:59。 */
+export function normalizeRangeEndpoint(value: string | undefined, bound: "from" | "to", precision: "date" | "datetime" = "date"): string {
+  const raw = (value || "").trim();
+  if (!raw) return "";
+  if (precision === "date") {
+    const day = raw.slice(0, 10);
+    return DATE_ONLY.test(day) ? day : "";
+  }
+  const full = raw.match(FULL_DATETIME);
+  if (full) return `${full[1]} ${full[2]}`;
+  const hm = raw.match(SHORT_DATETIME);
+  if (hm) return `${hm[1]} ${hm[2]}:${bound === "from" ? "00" : "59"}`;
+  if (DATE_ONLY.test(raw)) return `${raw} ${bound === "from" ? "00:00:00" : "23:59:59"}`;
+  return "";
+}
+
+/** 界面结束时间精确到秒（闭区间），提交半开区间 [from, to) 后端时顺延 1 秒以包含末尾该秒。 */
+export function exclusiveDatetimeEnd(value: string): string {
+  const normalized = normalizeRangeEndpoint(value, "to", "datetime");
+  if (!normalized) return value;
+  const epochMs = beijingInputTime(normalized.replace(" ", "T"));
+  return Number.isFinite(epochMs) ? beijingTime(epochMs + 1000) : normalized;
+}
+
 export function initialFilters(filters: FilterField[]): FilterValues {
-  return Object.fromEntries(filters.flatMap(field => field.kind === "range"
-    ? [[field.label + ":from", field.from || businessDate()], [field.label + ":to", field.to || businessDate()]]
-    : [[field.label, field.kind === "check" ? "true" : ""]]));
+  return Object.fromEntries(filters.flatMap(field => {
+    if (field.kind !== "range") return [[field.label, field.kind === "check" ? "true" : ""]];
+    const precision = field.precision || "date";
+    const defaultDay = businessDate();
+    return [
+      [field.label + ":from", normalizeRangeEndpoint(field.from || defaultDay, "from", precision)],
+      [field.label + ":to", normalizeRangeEndpoint(field.to || defaultDay, "to", precision)],
+    ];
+  }));
 }
 const aliases: Record<string, string[]> = {
   车辆: ["车辆", "车牌号", "车辆名称"], 组织名称: ["组织名称", "组织", "所属组织"],
@@ -21,6 +57,14 @@ export function filterRows(rows: DemoRow[], filters: FilterField[], values: Filt
     if (field.kind === "range") {
       const from = values[field.label + ":from"], to = values[field.label + ":to"];
       if (!from && !to) return true;
+      const precision = field.precision || "date";
+      if (precision === "datetime") {
+        const stamp = beijingTime(String(key ? row[key] : ""));
+        if (stamp === "—") return false;
+        const normFrom = normalizeRangeEndpoint(from, "from", "datetime");
+        const normTo = normalizeRangeEndpoint(to, "to", "datetime");
+        return (!normFrom || stamp >= normFrom) && (!normTo || stamp <= normTo);
+      }
       const date = String(key ? row[key] : "").slice(0, 10);
       return /^\d{4}-\d{2}-\d{2}$/.test(date) && (!from || date >= from) && (!to || date <= to);
     }

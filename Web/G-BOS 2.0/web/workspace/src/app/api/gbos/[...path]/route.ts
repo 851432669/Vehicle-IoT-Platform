@@ -4,7 +4,9 @@ import { authorizeRequest } from "@/server/auth/access";
 import { SimulationQueryError } from "@/server/simulation/service";
 import { localSimulation } from "@/server/simulation/controller";
 import { CAPTCHA_SECONDS, CAPTCHA_COOKIE, issueChallenge, validChallenge } from "@/server/auth/captcha-window";
-import { isOriginalProfileTemplate, profileEndpoint, profileJobOwner, readProfileJob, startProfileJob } from "@/server/reports/profile-jobs";
+import {
+  cancelProfileJob, isOriginalProfileTemplate, profileEndpoint, profileJobOwner, readProfileJob, startProfileJob,
+} from "@/server/reports/profile-jobs";
 
 export const runtime = "nodejs";
 const cookieName = "gbos2-session";
@@ -33,7 +35,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   let body: BodyInit | undefined;
   // 请求体上限覆盖5MB文件及JSON表单，避免并发上传无界占用内存。
   const registration = endpoint === "/auth/account-applications" && request.method === "POST";
-  const profileJob = endpoint === profileEndpoint && request.method === "POST"
+  const profileJob = endpoint === profileEndpoint && (request.method === "POST" || request.method === "DELETE")
     ? request.nextUrl.searchParams.get("profileJob") : null;
   const maximumBody=registration ? 4096 : profileJob !== null ? 64*1024 : 16*1024*1024;
   if (registration && !headers.get("content-type")?.includes("application/json"))
@@ -51,8 +53,13 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       if (!profileOwner || !allowed)
         return NextResponse.json({ code: 403, msg: "当前账号没有图文报告读取权限。" }, { status: 403 });
       if (profileJob !== "start") {
-        const result = readProfileJob(profileOwner, profileJob);
+        const result = request.method === "DELETE"
+          ? cancelProfileJob(profileOwner, profileJob)
+          : readProfileJob(profileOwner, profileJob);
         return NextResponse.json(result.body, { status: result.status, headers: { "Cache-Control": "no-store" } });
+      }
+      if (request.method === "DELETE") {
+        return NextResponse.json({ code: 400, msg: "缺少待取消的报告任务编号。" }, { status: 400 });
       }
       if (!headers.get("content-type")?.includes("application/json"))
         return NextResponse.json({ code: 415, msg: "报告查询需要 JSON 格式。" }, { status: 415 });

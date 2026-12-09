@@ -128,7 +128,8 @@ public class OriginalHistoryService {
                     count += block.seconds().length;
                 } else {
                     for (byte second : block.seconds()) {
-                        if (minute + second >= from && minute + second < to) count++;
+                        int sec = Byte.toUnsignedInt(second);
+                        if (minute + sec >= from && minute + sec < to) count++;
                     }
                 }
             }
@@ -136,7 +137,7 @@ public class OriginalHistoryService {
                 var candidates = new ArrayList<Pick>();
                 for (Minute block : group) {
                     for (int index = 0; index < block.seconds().length; index++) {
-                        int second = block.seconds()[index];
+                        int second = Byte.toUnsignedInt(block.seconds()[index]);
                         if (minute + second >= from && minute + second < to)
                             candidates.add(new Pick(block.key(), index, second));
                     }
@@ -169,7 +170,7 @@ public class OriginalHistoryService {
         minuteBlocks.sort(Comparator.comparingLong(m -> m.key().minute()));
 
         int delivered = 0;
-        final int batchSize = 180;
+        final int batchSize = 720;
         for (int start = 0; start < minuteBlocks.size(); start += batchSize) {
             var slice = minuteBlocks.subList(start, Math.min(start + batchSize, minuteBlocks.size()));
             var keys = slice.stream().map(Minute::key).distinct().toList();
@@ -293,8 +294,8 @@ public class OriginalHistoryService {
     private List<Map<String, Object>> readSignals(RequestIdentity who, String system, List<Pick> selected) {
         var blocks = new java.util.HashMap<Key, byte[]>();
         var keys = selected.stream().map(Pick::key).distinct().toList();
-        for (int offset = 0; offset < keys.size(); offset += 200)
-            blocks.putAll(mapper.payloads(who, system, keys.subList(offset, Math.min(offset + 200, keys.size()))));
+        for (int offset = 0; offset < keys.size(); offset += 600)
+            blocks.putAll(mapper.payloads(who, system, keys.subList(offset, Math.min(offset + 600, keys.size()))));
         var unpacked = blocks.entrySet().stream().collect(java.util.stream.Collectors.toMap(
                 Map.Entry::getKey, entry -> unpack(entry.getValue())));
         List<Map<String, Object>> result = new ArrayList<>();
@@ -324,6 +325,12 @@ public class OriginalHistoryService {
                 .map(row -> new Daily(row.vehicle(), row.date(), decode(row.json())))
                 .filter(row -> matchesWindow(kind, row.date(), row.values(), window))
                 .toList();
+    }
+
+    public KindDaily factRow(RequestIdentity who, String kind, String vehicleId, LocalDate date, int ordinal) {
+        if (vehicleId == null || vehicleId.isBlank() || date == null || ordinal <= 0) return null;
+        var row = mapper.reportRow(who, kind, vehicleId, date, ordinal);
+        return row == null ? null : new KindDaily(row.vehicle(), kind, row.date(), row.ordinal(), decode(row.json()));
     }
 
     public List<KindDaily> dailyFactsBatch(

@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /** 完整报警/故障入口与查询，处置动作复用原AlarmService的状态机。 */
 @Service
@@ -212,8 +213,52 @@ public class AlarmEventService {
                 summary);
     }
 
-    /** 读取单条报警的真实触发时刻和车辆信息。 */
+    private static final Pattern ORIGINAL_EVENT_ID = Pattern.compile(
+            "^orig-(fault|alarm)(?:\\|([^|]+)\\|(\\d{4}-\\d{2}-\\d{2})\\|(\\d+)|-(.+)-(\\d{4}-\\d{2}-\\d{2})-(\\d+))$");
+
+    private record ParsedOriginalEventId(String reportKind, String vehicleId, LocalDate date, int ordinal, String canonicalId) {}
+
+    private static ParsedOriginalEventId parseOriginalEventId(String id) {
+        if (id == null || id.isBlank()) return null;
+        var m = ORIGINAL_EVENT_ID.matcher(id.trim());
+        if (!m.matches()) return null;
+        String kindPrefix = m.group(1);
+        String vehicleId = m.group(2) != null ? m.group(2) : m.group(5);
+        String dateText = m.group(3) != null ? m.group(3) : m.group(6);
+        String ordText = m.group(4) != null ? m.group(4) : m.group(7);
+        try {
+            return new ParsedOriginalEventId(
+                    "fault".equals(kindPrefix) ? "fault" : "source-alarm-events",
+                    vehicleId,
+                    LocalDate.parse(dateText),
+                    Integer.parseInt(ordText),
+                    "orig-" + kindPrefix + "|" + vehicleId + "|" + dateText + "|" + ordText);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /** 读取单条报警的真实触发时刻和车辆信息，同时兼容原平台归档 fault/alarm 事件标识。 */
     public Map<String, Object> detail(RequestIdentity who, String id) {
+        var parsed = parseOriginalEventId(id);
+        if (parsed != null) {
+            OriginalHistoryService original = originalHistory();
+            if (original != null) {
+                var item = original.factRow(who, parsed.reportKind(), parsed.vehicleId(), parsed.date(), parsed.ordinal());
+                if (item != null) {
+                    FleetMapper fm = fleetMapperProvider == null ? null : fleetMapperProvider.getIfAvailable();
+                    com.wisdommotor.gbos.domain.business.fleet.Vehicle veh = fm == null ? null : fm.search(who.tenantId(), who.deptId(), "", "", 5001, 0).stream()
+                            .filter(v -> parsed.vehicleId().equals(v.id()))
+                            .findFirst()
+                            .orElse(null);
+                    String organization = assets.organizationName(who);
+                    return "fault".equals(parsed.reportKind())
+                            ? faultRowView(item, parsed.canonicalId(), veh, organization)
+                            : sourceAlarmRowView(item, parsed.canonicalId(), veh, organization);
+                }
+            }
+            throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "找不到有权查看的报警事件");
+        }
         var row = mapper.detail(who.tenantId(), who.deptId(), id);
         if (row == null) throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "找不到有权查看的报警事件");
         return view(row, assets.organizationName(who));
@@ -344,37 +389,11 @@ public class AlarmEventService {
                         continue;
                     }
                 }
-                var row = new LinkedHashMap<String, Object>();
-                row.put("_id", "orig-fault|" + item.vehicleId() + "|" + item.date() + "|" + item.ordinal());
-                row.put("vehicleId", item.vehicleId());
-                row.put("车辆", v.getOrDefault("vehicleNo", veh == null ? "" : veh.plateNo()));
-                row.put("平台显示名称", v.getOrDefault("showName", row.get("车辆")));
-                row.put("所属组织", dept);
-                row.put("组织名称", dept);
-                row.put("能源类型", energy);
-                row.put("故障类型", type);
-                row.put("报警类型", type);
-                String resolvedDesc = FaultCodeCatalog.resolveDescription(code, Objects.toString(v.get("faultName"), ""));
-                var dictEntry = FaultCodeCatalog.lookup(code);
-                if (level.isBlank() && dictEntry != null) level = dictEntry.level();
-                row.put("故障等级", level);
-                row.put("报警等级", level);
-                row.put("故障描述", resolvedDesc);
-                row.put("报警描述", resolvedDesc);
-                row.put("故障码", code);
-                row.put("原始故障码", code);
-                String decCode = FaultCodeCatalog.decimalCode(code);
-                if (!decCode.isEmpty()) row.put("十进制故障码", decCode);
-                Instant started = parseBeijingTimestamp(Objects.toString(v.get("fromTime"), ""));
-                Instant ended = parseBeijingTimestamp(Objects.toString(v.get("toTime"), ""));
-                row.put("开始时间", started != null ? started : v.get("fromTime"));
-                row.put("报警开始时间", row.get("开始时间"));
-                row.put("结束时间", ended != null ? ended : v.get("toTime"));
-                row.put("持续时间(秒)", durObj);
-                row.put("持续时长(秒)", durObj);
-                row.put("持续时长", durObj);
-                row.put("source", "ORIGINAL_GBOS");
-                rows.add(row);
+                rows.add(faultRowView(
+                        item,
+                        "orig-fault|" + item.vehicleId() + "|" + item.date() + "|" + item.ordinal(),
+                        veh,
+                        organization));
             }
             return rows;
         }
@@ -405,25 +424,90 @@ public class AlarmEventService {
             if (!methodFilter.isEmpty() && !methodFilter.equals(method)) continue;
             long durSec = parseDurationSeconds(Objects.toString(v.get("持续时长"), ""));
             if (minSeconds > 0 && durSec < minSeconds) continue;
-            var row = new LinkedHashMap<String, Object>(v);
-            row.put("_id", "orig-alarm|" + item.vehicleId() + "|" + item.date() + "|" + item.ordinal());
-            row.put("vehicleId", item.vehicleId());
-            String org = Objects.toString(v.get("组织名称"), organization);
-            row.putIfAbsent("车辆", veh == null ? "" : veh.plateNo());
-            row.put("所属组织", org);
-            row.put("组织名称", org);
-            row.put("持续时长(秒)", durSec);
-            row.put("持续时间(秒)", durSec);
-            row.putIfAbsent("车速(km/h)", v.get("车速"));
-            row.put("开始时间", started != null ? started : v.get("报警开始时间"));
-            row.put("报警开始时间", row.get("开始时间"));
-            Instant ended = parseBeijingTimestamp(Objects.toString(v.get("报警结束时间"), ""));
-            row.put("结束时间", ended != null ? ended : v.get("报警结束时间"));
-            row.put("报警结束时间", row.get("结束时间"));
-            row.put("source", "ORIGINAL_GBOS");
-            rows.add(row);
+            rows.add(sourceAlarmRowView(
+                    item,
+                    "orig-alarm|" + item.vehicleId() + "|" + item.date() + "|" + item.ordinal(),
+                    veh,
+                    organization));
         }
         return rows;
+    }
+
+    private static Map<String, Object> faultRowView(
+            OriginalHistoryService.KindDaily item,
+            String id,
+            com.wisdommotor.gbos.domain.business.fleet.Vehicle veh,
+            String organization) {
+        var v = item.values();
+        String dept = Objects.toString(v.get("deptName"), organization);
+        String type = Objects.toString(v.get("faultType"), "");
+        String level = Objects.toString(v.get("faultLevel"), "");
+        String code = Objects.toString(v.get("faultCode"), "");
+        String energy = Objects.toString(v.get("energyType"), "");
+        if ("1".equals(energy) && veh != null && !veh.energyType().isBlank()) energy = veh.energyType();
+        else if ("1".equals(energy)) energy = "纯电动";
+        Object durObj = v.get("duration");
+        var row = new LinkedHashMap<String, Object>();
+        row.put("_id", id);
+        row.put("vehicleId", item.vehicleId());
+        row.put("车辆", v.getOrDefault("vehicleNo", veh == null ? "" : veh.plateNo()));
+        row.put("平台显示名称", v.getOrDefault("showName", row.get("车辆")));
+        String terminal = Objects.toString(v.get("terminalId"), "");
+        if (!terminal.isBlank()) row.put("终端号", terminal);
+        row.put("所属组织", dept);
+        row.put("组织名称", dept);
+        row.put("能源类型", energy);
+        row.put("故障类型", type);
+        row.put("报警类型", type);
+        String resolvedDesc = FaultCodeCatalog.resolveDescription(code, Objects.toString(v.get("faultName"), ""));
+        var dictEntry = FaultCodeCatalog.lookup(code);
+        if (level.isBlank() && dictEntry != null) level = dictEntry.level();
+        row.put("故障等级", level);
+        row.put("报警等级", level);
+        row.put("故障描述", resolvedDesc);
+        row.put("报警描述", resolvedDesc);
+        row.put("故障码", code);
+        row.put("原始故障码", code);
+        String decCode = FaultCodeCatalog.decimalCode(code);
+        if (!decCode.isEmpty()) row.put("十进制故障码", decCode);
+        Instant started = parseBeijingTimestamp(Objects.toString(v.get("fromTime"), ""));
+        Instant ended = parseBeijingTimestamp(Objects.toString(v.get("toTime"), ""));
+        row.put("开始时间", started != null ? started : v.get("fromTime"));
+        row.put("报警开始时间", row.get("开始时间"));
+        row.put("结束时间", ended != null ? ended : v.get("toTime"));
+        row.put("持续时间(秒)", durObj);
+        row.put("持续时长(秒)", durObj);
+        row.put("持续时长", durObj);
+        row.put("处理状态", "历史归档");
+        row.put("source", "ORIGINAL_GBOS");
+        return row;
+    }
+
+    private static Map<String, Object> sourceAlarmRowView(
+            OriginalHistoryService.KindDaily item,
+            String id,
+            com.wisdommotor.gbos.domain.business.fleet.Vehicle veh,
+            String organization) {
+        var v = item.values();
+        Instant started = parseBeijingTimestamp(Objects.toString(v.get("报警开始时间"), ""));
+        long durSec = parseDurationSeconds(Objects.toString(v.get("持续时长"), ""));
+        var row = new LinkedHashMap<String, Object>(v);
+        row.put("_id", id);
+        row.put("vehicleId", item.vehicleId());
+        String org = Objects.toString(v.get("组织名称"), organization);
+        row.putIfAbsent("车辆", veh == null ? "" : veh.plateNo());
+        row.put("所属组织", org);
+        row.put("组织名称", org);
+        row.put("持续时长(秒)", durSec);
+        row.put("持续时间(秒)", durSec);
+        row.putIfAbsent("车速(km/h)", v.get("车速"));
+        row.put("开始时间", started != null ? started : v.get("报警开始时间"));
+        row.put("报警开始时间", row.get("开始时间"));
+        Instant ended = parseBeijingTimestamp(Objects.toString(v.get("报警结束时间"), ""));
+        row.put("结束时间", ended != null ? ended : v.get("报警结束时间"));
+        row.put("报警结束时间", row.get("结束时间"));
+        row.put("source", "ORIGINAL_GBOS");
+        return row;
     }
 
     private static boolean levelMatches(String actual, String criterion) {

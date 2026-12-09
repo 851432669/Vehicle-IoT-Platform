@@ -517,8 +517,10 @@
 .record-field .gbos-select input{border:0;padding-left:15px}
 .record-field .gbos-select button{flex:none}
 .gbos-date-range{width:300px;display:flex;align-items:center;gap:8px;padding:0 10px;height:32px;border:1px solid #dcdfe6;border-radius:4px;position:relative;background:#fff;flex:none}
+.gbos-date-range.is-datetime{width:392px;padding-right:26px}
 .gbos-date-range>svg{color:#c0c4cc;flex:none}
 .gbos-date-range>input{font-size:13px;border:0;width:100px;min-width:0;flex:1;padding:0;text-align:center;outline:0;color:#606266;height:30px;background:transparent}
+.gbos-date-range.is-datetime>input{font-variant-numeric:tabular-nums;font-size:12px}
 .gbos-date-range>span{font-size:13px;color:#606266}
 .gbos-date-range>button{padding:0;color:#c0c4cc}
 .gbos-date-range .date-clear{display:none;position:absolute;right:8px;background:#fff}
@@ -526,9 +528,14 @@
 .gbos-calendar{position:fixed;z-index:160;display:flex;background:white;border:1px solid #e4e7ed;border-radius:4px;box-shadow:0 2px 12px #0002;width:646px;color:#606266;font-size:12px;max-width:calc(100vw - 16px)}
 .gbos-calendar>aside{width:100px;flex:none;border-right:1px solid #e4e4e4;padding:10px 0}
 .gbos-calendar>aside button{width:100%;justify-content:flex-start;padding:8px 15px;font-size:12px}
+.calendar-body{flex:1;min-width:0;display:flex;flex-direction:column}
 .calendar-months{display:flex;flex:1;min-width:0}
-.calendar-months>section{width:50%;padding:10px 15px 30px}
+.calendar-months>section{width:50%;padding:10px 15px 12px}
 .calendar-months>section+section{border-left:1px solid #e4e4e4}
+.calendar-time-bar{display:flex;align-items:center;gap:14px;padding:8px 15px;border-top:1px solid #ebeef5;background:#fafafa;flex-wrap:wrap}
+.calendar-time-bar>label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#606266}
+.calendar-time-bar input[type=time]{height:28px;padding:0 6px;border:1px solid #dcdfe6;border-radius:4px;background:#fff;color:#303133;font-size:12px;font-variant-numeric:tabular-nums}
+.calendar-time-bar .calendar-confirm{margin-left:auto;height:28px;padding:0 14px;border-radius:4px;background:#176a56;color:#fff;font-size:12px}
 .calendar-head{display:flex;justify-content:space-between;align-items:center;height:32px;margin-bottom:8px;font-size:14px}
 .calendar-head button{width:20px;height:24px;padding:0}
 .calendar-grid{display:grid;grid-template-columns:repeat(7,1fr)}
@@ -538,7 +545,7 @@
 .calendar-grid>button.outside{color:#c0c4cc}
 .calendar-grid>button.in-range{background:#f2f6fc}
 .calendar-grid>button.edge{color:#fff;background:#409eff;border-radius:50%}
-.calendar-hint{position:absolute;bottom:8px;right:20px;font-size:11px;color:#909399}
+.calendar-hint{padding:0 16px 10px;text-align:right;font-size:11px;color:#909399}
 @media(max-width:760px){.data-field>.gbos-select,.data-field>.gbos-date-range{width:auto;flex:1;min-width:0}.gbos-calendar>aside{width:75px}.calendar-months>section{padding:6px 8px 28px}.calendar-head{font-size:12px}}
 @media(min-width:761px){.topbar .brand{width:280px;min-width:280px}.topbar .brand span{max-width:188px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:22px;font-weight:400}.topbar{gap:10px}.topbar .brand img{width:65px;height:42px}.business-nav>button{flex-basis:146px}.business-nav>button:nth-child(6){flex-basis:160px}.header-actions{gap:20px}}
 .workspace-tab>button[role=tab]{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:400}
