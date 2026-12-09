@@ -702,12 +702,27 @@ export function VehicleVisualReportModal({
         if (targetField) filters.signalField = targetField;
       }
 
-      const result = await api<VehicleProfileReport>(
-        "/gbos2/reports/vehicle-profile/query",
-        "POST",
-        { page: 1, pageSize: 20, filters },
-        signal,
+      const endpoint = "/gbos2/reports/vehicle-profile/query";
+      const query = { page: 1, pageSize: 20, filters };
+      const background = tpl === "regen_trip" || tpl === "vcu_data_quality";
+      let result = await api<VehicleProfileReport | { jobId: string }>(
+        background ? endpoint + "?profileJob=start" : endpoint, "POST", query, signal,
       );
+      while ("jobId" in result) {
+        const jobId = result.jobId;
+        await new Promise<void>((resolve, reject) => {
+          signal?.throwIfAborted();
+          const onAbort = () => { window.clearTimeout(timer); reject(signal?.reason); };
+          const timer = window.setTimeout(() => {
+            signal?.removeEventListener("abort", onAbort);
+            resolve();
+          }, 2000);
+          signal?.addEventListener("abort", onAbort, { once: true });
+        });
+        result = await api<VehicleProfileReport | { jobId: string }>(
+          endpoint + "?profileJob=" + encodeURIComponent(jobId), "POST", undefined, signal,
+        );
+      }
       result.reportTemplate = tpl;
 
       if (result.subsystemAnalysis) {

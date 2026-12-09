@@ -4,6 +4,7 @@ import { authorizeRequest } from "@/server/auth/access";
 import { SimulationQueryError } from "@/server/simulation/service";
 import { localSimulation } from "@/server/simulation/controller";
 import { CAPTCHA_SECONDS, CAPTCHA_COOKIE, issueChallenge, validChallenge } from "@/server/auth/captcha-window";
+import { isOriginalProfileTemplate, profileEndpoint, profileJobOwner, readProfileJob, startProfileJob } from "@/server/reports/profile-jobs";
 
 export const runtime = "nodejs";
 const cookieName = "gbos2-session";
@@ -32,16 +33,33 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   let body: BodyInit | undefined;
   // 请求体上限覆盖5MB文件及JSON表单，避免并发上传无界占用内存。
   const registration = endpoint === "/auth/account-applications" && request.method === "POST";
-  const maximumBody=registration ? 4096 : 16*1024*1024;
+  const profileJob = endpoint === profileEndpoint && request.method === "POST"
+    ? request.nextUrl.searchParams.get("profileJob") : null;
+  const maximumBody=registration ? 4096 : profileJob !== null ? 64*1024 : 16*1024*1024;
   if (registration && !headers.get("content-type")?.includes("application/json"))
     return NextResponse.json({code:415,message:"请使用 JSON 提交申请"},{status:415});
-  if(Number(request.headers.get("content-length")||0)>maximumBody)return NextResponse.json({code:"BODY_TOO_LARGE",message:"单次请求最多16MB"},{status:413});
+  const tooLarge = () => NextResponse.json({code:"BODY_TOO_LARGE",message:profileJob !== null ? "报告查询条件最多 64 KB。" : "单次请求最多16MB"},{status:413});
+  if(Number(request.headers.get("content-length")||0)>maximumBody)return tooLarge();
   try {
     const identity = await authorizeRequest(request, endpoint);
     if (identity instanceof NextResponse) return identity;
+    const profileOwner = profileJob !== null && identity && session
+      ? profileJobOwner(identity.user.tenantId, String(identity.user.deptId), String(identity.user.userId), session) : null;
+    if (profileJob !== null) {
+      const allowed = identity?.permissions?.some(permission =>
+        permission === "*:*:*" || permission === "*" || permission === "gbos2:report:read");
+      if (!profileOwner || !allowed)
+        return NextResponse.json({ code: 403, msg: "当前账号没有图文报告读取权限。" }, { status: 403 });
+      if (profileJob !== "start") {
+        const result = readProfileJob(profileOwner, profileJob);
+        return NextResponse.json(result.body, { status: result.status, headers: { "Cache-Control": "no-store" } });
+      }
+      if (!headers.get("content-type")?.includes("application/json"))
+        return NextResponse.json({ code: 415, msg: "报告查询需要 JSON 格式。" }, { status: 415 });
+    }
     if (!["GET", "HEAD"].includes(request.method)) {
       const chunks:Uint8Array[]=[];let size=0;
-      if(request.body){const reader=request.body.getReader();while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maximumBody){await reader.cancel();return NextResponse.json({code:"BODY_TOO_LARGE",message:"单次请求最多16MB"},{status:413});}chunks.push(value);}}
+      if(request.body){const reader=request.body.getReader();while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maximumBody){await reader.cancel();return tooLarge();}chunks.push(value);}}
       const bytes=Buffer.concat(chunks);
       if (headers.get("content-type")?.includes("application/json")) {
         let text = bytes.toString("utf8");
@@ -49,6 +67,17 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
         try{payload=JSON.parse(text);}catch{return NextResponse.json({code:"JSON_INVALID",message:"请求JSON格式错误"},{status:400});}
         const simulated = identity && await localSimulation(request, endpoint, payload, identity);
         if (simulated) return simulated;
+        if (profileJob === "start" && profileOwner) {
+          if (!isOriginalProfileTemplate(payload?.filters?.reportTemplate))
+            return NextResponse.json({ code: 400, msg: "此图文报告类型无需后台生成。" }, { status: 400 });
+          const result = startProfileJob(profileOwner, text, async signal => {
+            const response = await fetch(upstream.replace(/\/$/, "") + endpoint, {
+              method: "POST", headers, body: text, signal, cache: "no-store", redirect: "error",
+            });
+            return { status: response.status, body: await response.json() };
+          });
+          return NextResponse.json(result.body, { status: result.status, headers: { "Cache-Control": "no-store" } });
+        }
         if (registration && !validChallenge(request.cookies.get(CAPTCHA_COOKIE)?.value, String(payload?.uuid || "")))
           return NextResponse.json({code:400,message:"验证码已过期，请刷新验证码（有效期60秒）"},{status:400});
         if (endpoint === "/auth/login") {
