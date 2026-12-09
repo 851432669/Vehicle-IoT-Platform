@@ -31,7 +31,11 @@ async function apiEnvelope<T>(path: string, method = "GET", payload?: unknown, s
   const version = sessionVersion;
   const headers = new Headers(payload instanceof FormData ? {} : { "Content-Type": "application/json" });
   const response = await fetch((path === "/accounts" || path.startsWith("/accounts/") || path.startsWith("/accounts?") ? "/api" : "/api/gbos") + path, { method, headers, body: payload === undefined ? undefined : payload instanceof FormData ? payload : JSON.stringify(payload), credentials: "same-origin", cache: "no-store", signal });
-  const value = await response.json();
+  const value = await response.json().catch(error => {
+    signal?.throwIfAborted();
+    if (response.ok) throw error;
+    return { code: response.status, message: `请求未完成（${response.status}）` };
+  });
   if (version !== sessionVersion) throw new BusinessApiError("会话已变化，请重新操作", 0);
   if (response.status === 401 || value.code === 401) {
     sessionVersion++;
