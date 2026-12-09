@@ -20,7 +20,6 @@ import type { WorkspaceDrilldown } from "./workspace-links";
 import { useVehicleOrganizations } from "./vehicle-organizations";
 
 export type PageAction = { label: string; primary?: boolean; danger?: boolean; disabled?: boolean; onClick?: () => void };
-const noFixedFilters: Record<string, string> = {};
 export type DataPageProps = {
   title: string; filters?: FilterField[]; columns: Column[]; rows: DemoRow[];
   notify: (message: string) => void; actions?: PageAction[]; children?: ReactNode; note?: string;
@@ -30,11 +29,11 @@ export type DataPageProps = {
   collapsedCount?: number;
   onRowsLoaded?: (rows: DemoRow[]) => void;
   cascadeFields?: string[];
-  fixedFilters?: Record<string, string>;
+  fixedFilterQuery?: string;
   drilldown?: WorkspaceDrilldown;
   localRows?: boolean;
 };
-export function DataPage({ title, filters = [], columns: featureColumns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, protectCsvFormulas, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded, cascadeFields, fixedFilters = noFixedFilters, drilldown, localRows = false }: DataPageProps) {
+export function DataPage({ title, filters = [], columns: featureColumns, rows, notify, actions, children, note, emptyText = "暂无数据", pageSize = 10, exportName, protectCsvFormulas, selected = [], onSelectionChange, renderCell, collapsedCount = 3, onRowsLoaded, cascadeFields, fixedFilterQuery = "", drilldown, localRows = false }: DataPageProps) {
   useLocale();
   const backendMode = useBackendMode();
   const backend = backendMode && !localRows;
@@ -71,7 +70,7 @@ export function DataPage({ title, filters = [], columns: featureColumns, rows, n
   },[backend,endpoint,cascadeKey,revision,notify]);
   const [applied, setApplied] = useState(seedFilters);
   const scopedFilters = useMemo(() => {
-    const result = { ...applied, ...fixedFilters };
+    const result = { ...applied, ...Object.fromEntries(new URLSearchParams(fixedFilterQuery)) };
     if (backend) {
       for (const field of filters) {
         if (field.kind !== "range" || field.precision !== "datetime") continue;
@@ -87,7 +86,7 @@ export function DataPage({ title, filters = [], columns: featureColumns, rows, n
       if (vehicleId) { result.vehicleId = vehicleId; delete result.车辆; }
     }
     return result;
-  }, [applied, fixedFilters, filters, directory, backend, hasVehicleSelect, drillVehicleId, drillVehicle]);
+  }, [applied, fixedFilterQuery, filters, directory, backend, hasVehicleSelect, drillVehicleId, drillVehicle]);
   const [initialQueryKey] = useState(() => JSON.stringify([endpoint,1,pageSize,scopedFilters,0]));
   const [initialSnapshot] = useState<BusinessPage|undefined>(() => {
     if (!endpoint) return undefined;
