@@ -11,6 +11,7 @@ import com.wisdommotor.gbos.domain.business.support.BusinessFault;
 import com.wisdommotor.gbos.domain.system.account.bo.SysUserBo;
 import com.wisdommotor.gbos.domain.system.permission.SysRole;
 import com.wisdommotor.gbos.mapper.business.accounts.AccountApplicationStore;
+import com.wisdommotor.gbos.mapper.business.accounts.AccountRecoveryStore;
 import com.wisdommotor.gbos.mapper.system.permission.SysRoleMapper;
 import com.wisdommotor.gbos.service.auth.SysLoginService;
 import com.wisdommotor.gbos.service.auth.SysRegisterService;
@@ -32,6 +33,7 @@ import java.util.UUID;
 public class AccountApplicationService {
     private static final Set<String> ADMIN_ROLES = Set.of("superadmin", "gbos_admin");
     private final AccountApplicationStore applications;
+    private final AccountRecoveryStore recoveries;
     private final SysRegisterService registrations;
     private final SysLoginService login;
     private final ISysUserService users;
@@ -54,6 +56,35 @@ public class AccountApplicationService {
 
     public Page list(int page, int size) {
         return applications.list(reviewer().tenantId(), page, size);
+    }
+
+    public void requestRecovery(Recover input) {
+        String username = input.username().strip();
+        login.checkTenant(input.tenantId());
+        registrations.validateCaptcha(input.tenantId(), username, input.code(), input.uuid());
+        var user = TenantHelper.dynamic(input.tenantId(),
+                () -> DataPermissionHelper.ignore(() -> users.selectUserByUserName(username)));
+        // 未找到或已停用的账号也返回相同的公开回执。
+        if (user != null && "0".equals(user.getStatus()) && Objects.equals(user.getTenantId(), input.tenantId()))
+            recoveries.submit(input.tenantId(), user.getUserId(), user.getUserName());
+    }
+
+    public Page listRecoveries(int page, int size) {
+        return recoveries.list(reviewer().tenantId(), page, size);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void reviewRecovery(UUID id, Decision decision) {
+        RequestIdentity actor = reviewer();
+        var draft = recoveries.lock(actor.tenantId(), id);
+        if (draft == null) throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "申请不存在");
+        if (!"PENDING".equals(draft.status())) throw new BusinessFault("APPLICATION_CONFLICT", "申请已处理");
+        if (decision == Decision.APPROVED) {
+            users.checkUserAllowed(draft.accountId());
+            users.checkUserDataScope(draft.accountId());
+        }
+        // 管理员在账号管理核实身份后使用已有重置流程，本接口只登记申请的处理结果。
+        recoveries.finish(actor.tenantId(), id, decision, actor.userId());
     }
 
     @Transactional(rollbackFor = Exception.class)

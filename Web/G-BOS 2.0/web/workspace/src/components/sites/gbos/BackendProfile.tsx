@@ -25,6 +25,7 @@ export function BackendProfile({
 }) {
   useLocale();
   const level = useAccess();
+  const readOnly = level === "viewer";
   const [profile, setProfile] = useState<Profile | null>(null),
     [tab, setTab] = useState("基本资料"),
     [error, setError] = useState(""),
@@ -146,7 +147,6 @@ export function BackendProfile({
       setSaving(false);
     }
   }
-  if (level === "viewer") return <main className="data-page account-profile"><section className="data-card account-card"><h1>{tr("个人信息")}</h1><p>{tr("账号：")}{profile?.user.userName || "正在读取"}</p><p>{tr("身份：非管理员（只读车辆）")}</p><p>{tr("仅可查看授权车辆信息、历史和报表，账号修改请联系管理员。")}</p>{error && <p role="alert">{tr(error)}</p>}<LanguageSetting /><button disabled={saving} onClick={() => void logout()}>{tr("退出登录")}</button></section></main>;
   return (
     <main className="data-page account-profile">
       <section className="data-card account-card">
@@ -160,20 +160,20 @@ export function BackendProfile({
             }}
           />
           <div>
-            <h1>{profile?.user.nickName || "个人中心"}</h1>
+            <h1>{profile?.user.nickName || profile?.user.userName || tr("个人中心")}</h1>
             <p>
               {profile?.user.userName}
             </p>
             <span>{tr(level === "admin" ? "管理员" : "非管理员")}</span>
           </div>
-          <button
+          {!readOnly && <button
             type="button"
             className="account-avatar-shortcut"
             onClick={() => setTab("头像设置")}
-          >{tr("修改头像")}</button>
+          >{tr("修改头像")}</button>}
         </header>
         <LanguageSetting />
-        <nav className="account-tabs" role="tablist" aria-label={tr("个人中心设置")}>
+        {!readOnly && <nav className="account-tabs" role="tablist" aria-label={tr("个人中心设置")}>
           {["基本资料", "头像设置", "修改密码", "账号信息"].map((name) => (
             <button
               key={name}
@@ -187,13 +187,13 @@ export function BackendProfile({
               {tr(name)}
             </button>
           ))}
-        </nav>
+        </nav>}
         {error && (
           <p className="form-error" role="alert">
             {tr(error)}
           </p>
         )}
-        {profile && (tab === "基本资料" || tab === "修改密码") && (
+        {!readOnly && profile && (tab === "基本资料" || tab === "修改密码") && (
           <form key={tab} className="profile-form account-form" onSubmit={save}>
             {tab === "基本资料" ? (
               <>
@@ -272,7 +272,7 @@ export function BackendProfile({
             </div>
           </form>
         )}
-        {tab === "头像设置" && (
+        {!readOnly && tab === "头像设置" && (
           <section className="account-avatar-editor">
             <div className="account-avatar-preview">
               <img
@@ -339,10 +339,10 @@ export function BackendProfile({
             </div>
           </section>
         )}
-        {tab === "账号信息" && profile && (
+        {(readOnly || tab === "账号信息") && (
           <section className="account-info">
             <h2>{tr("账号与工作空间")}</h2>
-            <dl>
+            {profile && <dl>
               {[
                 ["账号", profile.user.userName],
                 ["角色", profile.roleGroup],
@@ -354,8 +354,8 @@ export function BackendProfile({
                   <dd>{tr(value)}</dd>
                 </div>
               ))}
-            </dl>
-            <p>{tr("账号和权限由企业管理员管理。")}</p>
+            </dl>}
+            <p>{tr(readOnly ? "仅可查看授权车辆信息、历史和报表，账号修改请联系管理员。" : "账号和权限由企业管理员管理。")}</p>
             {level === "admin" && <p><a href="#/permission/dept">{tr("车辆组织管理")}</a></p>}
             <button
               className="account-logout"
