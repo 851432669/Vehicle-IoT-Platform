@@ -17,7 +17,9 @@ cat > "$TEMP/bin/docker" <<'SH'
 printf '%s\n' "$*" >> "$MOCK_LOG"
 if [[ $* == *'mysql -uroot -N '* ]]; then
   sql=$(cat)
-  if [[ $sql == *cos_key* ]]; then
+  if [[ $sql == *gb2_account_recovery* ]]; then
+    printf '%s\n' "${RECOVERY_SCHEMA_READY:-1}"
+  elif [[ $sql == *cos_key* ]]; then
     printf '%s\n' "${ORIGINAL_COS_SCHEMA_READY:-2}"
   elif [[ $sql == *gb2_original_signal_minute* ]]; then
     printf '%s\n' "${VEHICLE_HISTORY_SCHEMA_READY:-1}"
@@ -58,6 +60,7 @@ if MESSAGE_SCHEMA_READY=0 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; the
 if ORIGINAL_COS_SCHEMA_READY=1 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V033 rejection' >&2; exit 1; fi
 if DESKTOP_SCHEMA_READY=3 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V026 to V028 rejection' >&2; exit 1; fi
 if VEHICLE_HISTORY_SCHEMA_READY=0 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V029 to V032 rejection' >&2; exit 1; fi
+if RECOVERY_SCHEMA_READY=0 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"; then echo 'Expected V034 rejection' >&2; exit 1; fi
 [[ ! -e "$ROOT/current" ]]
 bash "$SOURCE/scripts/deploy.sh" "$ROOT" "$FIRST"
 [[ $(basename "$(readlink -f "$ROOT/current")") == "$FIRST" ]]

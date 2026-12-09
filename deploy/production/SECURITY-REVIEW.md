@@ -58,3 +58,7 @@
 ### 2026-12-09 · G-BOS 0.10.4
 
 基于本次用户授权的后端树 `54b486100b8b7b5a731aa0407c58f3d5d2f27aac` 复核：仅优化 `CanArchiveConfiguration`（Netty 并发配置）、`OriginalHistoryMapper` / `OriginalHistoryService`（有界信号量 COS 流水线并发读写与无符号秒偏移读取）、`AlarmEventService`（支持 `orig-fault` / `orig-alarm` 单条事件详情反查，复用既有权限隔离）及 `ReportService`（统一事件 ID 分隔符并跳过重复子系统扫描）。Maven 依赖（Spring Boot 3.5.15 / Spring Framework 6.2.19）、Controller 路由、SSE 实现（`SseEmitterManager`）与 MVC 视图配置均无变化，未引入 `XsltView`、通配视图推导或 SSE 视图片段渲染。项目所有者确认将两项既有 Spring 适用性评估（`CVE-2026-47884` 与 `CVE-2026-47890`）绑定至本版后端树，到期时间仍为北京时间 2026-12-10 08:00（`2026-12-10T00:00:00Z`），正式镜像继续执行完整漏洞与密钥扫描。
+
+### 2026-12-09 · G-BOS 0.10.5
+
+项目所有者确认将两项既有 Spring 适用性评估绑定至后端树 `eea13390cb6d91fdf34ecabae54b61374a156e71`，到期时间仍为北京时间 2026-12-10 08:00。上位机密码找回新增 JSON 接口、服务、存储和 V034。Spring 依赖、MVC 视图配置及 SSE 发送内容与 v0.10.4 一致。新增路由未引入 XSLT 视图或 SSE 视图片段，正式镜像继续执行完整漏洞与密钥扫描。

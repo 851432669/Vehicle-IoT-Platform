@@ -79,6 +79,15 @@ SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
 SQL
 )
 [[ $ORIGINAL_COS_SCHEMA_READY == 2 ]] || { echo 'Review and apply V033 before deployment' >&2; exit 1; }
+RECOVERY_SCHEMA_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
+  'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -N "$MYSQL_DATABASE"' <<'SQL'
+SELECT COUNT(DISTINCT index_name)
+FROM information_schema.statistics
+WHERE table_schema=DATABASE() AND table_name='gb2_account_recovery'
+  AND index_name='uk_account_recovery_pending' AND non_unique=0;
+SQL
+)
+[[ $RECOVERY_SCHEMA_READY == 1 ]] || { echo 'Review and apply V034 before deployment' >&2; exit 1; }
 # 在改变应用前完成拉取；拉取失败时原服务保持运行。
 compose_at "$RELEASE" pull backend web
 if [[ -n $PREVIOUS && $PREVIOUS != "$RELEASE" ]]; then
