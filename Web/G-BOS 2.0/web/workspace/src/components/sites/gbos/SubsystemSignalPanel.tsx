@@ -101,6 +101,182 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
 
   return (
     <>
+    <section className="ai-subsystem-card" aria-label={sysLabel + " · 子系统信号语义分类透视"}>
+      <header>
+        <div>
+          <Cpu size={16} />
+          <h3>{sysLabel} · 子系统信号语义分类透视</h3>
+          <span className="ai-mode-pill">
+            采样 {analysis.sampleCount} 条
+            {analysis.targetVehicleCount !== undefined && (
+              <> · 覆盖 {analysis.sampledVehicleCount ?? 0}/{analysis.targetVehicleCount} 辆</>
+            )}
+            {" · "}变化量 {numericSignals.length} · 累计 {cumulativeSignals.length} · 故障码{" "}
+            {faultSignals.length} · 定义/状态 {stateSignals.length}
+            {(analysis.filteredTransientCount ?? 0) > 0 && (
+              <> · 已清洗 {analysis.filteredTransientCount} 点瞬态/超限</>
+            )}
+          </span>
+        </div>
+        {focused?.field && (
+          <small>
+            当前焦点：<strong>{focused.field}</strong>
+          </small>
+        )}
+        {onOpenData && <button className="ai-drill-btn no-print" type="button" onClick={onOpenData}><ArrowUpRight size={14} /> 打开数据表</button>}
+      </header>
+
+      {faultSignals.length > 0 && (
+        <div className="ai-chart-card">
+          <h4>
+            <AlertTriangle size={15} />
+            <span>故障码与原厂定义解析（按 n8n 故障词典查解释 · 不做变化曲线）</span>
+          </h4>
+          <div className="ai-fault-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>故障码字段</th>
+                  <th>命中状态</th>
+                  <th>标准码 / 原值</th>
+                  <th>等级</th>
+                  <th>n8n 故障字典释义</th>
+                </tr>
+              </thead>
+              <tbody>
+                {faultSignals.map(sig => {
+                  const primary = sig.occurrences[0];
+                  return (
+                    <tr
+                      key={sig.field}
+                      className={signalField === sig.field || focused?.field === sig.field ? "is-focused-row" : ""}
+                      onClick={() => onSelectField(sig.field)}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <td>
+                        <strong>{sig.field}</strong>
+                      </td>
+                      <td>
+                        {sig.faultSamples > 0 ? (
+                          <span className="ai-fault-count-warn">异常 {sig.faultSamples}/{sig.totalSamples}</span>
+                        ) : (
+                          <span className="ai-fault-count-ok">正常 ({sig.totalSamples})</span>
+                        )}
+                      </td>
+                      <td>
+                        <code>{primary?.normalizedCode || "00000"}</code>
+                        {primary && primary.rawValue !== primary.normalizedCode && (
+                          <small className="ai-muted-sub"> ({primary.rawValue})</small>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`ai-fault-level ${faultLevelClass(primary?.level)}`}>
+                          {primary?.level || "正常"}
+                        </span>
+                      </td>
+                      <td>
+                        {primary?.description || sig.description || "无故障"}
+                        {sig.occurrences.length > 1 && (
+                          <small className="ai-muted-sub">（另有 {sig.occurrences.length - 1} 项码值，点击行展开详情）</small>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <div className="ai-report-charts">
+        {cumulativeSignals.length > 0 && (
+          <div className="ai-chart-card">
+              <h4 style={{ marginTop: 6 }}>累计计数器（看起止累计净增量）</h4>
+              <div className="ai-fault-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>累计信号</th>
+                      <th>起始 → 结束</th>
+                      <th>净增量</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cumulativeSignals.map(sig => (
+                      <tr
+                        key={sig.field}
+                        className={signalField === sig.field || focused?.field === sig.field ? "is-focused-row" : ""}
+                        onClick={() => onSelectField(sig.field)}
+                        style={{ cursor: "pointer" }}
+                      >
+                        <td>
+                          <strong>{sig.field}</strong>
+                          {sig.unit && <small className="ai-muted-sub"> ({sig.unit})</small>}
+                        </td>
+                        <td>
+                          {sig.first} → {sig.last}
+                        </td>
+                        <td style={{ color: "#176a56", fontWeight: 600 }}>
+                          {sig.increment >= 0 ? "+" : ""}
+                          {sig.increment}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+          </div>
+        )}
+
+        <div className="ai-chart-card">
+          <h4>
+            <BookOpen size={15} />
+            <span>状态 / 枚举 / 配置定义信号（只看协议定义 · 不画变化曲线）</span>
+          </h4>
+          {stateSignals.length ? (
+            <div className="ai-fault-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>信号名称与协议释义</th>
+                    <th>跳变</th>
+                    <th>采样分布（协议解码）</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stateSignals.map(sig => {
+                    const hint = formatValueMapHint(sig.valueMap, 3) || sig.description;
+                    return (
+                      <tr
+                        key={sig.field}
+                        className={signalField === sig.field || focused?.field === sig.field ? "is-focused-row" : ""}
+                        onClick={() => onSelectField(sig.field)}
+                        style={{ cursor: "pointer" }}
+                      >
+                        <td>
+                          <strong>{sig.field}</strong>
+                          {hint && <div className="ai-state-def-hint">{hint}</div>}
+                        </td>
+                        <td>{sig.transitions === undefined ? "—" : `${sig.transitions} 次`}</td>
+                        <td>
+                          {sig.topValues
+                            .map(t => `${t.decodedLabel || t.value}(${t.count})`)
+                            .join(" · ")}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="ai-chart-empty">暂无状态或枚举定义信号</p>
+          )}
+        </div>
+      </div>
+    </section>
+
     <section className="ai-subsystem-card" aria-label={sysLabel + " · 信号窗口与排行"}>
       {/* 焦点信号透视区：按信号语义切换渲染形态 */}
       {focused?.field && (
@@ -288,182 +464,6 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
         ) : (
           <p className="ai-chart-empty">当前子系统暂无连续变化型物理量采样</p>
         )}
-      </div>
-    </section>
-
-    <section className="ai-subsystem-card">
-      <header>
-        <div>
-          <Cpu size={16} />
-          <h3>{sysLabel} · 子系统信号语义分类透视</h3>
-          <span className="ai-mode-pill">
-            采样 {analysis.sampleCount} 条
-            {analysis.targetVehicleCount !== undefined && (
-              <> · 覆盖 {analysis.sampledVehicleCount ?? 0}/{analysis.targetVehicleCount} 辆</>
-            )}
-            {" · "}变化量 {numericSignals.length} · 累计 {cumulativeSignals.length} · 故障码{" "}
-            {faultSignals.length} · 定义/状态 {stateSignals.length}
-            {(analysis.filteredTransientCount ?? 0) > 0 && (
-              <> · 已清洗 {analysis.filteredTransientCount} 点瞬态/超限</>
-            )}
-          </span>
-        </div>
-        {focused?.field && (
-          <small>
-            当前焦点：<strong>{focused.field}</strong>
-          </small>
-        )}
-        {onOpenData && <button className="ai-drill-btn no-print" type="button" onClick={onOpenData}><ArrowUpRight size={14} /> 打开数据表</button>}
-      </header>
-
-      {faultSignals.length > 0 && (
-        <div className="ai-chart-card">
-          <h4>
-            <AlertTriangle size={15} />
-            <span>故障码与原厂定义解析（按 n8n 故障词典查解释 · 不做变化曲线）</span>
-          </h4>
-          <div className="ai-fault-table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>故障码字段</th>
-                  <th>命中状态</th>
-                  <th>标准码 / 原值</th>
-                  <th>等级</th>
-                  <th>n8n 故障字典释义</th>
-                </tr>
-              </thead>
-              <tbody>
-                {faultSignals.map(sig => {
-                  const primary = sig.occurrences[0];
-                  return (
-                    <tr
-                      key={sig.field}
-                      className={signalField === sig.field || focused?.field === sig.field ? "is-focused-row" : ""}
-                      onClick={() => onSelectField(sig.field)}
-                      style={{ cursor: "pointer" }}
-                    >
-                      <td>
-                        <strong>{sig.field}</strong>
-                      </td>
-                      <td>
-                        {sig.faultSamples > 0 ? (
-                          <span className="ai-fault-count-warn">异常 {sig.faultSamples}/{sig.totalSamples}</span>
-                        ) : (
-                          <span className="ai-fault-count-ok">正常 ({sig.totalSamples})</span>
-                        )}
-                      </td>
-                      <td>
-                        <code>{primary?.normalizedCode || "00000"}</code>
-                        {primary && primary.rawValue !== primary.normalizedCode && (
-                          <small className="ai-muted-sub"> ({primary.rawValue})</small>
-                        )}
-                      </td>
-                      <td>
-                        <span className={`ai-fault-level ${faultLevelClass(primary?.level)}`}>
-                          {primary?.level || "正常"}
-                        </span>
-                      </td>
-                      <td>
-                        {primary?.description || sig.description || "无故障"}
-                        {sig.occurrences.length > 1 && (
-                          <small className="ai-muted-sub">（另有 {sig.occurrences.length - 1} 项码值，点击行展开详情）</small>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      <div className="ai-report-charts">
-        {cumulativeSignals.length > 0 && (
-          <div className="ai-chart-card">
-              <h4 style={{ marginTop: 6 }}>累计计数器（看起止累计净增量）</h4>
-              <div className="ai-fault-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>累计信号</th>
-                      <th>起始 → 结束</th>
-                      <th>净增量</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cumulativeSignals.map(sig => (
-                      <tr
-                        key={sig.field}
-                        className={signalField === sig.field || focused?.field === sig.field ? "is-focused-row" : ""}
-                        onClick={() => onSelectField(sig.field)}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <td>
-                          <strong>{sig.field}</strong>
-                          {sig.unit && <small className="ai-muted-sub"> ({sig.unit})</small>}
-                        </td>
-                        <td>
-                          {sig.first} → {sig.last}
-                        </td>
-                        <td style={{ color: "#176a56", fontWeight: 600 }}>
-                          {sig.increment >= 0 ? "+" : ""}
-                          {sig.increment}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-          </div>
-        )}
-
-        <div className="ai-chart-card">
-          <h4>
-            <BookOpen size={15} />
-            <span>状态 / 枚举 / 配置定义信号（只看协议定义 · 不画变化曲线）</span>
-          </h4>
-          {stateSignals.length ? (
-            <div className="ai-fault-table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>信号名称与协议释义</th>
-                    <th>跳变</th>
-                    <th>采样分布（协议解码）</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stateSignals.map(sig => {
-                    const hint = formatValueMapHint(sig.valueMap, 3) || sig.description;
-                    return (
-                      <tr
-                        key={sig.field}
-                        className={signalField === sig.field || focused?.field === sig.field ? "is-focused-row" : ""}
-                        onClick={() => onSelectField(sig.field)}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <td>
-                          <strong>{sig.field}</strong>
-                          {hint && <div className="ai-state-def-hint">{hint}</div>}
-                        </td>
-                        <td>{sig.transitions === undefined ? "—" : `${sig.transitions} 次`}</td>
-                        <td>
-                          {sig.topValues
-                            .map(t => `${t.decodedLabel || t.value}(${t.count})`)
-                            .join(" · ")}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="ai-chart-empty">暂无状态或枚举定义信号</p>
-          )}
-        </div>
       </div>
     </section>
     </>
