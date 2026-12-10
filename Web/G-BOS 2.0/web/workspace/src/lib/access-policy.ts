@@ -58,12 +58,14 @@ export function viewerRequest(method: string, endpoint: string): boolean {
         "/gbos2/flash-records",
         "/gbos2/flash-records/accounts",
         "/gbos2/flash-records/session",
+        "/gbos2/firmwares",
         "/gbos2/support-tickets",
         "/gbos2/support-tickets/unread-count",
         "/gbos2/messages/contacts",
         "/gbos2/messages/unread",
         "/gbos2/messages/events",
       ].includes(endpoint) ||
+      /^\/gbos2\/firmwares\/[a-f0-9-]{36}\/file$/.test(endpoint) ||
       /^\/gbos2\/messages\/(threads|shared-reports)\/[1-9]\d*$/.test(endpoint) ||
       /^\/gbos2\/(assets\/vehicles|media\/[^/]+|events|alarms)\/[^/]+$/.test(
         endpoint,

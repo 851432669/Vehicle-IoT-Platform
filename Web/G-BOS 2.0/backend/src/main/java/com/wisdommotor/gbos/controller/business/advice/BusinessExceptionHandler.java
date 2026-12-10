@@ -28,6 +28,8 @@ public class BusinessExceptionHandler {
     public ResponseEntity<BusinessErrorVo> handle(BusinessFault e) {
         HttpStatus status = HttpStatus.BAD_REQUEST;
         if (e.code().equals("CAN_DISK_BACKPRESSURE")) status = HttpStatus.SERVICE_UNAVAILABLE;
+        if (e.code().equals("FIRMWARE_STORAGE_UNAVAILABLE")) status = HttpStatus.SERVICE_UNAVAILABLE;
+        if (e.code().equals("FIRMWARE_ADMIN_REQUIRED")) status = HttpStatus.FORBIDDEN;
         if (e.code().equals("IDENTITY_REQUIRED")) status = HttpStatus.UNAUTHORIZED;
         if (e.code().equals("RESOURCE_NOT_ACCESSIBLE")) status = HttpStatus.NOT_FOUND;
         if (e.code().contains("CONFLICT")
