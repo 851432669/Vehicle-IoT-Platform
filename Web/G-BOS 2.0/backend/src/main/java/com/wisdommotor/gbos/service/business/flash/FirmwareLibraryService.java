@@ -116,7 +116,8 @@ public class FirmwareLibraryService {
     }
 
     private static String key(String tenant, String sha) {
-        return "firmware-library/" + HexFormat.of().formatHex(tenant.getBytes(StandardCharsets.UTF_8)) + "/" + sha + ".hex";
+        return "prod/telemetry-can/firmware-library/v1/"
+                + HexFormat.of().formatHex(tenant.getBytes(StandardCharsets.UTF_8)) + "/" + sha + ".hex";
     }
 
     private static Entry uploadedVersion(Entry entry, String sha) {

@@ -1,4 +1,4 @@
-CREATE TABLE gb2_firmware_library (
+CREATE TABLE IF NOT EXISTS gb2_firmware_library (
     id CHAR(36) NOT NULL PRIMARY KEY,
     tenant_id VARCHAR(20) NOT NULL,
     name VARCHAR(80) NOT NULL,

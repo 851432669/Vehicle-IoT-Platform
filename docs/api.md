@@ -147,6 +147,6 @@ GET /api/gbos/auth/code增加expiresIn=60并签发HttpOnly签名挑战Cookie；P
 
 管理员用 `GET /gbos2/firmwares?management=true&page=1` 查询含下架记录的目录。上传接口 `POST /gbos2/firmwares` 接收 `name`、`deviceModel`、`version`、`fileName` 和 Base64 编码的 `content`，校验 512 KiB 以内的 Intel HEX 后发布。 `PUT /gbos2/firmwares/{id}/publication` 使用布尔字段 `published` 上下架。权限和租户均由服务端会话确定。
 
-固件文件存入已有私有 COS 的 `firmware-library/` 前缀，目录及发布状态写入业务数据库。已下架或不属于当前租户的固件返回 404。上位机在每次烧录前重新下载并校验文件，之后沿用本地 HEX 的固件预检与烧录流程。
+固件文件存入已有私有 COS 的 `prod/telemetry-can/firmware-library/v1/` 前缀，目录及发布状态写入业务数据库。已下架或不属于当前租户的固件返回 404。上位机在每次烧录前重新下载并校验文件，之后沿用本地 HEX 的固件预检与烧录流程。
 
 控制器型号和版本在租户内唯一。重试上传相同文件返回现有发布记录。替换同版本内容返回 409，已下架的版本通过发布状态接口重新发布。
