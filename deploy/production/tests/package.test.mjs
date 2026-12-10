@@ -39,6 +39,8 @@ test('release contains immutable images, verifiable content and no private files
   assert.match(await fs.readFile(path.join(output,'migrations','V032__vehicle_organization_sibling_names.sql'),'utf8'),/uq_vehicle_organization_sibling/);
   assert.match(await fs.readFile(path.join(output,'migrations','V033__original_signal_cos_storage.sql'),'utf8'),/cos_key/);
   assert.match(await fs.readFile(path.join(output,'migrations','V034__account_recoveries.sql'),'utf8'),/uk_account_recovery_pending/);
+  assert.match(await fs.readFile(path.join(output,'migrations','V035__firmware_library.sql'),'utf8'),/uk_firmware_version/);
+  assert.match(await fs.readFile(path.join(output,'migrations','V035__firmware_library.sql'),'utf8'),/gb2_firmware_organization/);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
 /** 生产HTTPS必须启用多路复用和会话复用，且只对指纹静态资源设置长期缓存。 */

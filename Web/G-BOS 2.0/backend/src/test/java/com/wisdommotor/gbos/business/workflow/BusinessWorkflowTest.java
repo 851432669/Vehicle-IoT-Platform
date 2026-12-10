@@ -25,6 +25,7 @@ import com.wisdommotor.gbos.service.business.alarm.AlarmService;
 import com.wisdommotor.gbos.service.business.asset.AssetManagementService;
 import com.wisdommotor.gbos.service.business.command.CommandService;
 import com.wisdommotor.gbos.service.business.fleet.FleetService;
+import com.wisdommotor.gbos.service.business.flash.FirmwareLibraryService;
 import com.wisdommotor.gbos.service.business.flash.FlashRecordService;
 import com.wisdommotor.gbos.service.business.geofence.FenceService;
 import com.wisdommotor.gbos.service.business.maintenance.MaintenanceService;
@@ -72,7 +73,8 @@ public class BusinessWorkflowTest {
     @EnableTransactionManagement
     @ComponentScan(basePackages = {"com.wisdommotor.gbos.service.business", "com.wisdommotor.gbos.mapper.business"},
             excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
-                    classes = {AccountApplicationService.class, FlashRecordService.class, SupportTicketService.class}))
+                    classes = {AccountApplicationService.class, FlashRecordService.class,
+                            FirmwareLibraryService.class, SupportTicketService.class}))
     static class Config {
         /** 独立H2仅用于回归，不使用任何已运行的数据库。 */
         @Bean

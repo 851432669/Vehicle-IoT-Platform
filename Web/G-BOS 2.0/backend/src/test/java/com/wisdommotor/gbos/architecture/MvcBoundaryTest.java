@@ -12,6 +12,7 @@ import com.wisdommotor.gbos.common.ratelimiter.annotation.RateLimiter;
 import com.wisdommotor.gbos.controller.business.accounts.AccountApplicationController;
 import com.wisdommotor.gbos.controller.business.asset.VehicleOrganizationController;
 import com.wisdommotor.gbos.controller.business.flash.FlashRecordController;
+import com.wisdommotor.gbos.controller.business.flash.FirmwareLibraryController;
 import com.wisdommotor.gbos.controller.business.messaging.DirectMessageController;
 import com.wisdommotor.gbos.controller.business.support.SupportTicketController;
 import com.wisdommotor.gbos.controller.business.telemetry.CanDeviceController;
@@ -33,7 +34,7 @@ class MvcBoundaryTest {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
         var controllers = scanner.findCandidateComponents("com.wisdommotor.gbos.controller.business");
-        assertEquals(21, controllers.size(), "全部业务控制器必须纳入架构检查");
+        assertEquals(22, controllers.size(), "全部业务控制器必须纳入架构检查");
         assertTrue(controllers.stream().anyMatch(type ->
                 type.getBeanClassName().endsWith(".RepairWorkOrderController")), "维修工单必须纳入架构检查");
         for (var definition : controllers) {
@@ -55,7 +56,8 @@ class MvcBoundaryTest {
                     assertNull(method.getAnnotation(SaIgnore.class), method.toString());
                     assertNull(controller.getAnnotation(SaIgnore.class), controller.getName());
                     // 上位机入口依赖登录身份，服务层复核部门、账号和管理员角色。
-                    if (personalMessage || controller == FlashRecordController.class || controller == SupportTicketController.class
+                    if (personalMessage || controller == FlashRecordController.class || controller == FirmwareLibraryController.class
+                            || controller == SupportTicketController.class
                             || (controller == VehicleOrganizationController.class && method.getName().equals("directory"))) {
                         assertNotNull(controller.getAnnotation(SaCheckLogin.class), method.toString());
                     } else if (controller == AccountApplicationController.class) {
