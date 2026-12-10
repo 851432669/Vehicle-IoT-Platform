@@ -26,8 +26,31 @@ public class FirmwareLibraryController {
 
     @GetMapping
     public R<List<Entry>> list(@RequestParam(defaultValue = "false") boolean management,
-                               @RequestParam(defaultValue = "1") @Min(1) @Max(100) int page) {
-        return R.ok(service.list(management, page));
+                               @RequestParam(defaultValue = "1") @Min(1) @Max(100) int page,
+                               @RequestParam(required = false) UUID organizationId) {
+        return R.ok(service.list(management, page, organizationId));
+    }
+
+    @GetMapping("/organizations")
+    public R<List<Organization>> organizations() {
+        return R.ok(service.organizations());
+    }
+
+    @PostMapping("/organizations")
+    public R<Organization> createOrganization(@Valid @RequestBody NewOrganization input) {
+        return R.ok(service.createOrganization(input));
+    }
+
+    @PutMapping("/organizations/{id}")
+    public R<Void> renameOrganization(@PathVariable UUID id, @Valid @RequestBody OrganizationName input) {
+        service.renameOrganization(id, input.name());
+        return R.ok();
+    }
+
+    @PutMapping("/{id}")
+    public R<Void> update(@PathVariable UUID id, @Valid @RequestBody Update input) {
+        service.update(id, input);
+        return R.ok();
     }
 
     @PostMapping

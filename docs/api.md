@@ -145,7 +145,9 @@ GET /api/gbos/auth/code增加expiresIn=60并签发HttpOnly签名挑战Cookie；P
 
 有效会话可用 `GET /gbos2/firmwares?page=1` 查看本租户已发布固件，用 `GET /gbos2/firmwares/{id}/file` 下载。目录每页展示 50 条，返回第 51 条表示还有下一页，下载响应的 `data.content` 为 Base64 编码的原始 HEX。目录包含固件名称、控制器型号、版本、文件名、字节数和 SHA-256。
 
-管理员用 `GET /gbos2/firmwares?management=true&page=1` 查询含下架记录的目录。上传接口 `POST /gbos2/firmwares` 接收 `name`、`deviceModel`、`version`、`fileName` 和 Base64 编码的 `content`，校验 512 KiB 以内的 Intel HEX 后发布。 `PUT /gbos2/firmwares/{id}/publication` 使用布尔字段 `published` 上下架。权限和租户均由服务端会话确定。
+管理员用 `GET /gbos2/firmwares?management=true&page=1` 查询含下架记录的目录。可用 `organizationId` 筛选组织及子组织。上传接口 `POST /gbos2/firmwares` 接收 `organizationId`、`name`、`deviceModel`、`version`、`fileName` 和 Base64 编码的 `content`，校验 512 KiB 以内的 Intel HEX 后发布。 `PUT /gbos2/firmwares/{id}` 接收 `name`、`organizationId`，`PUT /gbos2/firmwares/{id}/publication` 使用布尔字段 `published` 上下架。权限和租户均由服务端会话确定。
+
+固件组织由管理员通过 `GET/POST /gbos2/firmwares/organizations` 查询或新增。新增时传 `name` 与可空的 `parentId`，通过 `PUT /gbos2/firmwares/organizations/{id}` 修改名称。组织按租户隔离，固件目录同时返回所属组织 ID 和完整组织路径。
 
 固件文件存入已有私有 COS 的 `prod/telemetry-can/firmware-library/v1/` 前缀，目录及发布状态写入业务数据库。已下架或不属于当前租户的固件返回 404。上位机在每次烧录前重新下载并校验文件，之后沿用本地 HEX 的固件预检与烧录流程。
 

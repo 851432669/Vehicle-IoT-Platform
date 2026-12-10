@@ -93,7 +93,15 @@ FIRMWARE_SCHEMA_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
 SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index SEPARATOR ',')
 FROM information_schema.statistics
 WHERE table_schema=DATABASE() AND table_name='gb2_firmware_library'
-  AND index_name='uk_firmware_version' AND non_unique=0;
+  AND index_name='uk_firmware_version' AND non_unique=0
+  AND EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema=DATABASE() AND table_name='gb2_firmware_organization' AND column_name='parent_id'
+  )
+  AND EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema=DATABASE() AND table_name='gb2_firmware_library' AND column_name='organization_id'
+  );
 SQL
 )
 [[ $FIRMWARE_SCHEMA_READY == tenant_id,device_model,firmware_version ]] || {

@@ -4,9 +4,13 @@ import com.wisdommotor.gbos.config.business.CanArchiveProperties;
 import com.wisdommotor.gbos.domain.business.flash.FirmwareLibrary;
 import com.wisdommotor.gbos.domain.business.flash.FirmwareLibrary.Download;
 import com.wisdommotor.gbos.domain.business.flash.FirmwareLibrary.Entry;
+import com.wisdommotor.gbos.domain.business.flash.FirmwareLibrary.NewOrganization;
+import com.wisdommotor.gbos.domain.business.flash.FirmwareLibrary.Organization;
+import com.wisdommotor.gbos.domain.business.flash.FirmwareLibrary.Update;
 import com.wisdommotor.gbos.domain.business.flash.FirmwareLibrary.Upload;
 import com.wisdommotor.gbos.domain.business.support.BusinessFault;
 import com.wisdommotor.gbos.mapper.business.flash.FirmwareLibraryMapper;
+import com.wisdommotor.gbos.mapper.business.flash.FirmwareOrganizationMapper;
 import com.wisdommotor.gbos.service.business.support.RequestIdentity;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -19,35 +23,83 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class FirmwareLibraryService {
+    private static final int MAX_ORGANIZATION_DEPTH = 8;
     private final FlashRecordService sessions;
     private final FirmwareLibraryMapper catalog;
+    private final FirmwareOrganizationMapper organizations;
     private final ObjectProvider<S3AsyncClient> storage;
     private final ObjectProvider<CanArchiveProperties> configuration;
 
     public FirmwareLibraryService(FlashRecordService sessions, FirmwareLibraryMapper catalog,
+                                  FirmwareOrganizationMapper organizations,
                                   ObjectProvider<S3AsyncClient> storage,
                                   ObjectProvider<CanArchiveProperties> configuration) {
         this.sessions = sessions;
         this.catalog = catalog;
+        this.organizations = organizations;
         this.storage = storage;
         this.configuration = configuration;
     }
 
-    public List<Entry> list(boolean management, int page) {
+    public List<Entry> list(boolean management, int page, UUID organizationId) {
         var actor = actor(management);
-        return catalog.list(actor.tenantId(), !management, Math.multiplyExact(page - 1, 50));
+        var directory = directory(actor.tenantId());
+        List<String> subtree = List.of();
+        if (organizationId != null) {
+            requireOrganization(directory, organizationId);
+            subtree = directory.keySet().stream()
+                    .filter(id -> ancestry(directory, id).stream().anyMatch(org -> org.id().equals(organizationId)))
+                    .map(UUID::toString).toList();
+        }
+        return catalog.list(actor.tenantId(), !management, Math.multiplyExact(page - 1, 50), subtree)
+                .stream().map(entry -> entry.withOrganizationPath(organizationPath(directory, entry.organizationId()))).toList();
+    }
+
+    public List<Organization> organizations() {
+        return organizations.list(actor(true).tenantId());
+    }
+
+    public Organization createOrganization(NewOrganization input) {
+        String tenant = actor(true).tenantId();
+        var directory = directory(tenant);
+        if (input.parentId() != null) {
+            requireOrganization(directory, input.parentId());
+            if (ancestry(directory, input.parentId()).size() >= MAX_ORGANIZATION_DEPTH)
+                throw new BusinessFault("FIRMWARE_ORGANIZATION_DEPTH", "固件组织最多支持 8 级");
+        }
+        var organization = new Organization(UUID.randomUUID(), input.parentId(), input.name().strip());
+        organizations.insert(tenant, organization);
+        return organization;
+    }
+
+    public void renameOrganization(UUID id, String name) {
+        String tenant = actor(true).tenantId();
+        requireOrganization(directory(tenant), id);
+        organizations.rename(tenant, id, name.strip());
+    }
+
+    public void update(UUID id, Update input) {
+        String tenant = actor(true).tenantId();
+        requireOrganization(directory(tenant), input.organizationId());
+        if (!catalog.update(tenant, id, input.name().strip(), input.organizationId())) throw missing();
     }
 
     public Entry upload(Upload request) {
         var actor = actor(true);
+        var directory = directory(actor.tenantId());
+        requireOrganization(directory, request.organizationId());
         String fileName = request.fileName().strip();
         if (!fileName.toLowerCase(Locale.ROOT).matches("[\\p{L}\\p{N}][\\p{L}\\p{N} ._()\\-]{0,115}\\.hex"))
             throw new BusinessFault("FIRMWARE_FILE_INVALID", "请选择文件名有效的 .hex 固件");
@@ -62,7 +114,7 @@ public class FirmwareLibraryService {
         String model = request.deviceModel().strip();
         String version = request.version().strip();
         var existing = catalog.version(actor.tenantId(), model, version);
-        if (existing.isPresent()) return uploadedVersion(existing.get(), sha);
+        if (existing.isPresent()) return uploadedVersion(existing.get(), sha, directory);
         try {
             String md5 = Base64.getEncoder().encodeToString(hash(bytes, "MD5"));
             client().putObject(r -> r.bucket(bucket()).key(key(actor.tenantId(), sha))
@@ -72,9 +124,9 @@ public class FirmwareLibraryService {
             throw storageUnavailable();
         }
         var entry = new Entry(UUID.randomUUID(), request.name().strip(), model, version,
-                fileName, bytes.length, sha, true, Instant.now());
+                fileName, bytes.length, sha, true, Instant.now(), request.organizationId(), "");
         catalog.insertIfAbsent(actor.tenantId(), actor.userId(), entry);
-        return uploadedVersion(catalog.version(actor.tenantId(), model, version).orElseThrow(), sha);
+        return uploadedVersion(catalog.version(actor.tenantId(), model, version).orElseThrow(), sha, directory);
     }
 
     public void setPublished(UUID id, boolean published) {
@@ -120,12 +172,34 @@ public class FirmwareLibraryService {
                 + HexFormat.of().formatHex(tenant.getBytes(StandardCharsets.UTF_8)) + "/" + sha + ".hex";
     }
 
-    private static Entry uploadedVersion(Entry entry, String sha) {
+    private static Entry uploadedVersion(Entry entry, String sha, Map<UUID, Organization> directory) {
         if (!entry.sha256().equals(sha))
             throw new BusinessFault("FIRMWARE_VERSION_CONFLICT", "此控制器型号下已有同版本固件，请使用新的版本号");
         if (!entry.published())
             throw new BusinessFault("FIRMWARE_VERSION_CONFLICT", "此固件版本已下架，请在列表中重新发布");
-        return entry;
+        return entry.withOrganizationPath(organizationPath(directory, entry.organizationId()));
+    }
+
+    private Map<UUID, Organization> directory(String tenant) {
+        return organizations.list(tenant).stream().collect(Collectors.toMap(Organization::id, Function.identity()));
+    }
+
+    private static void requireOrganization(Map<UUID, Organization> directory, UUID id) {
+        if (!directory.containsKey(id))
+            throw new BusinessFault("RESOURCE_NOT_ACCESSIBLE", "所属固件组织不存在");
+    }
+
+    private static List<Organization> ancestry(Map<UUID, Organization> directory, UUID id) {
+        List<Organization> path = new ArrayList<>();
+        for (Organization item = directory.get(id); item != null && path.size() < MAX_ORGANIZATION_DEPTH;
+                item = item.parentId() == null ? null : directory.get(item.parentId())) {
+            path.addFirst(item);
+        }
+        return path;
+    }
+
+    private static String organizationPath(Map<UUID, Organization> directory, UUID id) {
+        return ancestry(directory, id).stream().map(Organization::name).collect(Collectors.joining(" / "));
     }
 
     static void validateHex(byte[] bytes) {
