@@ -64,8 +64,9 @@ jobs:
           context: Web/G-BOS 2.0/backend
           push: true
           tags: ${{ steps.names.outputs.backend }}:sha-${{ github.sha }}
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
+          # Always refresh the Ubuntu security packages before the release scan.
+          pull: true
+          no-cache: true
       - name: Build website image
         id: web
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
