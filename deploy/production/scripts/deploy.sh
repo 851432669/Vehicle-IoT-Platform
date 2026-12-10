@@ -88,6 +88,25 @@ WHERE table_schema=DATABASE() AND table_name='gb2_account_recovery'
 SQL
 )
 [[ $RECOVERY_SCHEMA_READY == 1 ]] || { echo 'Review and apply V034 before deployment' >&2; exit 1; }
+FIRMWARE_SCHEMA_READY=$(compose_at "$RELEASE" exec -T mysql sh -c \
+  'MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot -N "$MYSQL_DATABASE"' <<'SQL'
+SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index SEPARATOR ',')
+FROM information_schema.statistics
+WHERE table_schema=DATABASE() AND table_name='gb2_firmware_library'
+  AND index_name='uk_firmware_version' AND non_unique=0
+  AND EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema=DATABASE() AND table_name='gb2_firmware_organization' AND column_name='parent_id'
+  )
+  AND EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema=DATABASE() AND table_name='gb2_firmware_library' AND column_name='organization_id'
+  );
+SQL
+)
+[[ $FIRMWARE_SCHEMA_READY == tenant_id,device_model,firmware_version ]] || {
+  echo 'Review and apply V035 before deployment' >&2; exit 1;
+}
 # 在改变应用前完成拉取；拉取失败时原服务保持运行。
 compose_at "$RELEASE" pull backend web
 if [[ -n $PREVIOUS && $PREVIOUS != "$RELEASE" ]]; then

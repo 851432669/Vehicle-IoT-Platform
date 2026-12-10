@@ -133,6 +133,7 @@ export const navTree: NavSection[] = [
     groups: [{ items: [
       { title: "账号管理", path: "/permission/user" },
       { title: "烧录记录", path: "/permission/flash-records" },
+      { title: "固件管理", path: "/permission/firmwares" },
       { title: "问题工单", path: "/permission/support-tickets" },
       { title: "角色管理", path: "/permission/role" },
     ] }],

@@ -140,3 +140,15 @@ GET /api/gbos/auth/code增加expiresIn=60并签发HttpOnly签名挑战Cookie；P
 筛选条件 `includeDataQuality=true` 附加 `dataQuality`。数据来自授权车辆的原站整车控制器逐秒归档。`days` 返回逐日覆盖、报文缺口及 DC/DC 状态缺失计数，`missingDays` 区分无报文和有报文无状态，`gaps` 每种类型保留最长的 50 个案例。相邻端点间隔达到 60 秒记为缺口，跨日缺口归到后一观测日。整日无归档的日期单列覆盖缺失。能量回收专题沿用 `regenDates`，未勾选日期也会分隔端点。`requestedVehicles`、`vehiclesWithArchive` 和 `checkedVehicles` 显示实际核查范围，单次最多解码 31 车日的归档。
 
 筛选条件 `reportTemplate=vcu_data_quality` 直接生成整车控制器数据完整性专题。响应包含报告范围及 `dataQuality`，查询仅扫描该专题需要的授权车辆逐秒归档。站内分享保留专题类型，接收方打开时重新验证车辆范围。
+
+## Cloud 上位机固件库
+
+有效会话可用 `GET /gbos2/firmwares?page=1` 查看本租户已发布固件，用 `GET /gbos2/firmwares/{id}/file` 下载。目录每页展示 50 条，返回第 51 条表示还有下一页，下载响应的 `data.content` 为 Base64 编码的原始 HEX。目录包含固件名称、控制器型号、版本、文件名、字节数和 SHA-256。
+
+管理员用 `GET /gbos2/firmwares?management=true&page=1` 查询含下架记录的目录。可用 `organizationId` 筛选组织及子组织。上传接口 `POST /gbos2/firmwares` 接收 `organizationId`、`name`、`deviceModel`、`version`、`fileName` 和 Base64 编码的 `content`，校验 512 KiB 以内的 Intel HEX 后发布。 `PUT /gbos2/firmwares/{id}` 接收 `name`、`organizationId`，`PUT /gbos2/firmwares/{id}/publication` 使用布尔字段 `published` 上下架。权限和租户均由服务端会话确定。
+
+固件组织由管理员通过 `GET/POST /gbos2/firmwares/organizations` 查询或新增。新增时传 `name` 与可空的 `parentId`，通过 `PUT /gbos2/firmwares/organizations/{id}` 修改名称。组织按租户隔离，固件目录同时返回所属组织 ID 和完整组织路径。
+
+固件文件存入已有私有 COS 的 `prod/telemetry-can/firmware-library/v1/` 前缀，目录及发布状态写入业务数据库。已下架或不属于当前租户的固件返回 404。上位机在每次烧录前重新下载并校验文件，之后沿用本地 HEX 的固件预检与烧录流程。
+
+控制器型号和版本在租户内唯一。重试上传相同文件返回现有发布记录。替换同版本内容返回 409，已下架的版本通过发布状态接口重新发布。
