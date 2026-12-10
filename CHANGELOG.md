@@ -2,6 +2,10 @@
 
 由Codex协调者统一维护。dev-rNNNN是开发集成编号，不是正式软件版本；正式版本以VERSION及vX.Y.Z附注标签为准。记录在合并前由协调者核对，本次发布授权来源为用户明确要求提交并发布到master。
 
+## 0.10.8 — 2026-12-10
+
+- 扩展 `/api/desktop-releases/cloud/[asset]` 以分发方案 A 增量差分补丁包（`vX.Y.Z-from-<hash>.patch`），配合签名的 `latest.json` 与全量 EXE 兜底实现 Cloud 上位机免安装增量升级。详见 [发布说明](docs/releases/v0.10.8.md)。
+
 ## 0.10.7 — 2026-12-10
 
 - 重新构建后端镜像，获取 Ubuntu Jammy 的最新安全补丁。
