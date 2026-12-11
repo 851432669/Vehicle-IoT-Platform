@@ -519,6 +519,7 @@ tr.is-focused-row { background: var(--v-selected); }
 .ai-report-plot-readout span { display: inline-flex; align-items: center; gap: 5px; }
 .ai-report-plot-readout i { width: 7px; height: 7px; border-radius: 50%; }
 .ai-report-mini-plot { background: #201e28; border: 1px solid #3c3748; border-radius: 11px; }
+.ai-speed-svg.ai-report-mini-plot { display: block; height: auto; }
 
 .ai-report-evidence { margin-top: 8px; }
 .ai-report-evidence summary { color: #245779; cursor: pointer; font-size: 13px; }

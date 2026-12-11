@@ -19,6 +19,7 @@ import { MenuMorph } from "./MenuMorph";
 import { TopbarMorphBot } from "./TopbarMorphBot";
 import { VehicleDetailModal } from "./VehicleDetailModal";
 import type { VehicleProfileReport } from "./VehicleVisualReportModal";
+import type { ReportTemplateKind } from "./ReportSpecialViews";
 import { DirectMessages, type ConversationShareDraft } from "./DirectMessages";
 import { Waiting } from "./Waiting";
 import { setBusinessSnapshotDate } from "./simulation-context";
@@ -136,8 +137,10 @@ export function GbosApp({ standaloneAssistant = false }: { standaloneAssistant?:
     route, routeTitle: routeTitles[route] || route, ...(uiFocusVehicle || {}),
   }, prompt), [route, uiFocusVehicle]);
   const [shareDraft, setShareDraft] = useState<ConversationShareDraft | null>(null);
+  const messageTrigger = useRef<HTMLButtonElement>(null);
   const [reportModal, setReportModal] = useState<{
     open: boolean;
+    template?: ReportTemplateKind;
     vehicleId?: string;
     from?: string;
     to?: string;
@@ -297,6 +300,14 @@ export function GbosApp({ standaloneAssistant = false }: { standaloneAssistant?:
   if (route === "/screen/index") return <VehicleOrganizationContext.Provider value={organizationDirectory}><AccessContext.Provider value={level}><GlobeScreen />{notice && <div className="toast" role="status"><ShieldCheck size={18} />{tr(notice)}</div>}</AccessContext.Provider></VehicleOrganizationContext.Provider>;
   if (route === "/login") return <UnifiedLoginRedirect/>;
 
+  const reportSearchEntries: { template: ReportTemplateKind; title: string; keywords: string }[] = [
+    { template: "comprehensive", title: "车辆图文报告生成", keywords: "图文报告 综合深度分析 综合深度体检 图表 导出 PDF" },
+    { template: "fault_vcu", title: "VCU 故障情况汇报", keywords: "整车控制器故障汇报 VCU三级故障 故障报告" },
+    { template: "fleet_ops", title: "组织总体运行报告", keywords: "车队运行报告 总体运行 组织报表" },
+    { template: "regen_trip", title: "能量回收行程 (1 Hz)", keywords: "能量回收报告 再生制动 回收能耗" },
+    { template: "vcu_data_quality", title: "整车控制器数据完整性", keywords: "整车数据完整性 数据缺失 VCU报文缺口 DCDC DC/DC" },
+  ];
+
   return <VehicleOrganizationContext.Provider value={organizationDirectory}><AccessContext.Provider value={level}><div className="gbos-app">
     {!standaloneAssistant && <>
     <header className="topbar">
@@ -309,10 +320,17 @@ export function GbosApp({ standaloneAssistant = false }: { standaloneAssistant?:
         {canReadOrders && <button className="repair-launch" type="button" aria-label="维修工单"
           title="维修工单" onClick={() => setRepairDesk({})}><ClipboardList size={17} /><span>工单</span></button>}
         <AlarmCenter route={route} navigate={navigate} backend={backend} ready={configReady && (!backend || sessionReady)}/>
-        {backend && sessionReady && <DirectMessages shareDraft={shareDraft}
+        {backend && sessionReady && <DirectMessages shareDraft={shareDraft} triggerRef={messageTrigger}
           onClearShare={() => setShareDraft(null)}
           onOpenReport={report => setReportModal({ open: true, report, vehicleId: report.vehicleId, from: report.from, to: report.to })} />}
-        <V2Chrome navigate={navigate}/>
+        <V2Chrome navigate={navigate} actions={[
+          ...reportSearchEntries.map(({ template, title, keywords }) => ({
+            id: template, title, keywords, open: () => setReportModal({ open: true, template }),
+          })),
+          { id: "ai-assistant", title: "AI 智能助手", keywords: "AI对话 RAG AI Bot 知识库", open: () => launchAssistant() },
+          ...(canReadOrders ? [{ id: "repair-orders", title: "维修工单", keywords: "维修 处置 派单", open: () => setRepairDesk({}) }] : []),
+          ...(backend && sessionReady ? [{ id: "messages", title: "用户消息", keywords: "消息 私信 对话 联系人", open: () => messageTrigger.current?.click() }] : []),
+        ]}/>
         <div className="profile"><button onClick={() => setProfile(!profile)} aria-label={tr("用户菜单")} aria-expanded={profile}><img src={backend?"/api/profile/avatar?v="+avatarVersion:assets+"avatar.png"} onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=assets+"avatar.png";}} alt={tr("用户头像")} /><MenuMorph open={profile}/></button>{profile && <div className="profile-menu"><a href="#/info/profile" onClick={() => setProfile(false)}>{tr("个人中心")}</a>{level === "admin" && <a href="#/info/habit" onClick={() => setProfile(false)}>{tr("使用习惯")}</a>}</div>}</div>
       </div>
     </header>
@@ -330,13 +348,14 @@ export function GbosApp({ standaloneAssistant = false }: { standaloneAssistant?:
       onClose={() => setRepairDesk(null)}
       onAskAgent={launchAssistant} />}
     {reportModal.open && <VehicleVisualReportModal
-      key={`${reportModal.open}-${reportModal.vehicleId || ""}-${reportModal.from || ""}-${reportModal.to || ""}-${reportModal.report?.generatedAt || ""}`}
+      key={`${reportModal.open}-${reportModal.template || ""}-${reportModal.vehicleId || ""}-${reportModal.from || ""}-${reportModal.to || ""}-${reportModal.report?.generatedAt || ""}`}
       open={reportModal.open}
       vehicles={mergeOrganizationFleet(vehicles, organizationDirectory.directory)}
       initialVehicleId={reportModal.vehicleId}
       initialFrom={reportModal.from}
       initialTo={reportModal.to}
       initialReport={reportModal.report}
+      initialTemplate={reportModal.template}
       onShare={backend && sessionReady ? setShareDraft : undefined}
       onClose={() => setReportModal({ open: false })}
       notify={notify}

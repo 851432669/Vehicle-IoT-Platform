@@ -23,6 +23,12 @@ export function displayTimestamp<T>(value: T): T | string {
 export function beijingInputTime(value: string): number {
   return Date.parse(value + "+08:00");
 }
+/** 归档中的无时区时间为北京时间，ISO 偏移和 UTC 原样解释。 */
+export function telemetryTime(value: unknown): number {
+  if (typeof value !== "string" || !value.trim()) return Number.NaN;
+  const iso = value.trim().replace(" ", "T");
+  return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : iso + "+08:00");
+}
 /** 包含北京时间今天在内，倒推指定日数；每个点都对应一个真实日历日。 */
 export function recentBeijingDays(days: number, now: Date = new Date()): string[] {
   const end = Date.parse(beijingDate(now) + "T00:00:00+08:00");

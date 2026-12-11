@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { ArrowLeft, ArrowUpRight, Bot, ChevronDown, FileChartColumn, MessageSquare, Search, X } from "lucide-react";
 import { renderAiMarkdown } from "./AiMarkdown";
 import { api } from "./business-api";
@@ -22,6 +22,7 @@ type Message = {
 };
 type History = { messages: Message[]; before: string | null };
 type Props = {
+  triggerRef?: Ref<HTMLButtonElement>;
   shareDraft: ConversationShareDraft | null;
   onClearShare: () => void;
   onOpenReport: (report: VehicleProfileReport) => void;
@@ -52,7 +53,7 @@ async function sendAgentReply(peerId: string, clientKey: string, share: AgentSha
   return payload.data;
 }
 
-export function DirectMessages({ shareDraft, onClearShare, onOpenReport }: Props) {
+export function DirectMessages({ shareDraft, onClearShare, onOpenReport, triggerRef }: Props) {
   const [show, setShow] = useState(false);
   const open = show || shareDraft !== null;
   const [unread, setUnread] = useState(0);
@@ -230,7 +231,7 @@ export function DirectMessages({ shareDraft, onClearShare, onOpenReport }: Props
   }
 
   return <>
-    <button className="direct-message-trigger" type="button" title="用户消息"
+    <button ref={triggerRef} className="direct-message-trigger" type="button" title="用户消息"
       aria-label={unread ? `用户消息，${unread} 条未读` : "用户消息"} onClick={() => setShow(true)}>
       <MessageSquare size={19} />
       {unread > 0 && <span aria-hidden="true">{unread > 99 ? "99+" : unread}</span>}
