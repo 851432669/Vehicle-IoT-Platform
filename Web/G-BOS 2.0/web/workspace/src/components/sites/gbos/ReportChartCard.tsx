@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { paintReportChart, type ReportChart } from "./report-charts";
+import { paintReportChart, previousPointDelta, type ReportChart } from "./report-charts";
 
 const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
 
@@ -40,7 +40,7 @@ export function ReportChartCard({ chart }: { chart: ReportChart }) {
       <canvas
         ref={canvas}
         tabIndex={chart.labels.length ? 0 : undefined}
-        aria-label={`${chart.title}，用左右键查看数据点`}
+        aria-label={`${chart.title}，灰色区间表示无记录，用左右键查看数据点`}
         onPointerMove={event => {
           const { left, width } = event.currentTarget.getBoundingClientRect();
           const fraction = (event.clientX - left - 56) / (width - 76);
@@ -62,10 +62,12 @@ export function ReportChartCard({ chart }: { chart: ReportChart }) {
             {chart.series.map(series => {
               const value = series.values[active];
               const band = series.range?.[active];
+              const change = chart.kind === "line" && !series.dashed ? previousPointDelta(series.values, active) : null;
               return (
                 <span key={series.name}>
                   <i style={{ background: series.color }} />
-                  {series.name} {value == null ? "—" : `${number.format(value)} ${chart.unit}`}
+                  {series.name} {value == null ? "无记录" : `${number.format(value)} ${chart.unit}`}
+                  {change && `（较 ${chart.labels[change.index]} ${change.delta > 0 ? "+" : ""}${number.format(change.delta)} ${chart.unit}）`}
                   {band && `（${number.format(band[0])}–${number.format(band[1])}）`}
                 </span>
               );

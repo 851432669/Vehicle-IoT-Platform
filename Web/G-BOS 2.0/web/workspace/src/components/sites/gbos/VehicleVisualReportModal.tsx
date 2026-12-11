@@ -21,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { api, type BusinessPage, useBackendMode } from "./business-api";
-import { beijingDate, beijingTime } from "./beijing-time";
+import { beijingDate, beijingTime, telemetryTime } from "./beijing-time";
 import { routeTitles, type Vehicle } from "./data";
 import type { ReportShareDraft } from "./DirectMessages";
 import type { AiReportInsights } from "@/server/ai/report-analyzer";
@@ -30,6 +30,7 @@ import { buildReportEvidence, evidenceMarkdown, VCU_DATA_QUALITY_TITLE, type Vcu
 import { ReportEvidenceView } from "./ReportEvidenceView";
 import { ReportChartCard } from "./ReportChartCard";
 import { paintReportChart, reportCharts, REPORT_CHART_COLOR } from "./report-charts";
+import { FREEZE_HALF_WINDOW, freezeGeometry, freezeSamples } from "./report-time-series";
 import { VehicleFolderPicker } from "./VehicleFolderPicker";
 import { SubsystemSignalPanel } from "./SubsystemSignalPanel";
 import {
@@ -171,8 +172,8 @@ export interface FreezeFrameMicroChart {
   faultTime: string;
   eventId?: string;
   faultLabel: string;
-  triggerIndex: number;
-  points: { label: string; speed: number; soc: number | null }[];
+  triggerTime: number;
+  points: ReturnType<typeof freezeSamples>;
 }
 
 interface Props {
@@ -182,6 +183,7 @@ interface Props {
   initialFrom?: string;
   initialTo?: string;
   initialReport?: VehicleProfileReport | null;
+  initialTemplate?: ReportTemplateKind;
   onClose: () => void;
   onShare?: (draft: ReportShareDraft) => void;
   notify?: (message: string) => void;
@@ -348,7 +350,9 @@ function exportReportPng(
     ctx.fillText(`子系统信号范围${coverage}`, 64, nextY + 30);
     ctx.font = "14px 'Microsoft YaHei', sans-serif";
     signals.forEach((signal, index) => {
-      ctx.fillText(`${signal.field} · ${signal.min} 至 ${signal.max} ${signal.unit || ""} · 起止变化 ${signal.delta}`, 64, nextY + 56 + index * 28, 992);
+      const change = signal.representativeVehicle
+        ? ` · ${signal.representativeVehicle} 首尾差 ${signal.delta}，累计波动 ${signal.motion?.variation ?? "—"}` : "";
+      ctx.fillText(`${signal.field} · ${signal.min} 至 ${signal.max} ${signal.unit || ""}${change}`, 64, nextY + 56 + index * 28, 992);
     });
     nextY += signalRowHeight;
   }
@@ -373,7 +377,7 @@ function exportReportPng(
       }
     }
 
-    if (freezeMicro && freezeMicro.points.length > 1) {
+    if (freezeMicro) {
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.roundRect(572, nextY, 504, 236, 12);
@@ -382,19 +386,24 @@ function exportReportPng(
       ctx.fillStyle = "#17202a";
       ctx.font = "bold 16px 'Microsoft YaHei', sans-serif";
       ctx.fillText(`故障冻结帧微图：${freezeMicro.plateNo} (${freezeMicro.faultLabel})`, 592, nextY + 34);
-      const pts = freezeMicro.points;
-      const maxS = Math.max(20, ...pts.map(pt => pt.speed));
-      ctx.strokeStyle = "#176a56";
       ctx.lineWidth = 2;
+      const geometry = freezeGeometry(freezeMicro.points, freezeMicro.triggerTime);
+      for (const [runs, color] of [[geometry.speed, "#176a56"], [geometry.soc, "#754bb1"]] as const) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        for (const run of runs) {
       ctx.beginPath();
-      pts.forEach((pt, idx) => {
-        const x = 600 + (idx / (pts.length - 1)) * 448;
-        const y = nextY + 196 - (pt.speed / maxS) * 120;
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+          run.forEach(({ x, y }, index) => {
+            const px = 600 + x * 448;
+            const py = nextY + 196 - y * 120;
+            if (run.length === 1) ctx.arc(px, py, 2, 0, Math.PI * 2);
+            else if (index === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
       });
-      ctx.stroke();
-      const tx = 600 + (freezeMicro.triggerIndex / Math.max(1, pts.length - 1)) * 448;
+          if (run.length === 1) ctx.fill(); else ctx.stroke();
+        }
+      }
+      const tx = 824;
       ctx.strokeStyle = "#dc2626";
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
@@ -402,6 +411,10 @@ function exportReportPng(
       ctx.lineTo(tx, nextY + 204);
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.fillStyle = "#465d70";
+      ctx.font = "12px 'Microsoft YaHei', sans-serif";
+      ctx.fillText("触发前 10 分钟", 600, nextY + 221);
+      ctx.fillText("触发后 10 分钟", 958, nextY + 221);
     }
     nextY += extraRowHeight;
   }
@@ -440,6 +453,7 @@ export function VehicleVisualReportModal({
   initialFrom,
   initialTo,
   initialReport,
+  initialTemplate,
   onClose,
   onShare,
   notify,
@@ -454,7 +468,7 @@ export function VehicleVisualReportModal({
   );
   const [subsystem, setSubsystem] = useState(initialReport?.subsystemAnalysis?.system || "vehicleControlUnit");
   const [signalField, setSignalField] = useState(initialReport?.subsystemAnalysis?.focusedSignal?.field || "");
-  const [reportTemplate, setReportTemplate] = useState<ReportTemplateKind>(initialReport?.reportTemplate || "comprehensive");
+  const [reportTemplate, setReportTemplate] = useState<ReportTemplateKind>(initialReport?.reportTemplate || initialTemplate || "comprehensive");
   const manualReportRequest = useRef<AbortController | null>(null);
   const [minFaultLevel, setMinFaultLevel] = useState<string>("3");
   const [minFaultDurationSec, setMinFaultDurationSec] = useState<string>("10");
@@ -606,12 +620,10 @@ export function VehicleVisualReportModal({
 
       const topEvt = rep.recentEvents?.[0];
       const topFaultVid = String(topEvt?.vehicleId || "");
-      const rawTime = String(topEvt?.报警开始时间 || topEvt?.开始时间 || topEvt?.occurredAt || "").replace(" ", "T");
-      const targetTs = Date.parse(rawTime && !/(?:Z|[+-]\d{2}:\d{2})$/i.test(rawTime) ? rawTime + "+08:00" : rawTime);
+      const targetTs = telemetryTime(topEvt?.报警开始时间 || topEvt?.开始时间 || topEvt?.occurredAt);
       const topFaultTime = Number.isFinite(targetTs) ? beijingTime(targetTs) : "";
       const faultLabel = String(topEvt?.原始故障码 || topEvt?.故障码 || topEvt?.报警类型 || "报警");
       const eventId = typeof topEvt?._id === "string" ? topEvt._id : undefined;
-      const halfWindow = 10 * 60_000;
 
       const [prevRes, fleetRes, pbRes] = await Promise.allSettled([
         api<VehicleProfileReport>("/gbos2/reports/vehicle-profile/query", "POST", { page: 1, pageSize: 5, filters: scopeFilters }, signal),
@@ -627,10 +639,11 @@ export function VehicleVisualReportModal({
           ? api<{ points?: Record<string, unknown>[] }>(
               "/gbos2/telemetry/playback",
               "POST",
-              { page: 1, pageSize: 120, filters: {
+              // 回放接口对指定时间窗返回完整 points，pageSize 不分页该集合。
+              { page: 1, pageSize: 200, filters: {
                 vehicleId: topFaultVid,
-                from: new Date(targetTs - halfWindow).toISOString(),
-                to: new Date(targetTs + halfWindow).toISOString(),
+                from: new Date(targetTs - FREEZE_HALF_WINDOW).toISOString(),
+                to: new Date(targetTs + FREEZE_HALF_WINDOW + 1).toISOString(),
               } },
               signal,
             )
@@ -665,23 +678,8 @@ export function VehicleVisualReportModal({
         setComparison(null);
       }
 
-      if (pbRes.status === "fulfilled" && pbRes.value?.points?.length) {
-        const rawPts = pbRes.value.points;
-        let centerIdx = Math.floor(rawPts.length / 2);
-        if (Number.isFinite(targetTs)) {
-          let bestDiff = Infinity;
-          rawPts.forEach((pt, idx) => {
-            const ts = new Date(String(pt.recordedAt || pt.gpsTime || pt.时间 || "").replace(" ", "T")).getTime();
-            const diff = Number.isFinite(ts) ? Math.abs(ts - targetTs) : Infinity;
-            if (diff < bestDiff) {
-              bestDiff = diff;
-              centerIdx = idx;
-            }
-          });
-        }
-        const start = Math.max(0, centerIdx - 15);
-        const slice = rawPts.slice(start, start + 32);
-        const relTrigger = Math.max(0, Math.min(slice.length - 1, centerIdx - start));
+      const freezePoints = pbRes.status === "fulfilled" ? freezeSamples(pbRes.value?.points ?? [], targetTs) : [];
+      if (freezePoints.some(point => point.speed !== null || point.soc !== null)) {
         const plate =
           vehicles.find(v => v.id === topFaultVid)?.name ||
           rep.vehicleRanking?.find(v => v.vehicleId === topFaultVid)?.plateNo ||
@@ -692,12 +690,8 @@ export function VehicleVisualReportModal({
           faultTime: topFaultTime,
           eventId,
           faultLabel,
-          triggerIndex: relTrigger,
-          points: slice.map(pt => ({
-            label: beijingTime(String(pt.recordedAt || pt.gpsTime || "")).slice(11, 16) || "—",
-            speed: Number(pt.speed ?? pt.车速 ?? 0),
-            soc: pt.soc != null ? Number(pt.soc) : pt.剩余电量 != null ? Number(pt.剩余电量) : null,
-          })),
+          triggerTime: targetTs,
+          points: freezePoints,
         });
       } else {
         setFreezeMicro(null);
@@ -719,6 +713,9 @@ export function VehicleVisualReportModal({
       if (!backend) {
         throw new Error("当前未连接业务后端，请登录后使用数据库报告聚合功能");
       }
+      const duration = Date.parse(targetTo) - Date.parse(targetFrom);
+      if (!Number.isFinite(duration) || duration < 0) throw new Error("请选择有效且顺序正确的起止日期。");
+      if (duration >= 31 * 86_400_000) throw new Error("图文报告单次最多查询 31 天，请缩小日期范围。");
       const tpl = options?.template ?? reportTemplate;
       const lvl = options?.faultLevel ?? (tpl === "fault_vcu" ? minFaultLevel : "0");
       const dur = options?.faultDur ?? (tpl === "fault_vcu" ? minFaultDurationSec : "0");
@@ -1018,9 +1015,35 @@ export function VehicleVisualReportModal({
     if (report?.subsystemAnalysis?.rawRows?.length) {
       const updated = analyzeSubsystemRows(report.subsystemAnalysis.rawRows, subsystem, nextField);
       setReport(prev => (prev ? { ...prev, subsystemAnalysis: updated } : prev));
-    } else {
-      void generate({ signalField: nextField });
+      return;
     }
+    if (nextField && effectiveSubsystemAnalysis) {
+      const numMatch = effectiveSubsystemAnalysis.numericSignals.find(s => s.field === nextField && s.series?.length);
+      const cumMatch = effectiveSubsystemAnalysis.cumulativeSignals?.find(s => s.field === nextField && s.series?.length);
+      const preloaded = numMatch || cumMatch;
+      if (preloaded?.series?.length) {
+        const def = getSignalDefinition(nextField);
+        setReport(prev => {
+          if (!prev?.subsystemAnalysis) return prev;
+          return {
+            ...prev,
+            subsystemAnalysis: {
+              ...prev.subsystemAnalysis,
+              focusedSignal: {
+                field: nextField,
+                kind: numMatch ? "numeric" : "cumulative",
+                semanticType: def.semanticType,
+                definition: def,
+                points: preloaded.series || [],
+                stats: preloaded,
+              },
+            },
+          };
+        });
+        return;
+      }
+    }
+      void generate({ signalField: nextField });
   }
 
   function selectReportTemplate(template: ReportTemplateKind) {
@@ -1092,7 +1115,8 @@ export function VehicleVisualReportModal({
             .slice(0, 8)
             .map(
               s =>
-                `- **连续变化 ${s.field}${s.unit ? ` (${s.unit})` : ""}**：起 ${s.first} → 止 ${s.last}（Δ ${s.delta >= 0 ? "+" : ""}${s.delta}，区间 ${s.min}~${s.max}）`,
+                `- **连续变化 ${s.field}${s.unit ? ` (${s.unit})` : ""}**：区间 ${s.min}~${s.max}` +
+                (s.representativeVehicle ? `，${s.representativeVehicle} 起 ${s.first} → 止 ${s.last}，首尾差 ${s.delta}，累计波动 ${s.motion?.variation ?? "—"}` : ""),
             ),
           ...(effectiveSubsystemAnalysis.cumulativeSignals || [])
             .slice(0, 4)
@@ -1556,7 +1580,7 @@ export function VehicleVisualReportModal({
               )}
 
               {/* 环比上周期 & 故障前后冻结帧多轴微图 */}
-              {(comparison || (freezeMicro && freezeMicro.points.length > 1)) && (
+              {(comparison || freezeMicro) && (
                 <section className="ai-report-charts">
                   {comparison && (
                     <div className="ai-chart-card">
@@ -1591,7 +1615,7 @@ export function VehicleVisualReportModal({
                     </div>
                   )}
 
-                  {freezeMicro && freezeMicro.points.length > 1 && (
+                  {freezeMicro && (
                     <div className="ai-chart-card">
                       <div className="ai-micro-head">
                         <h4>
@@ -1614,25 +1638,27 @@ export function VehicleVisualReportModal({
                           </button>
                         )}
                       </div>
-                      <svg className="ai-speed-svg ai-report-mini-plot" viewBox="0 0 480 120" preserveAspectRatio="none">
-                        <line x1="20" y1="100" x2="465" y2="100" stroke={REPORT_CHART_COLOR.grid} strokeWidth="1" />
+                      <svg className="ai-speed-svg ai-report-mini-plot" viewBox="0 0 480 150" role="img" aria-label="故障触发前后各十分钟车速与 SOC">
+                        <line x1="40" y1="112" x2="440" y2="112" stroke={REPORT_CHART_COLOR.grid} strokeWidth="1" />
                         {(() => {
-                          const maxSp = Math.max(20, ...freezeMicro.points.map(pt => pt.speed));
-                          const ptsSpeed = freezeMicro.points
-                            .map((pt, i) => `${24 + (i / Math.max(1, freezeMicro.points.length - 1)) * 435},${98 - (pt.speed / maxSp) * 82}`)
-                            .join(" ");
-                          const socPts = freezeMicro.points.some(p => p.soc != null)
-                            ? freezeMicro.points
-                                .map((pt, i) => `${24 + (i / Math.max(1, freezeMicro.points.length - 1)) * 435},${98 - ((pt.soc ?? 0) / 100) * 82}`)
-                                .join(" ")
-                            : "";
-                          const tx = 24 + (freezeMicro.triggerIndex / Math.max(1, freezeMicro.points.length - 1)) * 435;
+                          const graph = freezeGeometry(freezeMicro.points, freezeMicro.triggerTime);
+                          const x = (fraction: number) => 40 + fraction * 400;
+                          const y = (fraction: number) => 112 - fraction * 82;
                           return (
                             <>
-                              <polyline fill="none" stroke={REPORT_CHART_COLOR.teal} strokeWidth="2.2" points={ptsSpeed} />
-                              {socPts && <polyline fill="none" stroke={REPORT_CHART_COLOR.violet} strokeWidth="1.8" strokeDasharray="4 3" points={socPts} />}
-                              <line x1={tx} y1="12" x2={tx} y2="102" stroke={REPORT_CHART_COLOR.coral} strokeWidth="1.8" strokeDasharray="3 3" />
-                              <text x={Math.min(410, Math.max(24, tx + 4))} y="20" fontSize="9.5" fill={REPORT_CHART_COLOR.coral}>触发时刻</text>
+                              {(["speed", "soc"] as const).map((series, i) => {
+                                const color = i === 0 ? REPORT_CHART_COLOR.teal : REPORT_CHART_COLOR.violet;
+                                return <g key={series}>{graph[series].map((run, j) => run.length === 1
+                                  ? <circle key={j} cx={x(run[0].x)} cy={y(run[0].y)} r="2" fill={color} />
+                                  : <polyline key={j} fill="none" stroke={color} strokeWidth="1.6" strokeDasharray={i ? "4 3" : undefined}
+                                      points={run.map(point => `${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(" ")} />)}</g>;
+                              })}
+                              <line x1={x(0.5)} y1="26" x2={x(0.5)} y2="114" stroke={REPORT_CHART_COLOR.coral} strokeWidth="1.8" strokeDasharray="3 3" />
+                              <text x={x(0.5)} y="18" textAnchor="middle" fontSize="10" fill={REPORT_CHART_COLOR.coral}>触发时刻</text>
+                              <text x="5" y="34" fontSize="10" fill={REPORT_CHART_COLOR.teal}>{graph.speedMax}</text>
+                              <text x="462" y="34" fontSize="10" fill={REPORT_CHART_COLOR.violet}>100</text>
+                              <text x="40" y="134" fontSize="10" fill={REPORT_CHART_COLOR.muted}>−10 min</text>
+                              <text x="440" y="134" fontSize="10" textAnchor="end" fill={REPORT_CHART_COLOR.muted}>+10 min</text>
                             </>
                           );
                         })()}
@@ -1641,6 +1667,7 @@ export function VehicleVisualReportModal({
                         <span><i style={{ background: REPORT_CHART_COLOR.teal }} />车速(km/h)</span>
                         <span><i style={{ background: REPORT_CHART_COLOR.violet }} />SOC(%)</span>
                         <span><i style={{ background: "#dc2626" }} />故障时间 ({freezeMicro.faultTime.slice(5, 19)})</span>
+                        <span>{freezeMicro.points.length} 条实测记录 · 断线表示缺数据</span>
                       </div>
                     </div>
                   )}
