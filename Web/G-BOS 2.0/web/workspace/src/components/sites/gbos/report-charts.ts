@@ -32,11 +32,11 @@ export interface ReportChart {
 const DAYS_MS = 86_400_000;
 
 /** 日轴保留空缺日期，连续曲线只连接实际相邻的观测点。 */
-function calendarLabels(from: string, to: string, includeForecast = false) {
+export function calendarLabels(from: string, to: string, includeForecast = false) {
   const start = Date.parse(from);
   const end = Date.parse(to);
   const count = Math.round((end - start) / DAYS_MS) + 1;
-  return Array.from({ length: count > 0 && count <= 31 ? count + (includeForecast ? 7 : 0) : 0 },
+  return Array.from({ length: count > 0 ? count + (includeForecast ? 7 : 0) : 0 },
     (_, index) => new Date(start + index * DAYS_MS).toISOString().slice(0, 10));
 }
 
@@ -77,10 +77,10 @@ export function reportCharts(report: VehicleProfileReport) {
       ],
     },
     dailyAlarms: {
-      title: "每日报警与故障", unit: "条", kind: "bar", labels: alarms.size ? dayLabels : [],
+      title: "每日报警与故障", unit: "条", kind: "bar", labels: dayLabels,
       series: [
-        { name: "报警", color: C.coral, values: dayLabels.map(day => alarms.get(day)?.alarms ?? 0) },
-        { name: "故障", color: C.violet, values: dayLabels.map(day => alarms.get(day)?.faults ?? 0) },
+        { name: "报警", color: C.coral, values: dayLabels.map(day => alarms.get(day)?.alarms ?? null) },
+        { name: "故障", color: C.violet, values: dayLabels.map(day => alarms.get(day)?.faults ?? null) },
       ],
     },
     hourlySamples: {
@@ -151,6 +151,30 @@ function paintText(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
   else ctx.fillText(text, x, y, maxWidth);
 }
 
+export function chartDomain(values: number[], kind: ReportChart["kind"], totals: number[] = []) {
+  const line = kind === "line";
+  const min = Math.min(...values, ...(line ? [] : [0]));
+  const max = Math.max(...values, ...totals, ...(line ? [] : [0]));
+  const target = Math.max((max - min) / 3, max === min && line ? Math.abs(max) / 20 : 0,
+    values.every(Number.isInteger) ? 1 : 0.01);
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const step = ([1, 2, 2.5, 5, 10].find(n => n * magnitude >= target) ?? 10) * magnitude;
+  const lower = line && min === max ? min - step : min;
+  const floor = Math.max(min >= 0 ? 0 : -Infinity, Math.floor(lower / step) * step);
+  const ceiling = Math.max(Math.ceil(max / step) * step, floor + 3 * step);
+  return { floor, ceiling, step };
+}
+
+export function previousPointDelta(values: (number | null)[], index: number) {
+  const value = values[index];
+  if (value == null || !Number.isFinite(value)) return null;
+  for (let previous = index - 1; previous >= 0; previous--) {
+    const prior = values[previous];
+    if (prior != null && Number.isFinite(prior)) return { delta: value - prior, index: previous };
+  }
+  return null;
+}
+
 /** 网页与导出共用刻度、线型、颜色和数值语义。 */
 export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportChart, x: number, y: number, w: number, h: number, active = -1, zoom = 1, theme: "light" | "dark" = "dark") {
   const C = theme === "light"
@@ -192,15 +216,9 @@ export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportCha
     ctx.restore();
     return;
   }
-  const min = Math.min(0, ...values);
   const totals = chart.kind === "stacked"
     ? chart.labels.map((_, index) => chart.series.reduce((sum, series) => sum + (series.values[index] ?? 0), 0)) : [];
-  const max = Math.max(0, ...values, ...totals);
-  const targetStep = Math.max((max - min) / 3, values.every(Number.isInteger) ? 1 : 0.01);
-  const magnitude = 10 ** Math.floor(Math.log10(targetStep));
-  const step = ([1, 2, 2.5, 5, 10].find(n => n * magnitude >= targetStep) ?? 10) * magnitude;
-  const floor = Math.floor(min / step) * step;
-  const ceiling = Math.max(Math.ceil(max / step) * step, floor + 3 * step);
+  const { floor, ceiling, step } = chartDomain(values, chart.kind, totals);
   const yPos = (value: number) => bottom - (value - floor) / (ceiling - floor) * (bottom - top);
   for (let i = 0; i <= Math.round((ceiling - floor) / step); i++) {
     const value = floor + i * step;
@@ -214,25 +232,44 @@ export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportCha
     paintText(ctx, fmt.format(value), left - 8 * zoom, tick + 4 * zoom, 10 * zoom, C.muted, left - 12 * zoom);
   }
   ctx.textAlign = "center";
-  const labelEvery = Math.ceil(length / Math.max(2, Math.floor((right - left) / (62 * zoom))));
-  chart.labels.forEach((label, index) => {
-    if (index % labelEvery !== 0 && (index !== length - 1 || (index - 1) % labelEvery === 0)) return;
-    const short = /^\d{4}-\d{2}-\d{2}$/.test(label) ? label.slice(5) : label;
-    paintText(ctx, short, center(index), bottom + 18 * zoom, 10 * zoom, C.muted, Math.max(slot, 45 * zoom) * labelEvery - 5 * zoom);
+  ctx.font = `${10 * zoom}px ${FONT}`;
+  let labelEnd = -Infinity;
+  chart.labels.forEach((date, index) => {
+    const label = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.slice(5) : date;
+    const half = ctx.measureText(label).width / 2;
+    const x = Math.min(w - half - 4 * zoom, Math.max(half + 4 * zoom, center(index)));
+    if (x - half < labelEnd + 10 * zoom) return;
+    paintText(ctx, label, x, bottom + 18 * zoom, 10 * zoom, C.muted);
+    labelEnd = x + half;
   });
   if (active >= 0 && active < length) {
     ctx.fillStyle = "#ffffff0e";
     ctx.fillRect(left + active * slot, top, slot, bottom - top);
   }
   const stackedBase = Array<number>(length).fill(0);
+  const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value);
+  const missing = chart.labels.map((_, i) => chart.series.every(series => !finite(series.values[i])));
+  for (const [i, isMissing] of missing.entries()) {
+    if (!isMissing) continue;
+    ctx.fillStyle = theme === "dark" ? "#aaa4b72c" : "#64748b28";
+    ctx.fillRect(left + i * slot, top, slot, bottom - top);
+  }
   for (const [seriesIndex, series] of chart.series.entries()) {
     const valid = (value: number | null): value is number => value != null && Number.isFinite(value);
     if (chart.kind === "bar" || chart.kind === "stacked") {
       const stacked = chart.kind === "stacked";
       const width = Math.min(56 * zoom, slot * 0.68 / (stacked ? 1 : chart.series.length));
       for (const [index, value] of series.values.entries()) {
-        if (!valid(value) || value === 0) continue;
-        const leftBar = stacked ? center(index) - width / 2 : center(index) + (seriesIndex - chart.series.length / 2) * width;
+        if (!valid(value)) continue;
+        const barWidth = width * 0.84;
+        const leftBar = center(index) + (stacked ? 0 : (seriesIndex - (chart.series.length - 1) / 2) * width) - barWidth / 2;
+        if (value === 0) {
+          if (!stacked || chart.series.every(series => !series.values[index])) {
+            ctx.fillStyle = series.color;
+            ctx.fillRect(leftBar, yPos(0) - zoom, barWidth, 2 * zoom);
+          }
+          continue;
+        }
         const base = stacked ? stackedBase[index] : 0;
         const height = Math.abs(yPos(base) - yPos(base + value));
         const barTop = Math.min(yPos(base), yPos(base + value));
@@ -243,7 +280,7 @@ export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportCha
         fill.addColorStop(1, `${series.color}82`);
         ctx.fillStyle = fill;
         ctx.beginPath();
-        ctx.roundRect(leftBar, barTop, width * 0.84, height, [radius, radius, 0, 0]);
+        ctx.roundRect(leftBar, barTop, barWidth, height, [radius, radius, 0, 0]);
         ctx.fill();
       }
       continue;
@@ -278,6 +315,21 @@ export function paintReportChart(ctx: CanvasRenderingContext2D, chart: ReportCha
       ctx.beginPath();
       ctx.arc(center(index), yPos(value), (index === active ? 4.5 : 2.4) * zoom, 0, 2 * Math.PI);
       ctx.fill();
+    }
+  }
+  if (chart.kind === "line" && chart.series.length && chart.series.filter(series => !series.dashed).length === 1) {
+    const series = chart.series.find(series => !series.dashed)!;
+    const indexes = series.values.flatMap((value, i) => finite(value) ? [i] : []);
+    if (indexes.length > 1) {
+      const extremum = (compare: (next: number, current: number) => boolean) => indexes.reduce((best, i) =>
+        compare(series.values[i]!, series.values[best]!) ? i : best);
+      const low = extremum((a, b) => a < b), high = extremum((a, b) => a > b);
+      for (const i of new Set([low, high])) {
+        const value = series.values[i]!;
+        const labelY = yPos(value) < top + 18 * zoom ? yPos(value) + 15 * zoom : yPos(value) - 8 * zoom;
+        ctx.textAlign = "center";
+        paintText(ctx, fmt.format(value), center(i), labelY, 10 * zoom, C.text);
+      }
     }
   }
   ctx.restore();

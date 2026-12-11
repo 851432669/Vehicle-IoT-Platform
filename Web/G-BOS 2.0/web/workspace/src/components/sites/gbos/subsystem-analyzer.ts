@@ -1,5 +1,6 @@
 import signalSchemas from "@/server/simulation/signals.json";
 import rawSignalDictionary from "./signal-dictionary.json";
+import { telemetryTime } from "./beijing-time";
 
 export type SemanticType =
   | "fault_code"
@@ -53,6 +54,9 @@ export interface NumericSignalStat {
   distinctCount?: number;
   transitions?: number;
   topValues?: StateValueEntry[];
+  series?: SignalTimelinePoint[];
+  representativeVehicle?: string;
+  motion?: ReturnType<typeof describeSignalMotion>;
 }
 
 export interface StateValueEntry {
@@ -102,6 +106,7 @@ export interface CumulativeSignalStat {
   increment: number;
   min: number;
   max: number;
+  series?: SignalTimelinePoint[];
 }
 
 export interface SignalTimelinePoint {
@@ -378,15 +383,46 @@ function buildFaultStatFromSamples(
   };
 }
 
+/** 单车内比较真实相邻时刻。长缺口和同秒重复值不用于推断变化率。 */
+export function describeSignalMotion(points: { ts: number; value: number }[]) {
+  const ordered = [...new Map(points.filter(p => Number.isFinite(p.ts) && Number.isFinite(p.value)).map(p => [p.ts, p])).values()]
+    .sort((a, b) => a.ts - b.ts);
+  const intervals = ordered.slice(1).map((p, i) => p.ts - ordered[i].ts).sort((a, b) => a - b);
+  const median = intervals[Math.floor((intervals.length - 1) / 2)] ?? 0;
+  const threshold = Math.min(20 * 60_000, Math.max(2_000, 4 * median));
+  let up = 0, down = 0, compared = 0, variation = 0, rate: number | null = null;
+  let largestStep: { delta: number; at: number } | null = null;
+  for (let i = 1; i < ordered.length; i++) {
+    const previous = ordered[i - 1], current = ordered[i];
+    const elapsed = current.ts - previous.ts;
+    if (elapsed > threshold) continue;
+    const delta = current.value - previous.value;
+    compared++;
+    up += Number(delta > 0);
+    down += Number(delta < 0);
+    variation += Math.abs(delta);
+    rate = Math.max(rate ?? 0, Math.abs(delta) * 60_000 / elapsed);
+    if (delta !== 0 && (!largestStep || Math.abs(delta) > Math.abs(largestStep.delta))) {
+      largestStep = { delta: Number(delta.toFixed(2)), at: current.ts };
+    }
+  }
+  return {
+    variation: compared ? Number(variation.toFixed(2)) : null,
+    ratePerMinute: rate === null ? null : Number(rate.toFixed(2)),
+    trend: !compared ? "观测不足" : up && down ? "有升有降" : up ? "单调上升" : down ? "单调下降" : "平稳",
+    largestStep,
+  };
+}
+
 /** 在前端对子系统采样行做语义感知聚合：连续量算变化趋势、故障码查 n8n 词典、枚举查协议定义。 */
 export function analyzeSubsystemRows(
   rows: Record<string, unknown>[],
   system: string,
   signalField?: string,
 ): SubsystemAnalysis {
-  const sorted = [...rows].sort((a, b) =>
-    String(a.数据时间 || "").localeCompare(String(b.数据时间 || "")),
-  );
+  const sorted = rows.map(row => ({ row, time: telemetryTime(row.数据时间 ?? row.recordedAt) }))
+    .sort((a, b) => (Number.isFinite(a.time) ? a.time : Infinity) - (Number.isFinite(b.time) ? b.time : Infinity))
+    .map(entry => entry.row);
   const availableFields = new Set<string>();
   const continuousSamples = new Map<string, SignalTimelinePoint[]>();
   const cumulativeSamples = new Map<string, SignalTimelinePoint[]>();
@@ -395,7 +431,7 @@ export function analyzeSubsystemRows(
   let filteredTransientCount = 0;
 
   for (const row of sorted) {
-    const time = String(row.数据时间 || "");
+    const time = String(row.数据时间 ?? row.recordedAt ?? "");
     const vehicleId = String(row.vehicleId || "");
     const plateNo = String(row.车牌号 || vehicleId);
     for (const [key, val] of Object.entries(row)) {
@@ -448,8 +484,19 @@ export function analyzeSubsystemRows(
   for (const [field, pts] of continuousSamples.entries()) {
     if (!pts.length) continue;
     const def = getSignalDefinition(field);
-    const first = Number(pts[0].value);
-    const last = Number(pts[pts.length - 1].value);
+    const seriesByVehicle = new Map<string, { plateNo: string; pts: { ts: number; value: number }[] }>();
+    for (const pt of pts) {
+      const ts = telemetryTime(pt.time);
+      if (!Number.isFinite(ts)) continue;
+      const vehicle = pt.vehicleId || pt.plateNo;
+      if (!vehicle) continue;
+      const entry = seriesByVehicle.get(vehicle) ?? { plateNo: pt.plateNo || vehicle, pts: [] };
+      entry.pts.push({ ts, value: Number(pt.value) });
+      seriesByVehicle.set(vehicle, entry);
+    }
+    const representative = [...seriesByVehicle.values()].sort((a, b) => b.pts.length - a.pts.length)[0];
+    const first = representative?.pts[0].value ?? Number(pts[0].value);
+    const last = representative?.pts.at(-1)?.value ?? first;
     let min = Infinity,
       max = -Infinity,
       sum = 0;
@@ -473,6 +520,8 @@ export function analyzeSubsystemRows(
       max: Number(max.toFixed(2)),
       avg: Number((sum / pts.length).toFixed(2)),
       range: Number((max - min).toFixed(2)),
+      series: pts,
+      ...(representative ? { representativeVehicle: representative.plateNo, motion: describeSignalMotion(representative.pts) } : {}),
     });
   }
   numericSignals.sort((a, b) => Math.abs(b.range) - Math.abs(a.range));
@@ -500,6 +549,7 @@ export function analyzeSubsystemRows(
       increment: Number((last - first).toFixed(2)),
       min: Number(min.toFixed(2)),
       max: Number(max.toFixed(2)),
+      series: pts,
     });
   }
   cumulativeSignals.sort((a, b) => Math.abs(b.increment) - Math.abs(a.increment));
@@ -675,6 +725,7 @@ export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): Su
         increment: sig.delta,
         min: sig.min,
         max: sig.max,
+        series: sig.series,
       });
     } else if (def.semanticType === "definition_state") {
       states.push({
@@ -700,6 +751,7 @@ export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): Su
         protocolRange: def.range,
         description: def.description,
         range: typeof sig.range === "number" ? sig.range : Number((Number(sig.max) - Number(sig.min)).toFixed(2)),
+        series: sig.series,
       });
     }
   }
@@ -753,12 +805,14 @@ export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): Su
         stats: faultCodes.find(f => f.field === focused?.field),
       };
     } else if (def.semanticType === "cumulative_counter") {
+      const cumMatch = cumulative.find(c => c.field === focused?.field);
       focused = {
         ...focused,
         kind: "cumulative",
         semanticType: "cumulative_counter",
         definition: def,
-        stats: cumulative.find(c => c.field === focused?.field) || focused.stats,
+        points: focused.points?.length ? focused.points : cumMatch?.series || [],
+        stats: cumMatch || focused.stats,
       };
     } else if (def.semanticType === "definition_state") {
       focused = {
@@ -773,12 +827,14 @@ export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): Su
         stats: states.find(s => s.field === focused?.field) || focused.stats,
       };
     } else {
+      const numMatch = continuous.find(n => n.field === focused?.field);
       focused = {
         ...focused,
         kind: "numeric",
         semanticType: "continuous_trend",
         definition: def,
-        stats: continuous.find(n => n.field === focused?.field) || focused.stats,
+        points: focused.points?.length ? focused.points : numMatch?.series || [],
+        stats: numMatch || focused.stats,
       };
     }
   }
