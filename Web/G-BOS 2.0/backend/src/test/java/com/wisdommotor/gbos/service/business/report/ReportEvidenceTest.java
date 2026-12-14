@@ -92,6 +92,21 @@ class ReportEvidenceTest {
                 argThat(window -> Set.of(day, through).contains(window.from().atZone(BEIJING).toLocalDate())), any());
     }
 
+    @Test
+    void downsampleEnvelopeSeriesPrioritizesDensestAndHighestRangeVehicles() {
+        var input = new java.util.ArrayList<Map<String, Object>>();
+        Instant base = Instant.parse("2026-12-10T00:00:00Z");
+        for (int i = 0; i < 5; i++) {
+            input.add(Map.of("vehicleId", "sparse", "plateNo", "sparse", "time", base.plusSeconds(i * 60L).toString(), "value", (double) (i * 20)));
+        }
+        for (int i = 0; i < 120; i++) {
+            input.add(Map.of("vehicleId", "dense", "plateNo", "dense", "time", base.plusSeconds(i * 10L).toString(), "value", (double) (i % 90)));
+        }
+        var out = ReportDeepDiveHelper.downsampleEnvelopeSeries(input, 1, 200);
+        assertEquals(120, out.size());
+        assertTrue(out.stream().allMatch(pt -> "dense".equals(pt.get("vehicleId"))));
+    }
+
     private static Map<String, Object> sample(long sec, int current) {
         return Map.of("_epochSec", sec, "S0101010048", 30, "S0101010034", 500, "S0101010031", current);
     }

@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -198,34 +199,110 @@ public class OriginalHistoryService {
         return delivered;
     }
 
-    /** Sample the decoded archive at the same bounded intervals used by the native report. */
+    /** Sample the decoded archive across active minutes, prioritizing populated vehicles and capturing intra-minute changes. */
     public List<Map<String, Object>> signalSamples(RequestIdentity who, String system, List<String> vehicles,
                                                     QueryWindow window) {
         if (vehicles.isEmpty()) return List.of();
-        var sampling = SignalSampleWindow.forReport(window, vehicles.size());
-        var selector = new SignalSampleWindow.Selector<Pick>(sampling, pick ->
-                new com.wisdommotor.gbos.domain.business.telemetry.archive.CanSecond.Key(
-                        pick.key().vehicle(), system, pick.key().minute() + pick.second()));
         long from = ceilingSecond(window.from()), to = ceilingSecond(window.to());
         long first = Math.floorDiv(from, 60) * 60, end = Math.floorDiv(to - 1, 60) * 60 + 60;
         var allowed = Set.copyOf(vehicles);
+
+        record MinuteSecond(int ordinal, int second, long absolute) {}
+        record VehicleMinutes(String vehicleId, int totalSeconds, TreeMap<Long, byte[]> byMinute) {}
+
+        // Keep the compact minute index until sampling selects a minute to decode.
+        Map<String, TreeMap<Long, byte[]>> grouped = new LinkedHashMap<>();
+        Map<String, Integer> counts = new HashMap<>();
         for (Minute block : mapper.minuteIndex(who, system, vehicles, first, end)) {
-            if (!allowed.contains(block.key().vehicle())) continue;
-            long previousSlot = Long.MIN_VALUE;
-            Pick earliest = null;
-            // The import index is stored newest first. Keep a candidate per slice and the first endpoint.
-            for (int index = 0; index < block.seconds().length; index++) {
-                int second = Byte.toUnsignedInt(block.seconds()[index]);
-                long absolute = block.key().minute() + second;
-                if (absolute < from || absolute >= to) continue;
-                earliest = new Pick(block.key(), index, second);
-                long slot = sampling.bucketStart(absolute);
-                if (slot != previousSlot) selector.add(earliest);
-                previousSlot = slot;
+            String vid = block.key().vehicle();
+            if (!allowed.contains(vid) || block.seconds() == null) continue;
+            long minute = block.key().minute();
+            int count = 0;
+            for (byte second : block.seconds()) {
+                long absolute = minute + Byte.toUnsignedInt(second);
+                if (absolute >= from && absolute < to) count++;
             }
-            if (earliest != null) selector.add(earliest);
+            if (count == 0) continue;
+            var minutes = grouped.computeIfAbsent(vid, unused -> new TreeMap<>());
+            if (minutes.putIfAbsent(minute, block.seconds()) == null) counts.merge(vid, count, Integer::sum);
         }
-        return readSignals(who, system, selector.samples()).stream()
+        if (grouped.isEmpty()) return List.of();
+
+        List<VehicleMinutes> ranked = grouped.entrySet().stream()
+                .map(e -> new VehicleMinutes(e.getKey(), counts.getOrDefault(e.getKey(), 0), e.getValue()))
+                .sorted(Comparator.comparingInt(VehicleMinutes::totalSeconds).reversed()
+                        .thenComparing(VehicleMinutes::vehicleId))
+                .toList();
+
+        int m = ranked.size();
+        List<Pick> selected = new ArrayList<>();
+        for (int rank = 0; rank < m; rank++) {
+            VehicleMinutes vm = ranked.get(rank);
+            int minuteBudget;
+            int secondsPerMinute;
+            if (m == 1) {
+                minuteBudget = 360;
+                secondsPerMinute = 2;
+            } else if (m <= 8) {
+                minuteBudget = Math.max(20, Math.min(120, 480 / m));
+                secondsPerMinute = 2;
+            } else if (rank < 3) {
+                minuteBudget = 100;
+                secondsPerMinute = 2;
+            } else if (rank < 6) {
+                minuteBudget = 50;
+                secondsPerMinute = 2;
+            } else {
+                minuteBudget = Math.max(2, Math.min(8, 120 / Math.max(1, m - 6)));
+                secondsPerMinute = 1;
+            }
+
+            List<Map.Entry<Long, byte[]>> mins = new ArrayList<>(vm.byMinute().entrySet());
+            List<Map.Entry<Long, byte[]>> chosenMins;
+            if (mins.size() <= minuteBudget) {
+                chosenMins = mins;
+            } else {
+                chosenMins = new ArrayList<>(minuteBudget);
+                Set<Integer> seenIdx = new HashSet<>();
+                for (int i = 0; i < minuteBudget; i++) {
+                    int idx = (int) Math.round(i * (mins.size() - 1.0) / (minuteBudget - 1.0));
+                    if (seenIdx.add(idx)) chosenMins.add(mins.get(idx));
+                }
+            }
+
+            for (var entry : chosenMins) {
+                int effectiveSecsPerMin = m == 1
+                        ? Math.min(60, Math.max(secondsPerMinute, 720 / Math.max(1, chosenMins.size())))
+                        : secondsPerMinute;
+                Key key = new Key(vm.vehicleId(), entry.getKey());
+                List<MinuteSecond> secs = new ArrayList<>();
+                byte[] offsets = entry.getValue();
+                for (int index = 0; index < offsets.length; index++) {
+                    int second = Byte.toUnsignedInt(offsets[index]);
+                    long absolute = entry.getKey() + second;
+                    if (absolute >= from && absolute < to) secs.add(new MinuteSecond(index, second, absolute));
+                }
+                secs.sort(Comparator.comparingLong(MinuteSecond::absolute));
+                if (secs.size() <= effectiveSecsPerMin) {
+                    for (MinuteSecond ms : secs) selected.add(new Pick(key, ms.ordinal(), ms.second()));
+                } else if (effectiveSecsPerMin <= 1) {
+                    MinuteSecond ms = secs.getLast();
+                    selected.add(new Pick(key, ms.ordinal(), ms.second()));
+                } else {
+                    Set<Integer> seenIdx = new HashSet<>();
+                    for (int i = 0; i < effectiveSecsPerMin; i++) {
+                        int idx = (int) Math.round(i * (secs.size() - 1.0) / (effectiveSecsPerMin - 1.0));
+                        if (seenIdx.add(idx)) {
+                            MinuteSecond ms = secs.get(idx);
+                            selected.add(new Pick(key, ms.ordinal(), ms.second()));
+                        }
+                    }
+                }
+            }
+        }
+        selected.sort(Comparator.comparingLong((Pick p) -> p.key().minute() + p.second())
+                .thenComparing(p -> p.key().vehicle()));
+        return readSignals(who, system, selected).stream()
                 .map(this::toReportSignalSample)
                 .toList();
     }
