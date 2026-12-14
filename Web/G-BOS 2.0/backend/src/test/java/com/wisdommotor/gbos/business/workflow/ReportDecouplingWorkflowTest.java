@@ -729,6 +729,91 @@ class ReportDecouplingWorkflowTest {
         assertEquals("测试车队", assets.organizationName(a));
     }
 
+    @Test
+    void signalCurvesEnvelopeDailySpeedAndSpikeGuardWorkEndToEnd() throws Exception {
+        String veh = String.valueOf(assets.vehicle(
+                a, null, new RecordChangeBo(0L, Map.of("车牌号", "测试高速车-01", "能源类型", "纯电动")))
+                .get("_id"));
+        var jdbc = new JdbcTemplate(source);
+        jdbc.update(
+                "UPDATE gb2_vehicle_profile SET values_json = ? FORMAT JSON WHERE tenant_id = 'a' AND dept_id = 1 AND vehicle_id = ?",
+                "{\"车牌号\":\"测试高速车-01\",\"能源类型\":\"纯电动\",\"组织名称\":\"测试组织A\",\"原平台车辆ID\":\"77001\"}",
+                veh);
+
+        var zone = java.time.ZoneId.of("Asia/Shanghai");
+        Instant base = Instant.parse("2026-12-10T03:00:00Z"); // 11:00:00 Beijing
+        long minEpoch = Math.floorDiv(base.getEpochSecond(), 60) * 60;
+        // Inject 1 isolated spike at +1s (137 km/h followed by 0 km/h) plus real continuous acceleration 95..101..96 km/h
+        byte[] idx = new byte[] { 1, 2, 10, 11, 12, 13, 14, 15 };
+        var ndjson = String.join("\n",
+                line("测试高速车-01", base.plusSeconds(1), 137.0, 80.0),
+                line("测试高速车-01", base.plusSeconds(2), 0.0, 80.0),
+                line("测试高速车-01", base.plusSeconds(10), 95.0, 79.8),
+                line("测试高速车-01", base.plusSeconds(11), 98.0, 79.7),
+                line("测试高速车-01", base.plusSeconds(12), 101.0, 79.6),
+                line("测试高速车-01", base.plusSeconds(13), 99.0, 79.5),
+                line("测试高速车-01", base.plusSeconds(14), 96.0, 79.4),
+                line("测试高速车-01", base.plusSeconds(15), 94.0, 79.3));
+        jdbc.update("""
+                INSERT INTO gb2_original_signal_minute
+                  (tenant_id,dept_id,vehicle_id,system_name,minute_epoch,second_index,payload,cos_key,payload_sha256)
+                VALUES ('a',1,?,'vehicleControlUnit',?,?,?,?,NULL)
+                """, veh, minEpoch, idx, gzipBytes(ndjson), null);
+
+        // Energy daily report provides fleet-wide moving avg speed 36.5 km/h; alarm-events provides 97.7 km/h on 12-09 (no VCU minutes on 12-09)
+        jdbc.update("""
+                INSERT INTO gb2_original_daily_report(tenant_id,dept_id,report_kind,report_date,source_row,vehicle_id,payload)
+                VALUES ('a',1,'energy','2026-12-09',1,?, ? FORMAT JSON)
+                """, veh, "{\"vehicleNo\":\"测试高速车-01\",\"mileage\":120,\"runTime\":200,\"avgSpeed\":36.5,\"firstSoc\":90,\"lastSoc\":40}");
+        jdbc.update("""
+                INSERT INTO gb2_original_daily_report(tenant_id,dept_id,report_kind,report_date,source_row,vehicle_id,payload)
+                VALUES ('a',1,'source-alarm-events','2026-12-09',1,?, ? FORMAT JSON)
+                """, veh, "{\"车辆\":\"测试高速车-01\",\"报警类型\":\"超速报警(平台)\",\"车速(km/h)\":\"97.7\",\"报警开始时间\":\"2026-12-09 16:44:15\"}");
+
+        var enabledReports = new ReportService(
+                telemetry, telemetryMapper, fleetMapper, assetReadMapper, events, alarmEventMapper,
+                monitoringService, originalHistoryProvider,
+                new MockEnvironment().withProperty("gbos.original-history.enabled", "true"));
+
+        var profile = enabledReports.vehicleProfile(a, new BusinessQueryBo(1, 20, Map.of(
+                "vehicleId", veh,
+                "subsystem", "vehicleControlUnit",
+                "from", "2026-12-09",
+                "to", "2026-12-10")));
+
+        @SuppressWarnings("unchecked")
+        var dailySpeed = (List<Map<String, Object>>) profile.get("dailySpeed");
+        var day09 = dailySpeed.stream().filter(r -> "2026-12-09".equals(r.get("date"))).findFirst().orElseThrow();
+        assertEquals(36.5, ((Number) day09.get("avgSpeed")).doubleValue(), 0.01);
+        assertEquals(97.7, ((Number) day09.get("maxSpeed")).doubleValue(), 0.01);
+
+        var day10 = dailySpeed.stream().filter(r -> "2026-12-10".equals(r.get("date"))).findFirst().orElseThrow();
+        assertEquals(101.0, ((Number) day10.get("maxSpeed")).doubleValue(), 0.01);
+
+        @SuppressWarnings("unchecked")
+        var sub = (Map<String, Object>) profile.get("subsystemAnalysis");
+        @SuppressWarnings("unchecked")
+        var numSignals = (List<Map<String, Object>>) sub.get("numericSignals");
+        var speedSig = numSignals.stream().filter(s -> "车速(km/h)".equals(s.get("field"))).findFirst().orElseThrow();
+        assertEquals(101.0, ((Number) speedSig.get("max")).doubleValue(), 0.01);
+        @SuppressWarnings("unchecked")
+        var speedSeries = (List<Map<String, Object>>) speedSig.get("series");
+        assertTrue(speedSeries.size() >= 7);
+        assertTrue(speedSeries.stream().noneMatch(pt -> ((Number) pt.get("value")).doubleValue() > 110.0));
+        var socSig = numSignals.stream().filter(s -> "电池荷电状态(%)".equals(s.get("field"))).findFirst().orElseThrow();
+        @SuppressWarnings("unchecked")
+        var socSeries = (List<Map<String, Object>>) socSig.get("series");
+        assertEquals(8, socSeries.size());
+        assertEquals(1, ((Number) sub.get("filteredTransientCount")).intValue());
+    }
+
+    private static String line(String plate, Instant at, double speed, double soc) {
+        String bj = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                .withZone(java.time.ZoneId.of("Asia/Shanghai")).format(at);
+        return "{\"carNo\":\"" + plate + "\",\"productCode\":\"P1\",\"dataTime\":\"" + bj
+                + "\",\"S0101010048\":" + speed + ",\"S0101010028\":" + soc + "}";
+    }
+
     private static byte[] gzipBytes(String text) throws Exception {
         var out = new ByteArrayOutputStream();
         try (var gz = new GZIPOutputStream(out)) {

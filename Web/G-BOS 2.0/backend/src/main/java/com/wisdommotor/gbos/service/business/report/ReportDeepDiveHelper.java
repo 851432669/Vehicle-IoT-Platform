@@ -672,6 +672,116 @@ final class ReportDeepDiveHelper {
         return false;
     }
 
+    static boolean isSpeedField(String fieldName) {
+        return fieldName != null && (fieldName.contains("车速")
+                || "S0101010048".equals(fieldName)
+                || "S0201010025".equals(fieldName));
+    }
+
+    /** 过滤单帧孤立毛刺（如上电首帧 137 km/h 紧接 0 km/h）；真实高速序列连续存在不会触发。 */
+    static int filterIsolatedSpikes(List<Map<String, Object>> sortedVehiclePts, String fieldName) {
+        if (!isSpeedField(fieldName) || sortedVehiclePts.size() < 2) return 0;
+        int removed = 0;
+        for (int i = sortedVehiclePts.size() - 1; i >= 0; i--) {
+            double v = asDoubleNum(sortedVehiclePts.get(i).get("value"));
+            if (v <= 110.0) continue;
+            Instant curTs = parsePointInstant(sortedVehiclePts.get(i).get("time"));
+            Double prevVal = i > 0 ? asDoubleNum(sortedVehiclePts.get(i - 1).get("value")) : null;
+            Double nextVal = i + 1 < sortedVehiclePts.size() ? asDoubleNum(sortedVehiclePts.get(i + 1).get("value")) : null;
+            Instant prevTs = i > 0 ? parsePointInstant(sortedVehiclePts.get(i - 1).get("time")) : null;
+            Instant nextTs = i + 1 < sortedVehiclePts.size() ? parsePointInstant(sortedVehiclePts.get(i + 1).get("time")) : null;
+            boolean prevLowOrGap = prevVal == null || prevVal <= 5.0
+                    || (curTs != null && prevTs != null && Duration.between(prevTs, curTs).getSeconds() > 10);
+            boolean nextLowOrGap = nextVal == null || nextVal <= 5.0
+                    || (curTs != null && nextTs != null && Duration.between(curTs, nextTs).getSeconds() > 10);
+            boolean hasImmediateLowNeighbor = (prevVal != null && prevVal <= 5.0) || (nextVal != null && nextVal <= 5.0);
+            if (prevLowOrGap && nextLowOrGap && hasImmediateLowNeighbor) {
+                sortedVehiclePts.remove(i);
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    /** 优先挑选采样充分且有变化的车辆，并用 Min-Max 包络保真降采样（不丢失波峰波谷）。 */
+    static List<Map<String, Object>> downsampleEnvelopeSeries(
+            List<Map<String, Object>> rawPoints, int maxVehicles, int maxPointsPerVehicle) {
+        if (rawPoints == null || rawPoints.isEmpty()) return List.of();
+        Map<String, List<Map<String, Object>>> byVehicle = new LinkedHashMap<>();
+        for (var pt : rawPoints) {
+            String vid = String.valueOf(pt.getOrDefault("vehicleId", ""));
+            byVehicle.computeIfAbsent(vid, unused -> new ArrayList<>()).add(pt);
+        }
+        record RankedVehicle(String vid, List<Map<String, Object>> pts, int multiPoint, int count, double range) {}
+        var ranked = new ArrayList<RankedVehicle>(byVehicle.size());
+        for (var entry : byVehicle.entrySet()) {
+            var pts = entry.getValue();
+            double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
+            for (var pt : pts) {
+                double v = asDoubleNum(pt.get("value"));
+                if (v < min) min = v;
+                if (v > max) max = v;
+            }
+            ranked.add(new RankedVehicle(entry.getKey(), pts, pts.size() > 1 ? 1 : 0, pts.size(), max - min));
+        }
+        ranked.sort(Comparator.comparingInt(RankedVehicle::multiPoint).reversed()
+                .thenComparing(RankedVehicle::count, Comparator.reverseOrder())
+                .thenComparing(RankedVehicle::range, Comparator.reverseOrder())
+                .thenComparing(RankedVehicle::vid));
+
+        List<Map<String, Object>> out = new ArrayList<>();
+        int vLimit = Math.min(maxVehicles, ranked.size());
+        int targetPerVehicle = Math.max(4, maxPointsPerVehicle);
+        for (int vi = 0; vi < vLimit; vi++) {
+            var pts = ranked.get(vi).pts();
+            if (pts.size() <= targetPerVehicle) {
+                out.addAll(pts);
+                continue;
+            }
+            int buckets = Math.max(2, targetPerVehicle / 2);
+            double step = (double) pts.size() / buckets;
+            int lastAdded = -1;
+            for (int b = 0; b < buckets; b++) {
+                int start = (int) Math.floor(b * step);
+                int end = Math.min(pts.size(), (int) Math.floor((b + 1) * step));
+                if (start >= end) continue;
+                int minIdx = start, maxIdx = start;
+                double minV = asDoubleNum(pts.get(start).get("value"));
+                double maxV = minV;
+                for (int k = start + 1; k < end; k++) {
+                    double val = asDoubleNum(pts.get(k).get("value"));
+                    if (val < minV) { minV = val; minIdx = k; }
+                    if (val > maxV) { maxV = val; maxIdx = k; }
+                }
+                if (minIdx == maxIdx) {
+                    if (minIdx != lastAdded) { out.add(pts.get(minIdx)); lastAdded = minIdx; }
+                } else if (minIdx < maxIdx) {
+                    if (minIdx != lastAdded) { out.add(pts.get(minIdx)); lastAdded = minIdx; }
+                    if (maxIdx != lastAdded) { out.add(pts.get(maxIdx)); lastAdded = maxIdx; }
+                } else {
+                    if (maxIdx != lastAdded) { out.add(pts.get(maxIdx)); lastAdded = maxIdx; }
+                    if (minIdx != lastAdded) { out.add(pts.get(minIdx)); lastAdded = minIdx; }
+                }
+            }
+            if (lastAdded != pts.size() - 1) out.add(pts.getLast());
+        }
+        out.sort(Comparator.comparing(pt -> String.valueOf(pt.getOrDefault("time", ""))));
+        return out;
+    }
+
+    private static double asDoubleNum(Object o) {
+        return o instanceof Number n ? n.doubleValue() : 0.0;
+    }
+
+    private static Instant parsePointInstant(Object raw) {
+        if (raw == null) return null;
+        try {
+            return Instant.parse(String.valueOf(raw));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     static String formatDurationZh(long seconds) {
         if (seconds <= 0) return "0 秒";
         if (seconds < 60) return seconds + " 秒";

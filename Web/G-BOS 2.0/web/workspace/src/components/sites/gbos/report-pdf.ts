@@ -113,20 +113,45 @@ function detailPage(report: VehicleProfileReport, title: string) {
   }
   const focused = subsystem?.focusedSignal;
   const numeric = (focused?.points || []).filter(point => typeof point.value === "number");
-  if (focused && numeric.length && new Set(numeric.map(point => point.vehicleId)).size === 1) {
-    const stride = Math.max(1, Math.ceil(numeric.length / 12));
-    const timeLabel = new Intl.DateTimeFormat("zh-CN", {
-      timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
-    });
-    const points = numeric.filter((_, i) => i % stride === 0);
-    chartCard(ctx, {
-      title: focused.field,
-      unit: focused.definition?.unit || "",
-      labels: points.map(point => /(?:Z|[+-]\d{2}:\d{2})$/.test(point.time) && Number.isFinite(Date.parse(point.time))
-        ? timeLabel.format(new Date(point.time)) : point.time.slice(11, 19)),
-      kind: "line",
-      series: [{ name: "采样值", color: REPORT_CHART_COLOR.teal, values: points.map(point => Number(point.value)) }],
-    }, 1170);
+  if (focused && numeric.length) {
+    const primaryVid = [...new Set(numeric.map(point => point.vehicleId))]
+      .sort((a, b) => numeric.filter(p => p.vehicleId === b).length - numeric.filter(p => p.vehicleId === a).length)[0];
+    const primaryPts = numeric.filter(p => p.vehicleId === primaryVid);
+    if (primaryPts.length > 1) {
+      const targetBuckets = 16;
+      const points: typeof primaryPts = [];
+      if (primaryPts.length <= targetBuckets * 2) {
+        points.push(...primaryPts);
+      } else {
+        const step = primaryPts.length / targetBuckets;
+        for (let b = 0; b < targetBuckets; b++) {
+          const s = Math.floor(b * step);
+          const e = Math.min(primaryPts.length, Math.floor((b + 1) * step));
+          if (s >= e) continue;
+          let minIdx = s, maxIdx = s;
+          for (let k = s + 1; k < e; k++) {
+            if (Number(primaryPts[k].value) < Number(primaryPts[minIdx].value)) minIdx = k;
+            if (Number(primaryPts[k].value) > Number(primaryPts[maxIdx].value)) maxIdx = k;
+          }
+          if (minIdx === maxIdx) points.push(primaryPts[minIdx]);
+          else if (minIdx < maxIdx) points.push(primaryPts[minIdx], primaryPts[maxIdx]);
+          else points.push(primaryPts[maxIdx], primaryPts[minIdx]);
+        }
+      }
+      const timeLabel = new Intl.DateTimeFormat("zh-CN", {
+        timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+      });
+      chartCard(ctx, {
+        title: focused.field,
+        unit: focused.definition?.unit || "",
+        labels: points.map(point => /(?:Z|[+-]\d{2}:\d{2})$/.test(point.time) && Number.isFinite(Date.parse(point.time))
+          ? timeLabel.format(new Date(point.time)) : point.time.slice(11, 19)),
+        kind: "line",
+        series: [{ name: primaryPts[0]?.plateNo || "采样值", color: REPORT_CHART_COLOR.teal, values: points.map(point => Number(point.value)) }],
+      }, 1170);
+    } else {
+      paragraph(ctx, `${focused.field} · ${focused.points.length} 条时间记录，完整明细可在报告页查看。`, 1210, MUTED);
+    }
   } else if (focused) {
     paragraph(ctx, `${focused.field} · ${focused.points.length} 条时间记录，完整明细可在报告页查看。`, 1210, MUTED);
   }
