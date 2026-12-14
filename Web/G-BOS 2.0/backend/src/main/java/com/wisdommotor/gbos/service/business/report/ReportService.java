@@ -484,6 +484,12 @@ public class ReportService {
                         observedVehicleSets.computeIfAbsent(d, unused -> new HashSet<>()).addAll(vids));
                 origOverlay.receivedVehicles.forEach((d, vids) ->
                         receivedVehicleSets.computeIfAbsent(d, unused -> new HashSet<>()).addAll(vids));
+                if (origOverlay.maxSpeed > 0) {
+                    maxSpeed = round2(Math.max(maxSpeed, origOverlay.maxSpeed));
+                }
+                if (!origOverlay.dailySpeedRows.isEmpty()) {
+                    mergeDailySpeedRows(speedTrendRows, origOverlay.dailySpeedRows);
+                }
                 if (origOverlay.operationSamples > 0) {
                     long totalCombined = nativeTotalPoints + origOverlay.operationSamples;
                     avgSpeed = totalCombined > 0
@@ -492,7 +498,6 @@ public class ReportService {
                     movingAvgSpeed = (movingPoints + origOverlay.movingPoints) > 0
                             ? round2((movingAvgSpeed * movingPoints + origOverlay.movingAvgSpeed * origOverlay.movingPoints) / (movingPoints + origOverlay.movingPoints))
                             : origOverlay.movingAvgSpeed;
-                    maxSpeed = round2(Math.max(maxSpeed, origOverlay.maxSpeed));
                     avgSoc = blendSoc(avgSoc, nativeTotalPoints, origOverlay.avgSoc, origOverlay.operationSamples);
                     movingPoints += origOverlay.movingPoints;
                     idlePoints += origOverlay.idlePoints;
@@ -504,7 +509,6 @@ public class ReportService {
                     bucketMid += origOverlay.bucketMid;
                     bucketHigh += origOverlay.bucketHigh;
                     bucketOverspeed += origOverlay.bucketOverspeed;
-                    mergeDailySpeedRows(speedTrendRows, origOverlay.dailySpeedRows);
                     mergeHourlyProfile(hourlyProfile, origOverlay.hourlyPoints, origOverlay.hourlyAvgSpeed,
                             origOverlay.hourlyMaxSpeed, origOverlay.hourlyAlarms, origOverlay.hourlyFaults);
                     extraVehicleTelemetry.addAll(origOverlay.vehicleTelemetryRows);
@@ -781,7 +785,25 @@ public class ReportService {
 
         List<Map<String, Object>> numericSignals = new ArrayList<>();
         for (var entry : numericSamples.entrySet()) {
-            var pts = entry.getValue();
+            String fieldName = entry.getKey();
+            var rawPts = entry.getValue();
+            if (rawPts.isEmpty()) continue;
+            var pts = rawPts;
+            if (ReportDeepDiveHelper.isSpeedField(fieldName)) {
+                Map<String, List<Map<String, Object>>> byVeh = new LinkedHashMap<>();
+                for (var pt : rawPts) {
+                    byVeh.computeIfAbsent(String.valueOf(pt.getOrDefault("vehicleId", "")), unused -> new ArrayList<>())
+                            .add(pt);
+                }
+                List<Map<String, Object>> cleaned = new ArrayList<>(rawPts.size());
+                for (var vPts : byVeh.values()) {
+                    filteredTransientCount += ReportDeepDiveHelper.filterIsolatedSpikes(vPts, fieldName);
+                    cleaned.addAll(vPts);
+                }
+                cleaned.sort(Comparator.comparing(pt -> String.valueOf(pt.getOrDefault("time", ""))));
+                pts = cleaned;
+                entry.setValue(pts);
+            }
             if (pts.isEmpty()) continue;
             double first = asDouble(pts.getFirst().get("value"));
             double last = asDouble(pts.getLast().get("value"));
@@ -793,7 +815,7 @@ public class ReportService {
                 sum += v;
             }
             Map<String, Object> stat = new LinkedHashMap<>();
-            stat.put("field", entry.getKey());
+            stat.put("field", fieldName);
             stat.put("count", pts.size());
             stat.put("first", round2(first));
             stat.put("last", round2(last));
@@ -802,10 +824,16 @@ public class ReportService {
             stat.put("max", round2(max));
             stat.put("avg", round2(sum / pts.size()));
             stat.put("range", round2(max - min));
-            numericStates.get(entry.getKey()).addStatistics(stat);
+            numericStates.get(fieldName).addStatistics(stat);
             numericSignals.add(stat);
         }
         numericSignals.sort(Comparator.comparingDouble((Map<String, Object> s) -> -Math.abs(asDouble(s.get("range")))));
+        int seriesLimit = Math.min(16, numericSignals.size());
+        for (int i = 0; i < seriesLimit; i++) {
+            Map<String, Object> stat = numericSignals.get(i);
+            String fieldName = String.valueOf(stat.get("field"));
+            stat.put("series", ReportDeepDiveHelper.downsampleEnvelopeSeries(numericSamples.get(fieldName), 6, 120));
+        }
 
         List<Map<String, Object>> stateSignals = new ArrayList<>();
         for (var entry : stateSamples.entrySet()) {
@@ -830,7 +858,7 @@ public class ReportService {
         if (!targetField.isBlank()) {
             if (numericSamples.containsKey(targetField)) {
                 focused.put("kind", "numeric");
-                focused.put("points", numericSamples.get(targetField));
+                focused.put("points", ReportDeepDiveHelper.downsampleEnvelopeSeries(numericSamples.get(targetField), 6, 240));
                 focused.put(
                         "stats",
                         numericSignals.stream()
@@ -2191,7 +2219,7 @@ public class ReportService {
         opCounts.vehiclesByDate().forEach((date, vids) ->
                 overlay.receivedVehicles.computeIfAbsent(date, unused -> new HashSet<>()).addAll(vids));
 
-        // 1. Speed/SOC aggregation from bounded VCU CAN frames
+        // 1. Speed/SOC aggregation from bounded VCU CAN frames (with isolated single-second spike guard)
         long vcuSpeedTotal = 0, vcuMoving = 0, vcuOverspeed = 0;
         double vcuSpeedSum = 0, vcuMovingSpeedSum = 0, vcuSocSum = 0;
         long vcuSocCount = 0;
@@ -2199,16 +2227,36 @@ public class ReportService {
         Map<Integer, double[]> hourlyVcuSpeed = new HashMap<>();  // [sum, cnt, max]
         Map<String, double[]> vehicleVcu = new HashMap<>(); // [sumMovSpd, movCnt, maxSpd, socSum, socCnt, overspd, spdCnt]
 
+        Map<String, List<Map<String, Object>>> speedSeriesByVeh = new HashMap<>();
         for (var row : vcuSamples) {
             String vid = String.valueOf(row.getOrDefault("vehicleId", ""));
             if (!teleSet.contains(vid)) continue;
             Instant ts = row.get("数据时间") instanceof Instant i ? i : null;
             Double spd = parseNullableNum(row.get("车速(km/h)"));
             if (spd == null) spd = parseNullableNum(row.get("S0101010048"));
+            if (spd != null && Double.isFinite(spd) && spd >= 0 && spd <= 250) {
+                var pt = new LinkedHashMap<String, Object>();
+                pt.put("time", ts != null ? ts.toString() : "");
+                pt.put("value", spd);
+                speedSeriesByVeh.computeIfAbsent(vid, unused -> new ArrayList<>()).add(pt);
+            }
             Double soc = parseNullableNum(row.get("电池荷电状态(%)"));
             if (soc == null) soc = parseNullableNum(row.get("S0101010028"));
-
-            if (spd != null && Double.isFinite(spd) && spd >= 0 && spd <= 250) {
+            if (soc != null && Double.isFinite(soc) && soc >= 0 && soc <= 100) {
+                vcuSocSum += soc;
+                vcuSocCount++;
+                double[] vv = vehicleVcu.computeIfAbsent(vid, unused -> new double[7]);
+                vv[3] += soc;
+                vv[4]++;
+            }
+        }
+        for (var entry : speedSeriesByVeh.entrySet()) {
+            String vid = entry.getKey();
+            var pts = entry.getValue();
+            pts.sort(Comparator.comparing(pt -> String.valueOf(pt.get("time"))));
+            ReportDeepDiveHelper.filterIsolatedSpikes(pts, "车速(km/h)");
+            for (var pt : pts) {
+                double spd = asDouble(pt.get("value"));
                 vcuSpeedTotal++;
                 vcuSpeedSum += spd;
                 if (spd > overlay.maxSpeed) overlay.maxSpeed = round2(spd);
@@ -2234,7 +2282,9 @@ public class ReportService {
                 if (spd > vv[2]) vv[2] = spd;
                 if (spd > 80) vv[5]++;
 
-                if (ts != null) {
+                String rawTime = String.valueOf(pt.get("time"));
+                if (!rawTime.isBlank()) {
+                    Instant ts = Instant.parse(rawTime);
                     var zdt = ts.atZone(ZONE);
                     LocalDate d = zdt.toLocalDate();
                     double[] ds = dailyVcuSpeed.computeIfAbsent(d, unused -> new double[3]);
@@ -2249,12 +2299,32 @@ public class ReportService {
                     if (spd > hs[2]) hs[2] = spd;
                 }
             }
-            if (soc != null && Double.isFinite(soc) && soc >= 0 && soc <= 100) {
-                vcuSocSum += soc;
-                vcuSocCount++;
-                double[] vv = vehicleVcu.computeIfAbsent(vid, unused -> new double[7]);
-                vv[3] += soc;
-                vv[4]++;
+        }
+
+        // Supplement peak speed per day/vehicle/hour from source-alarm-events overspeed records (zero COS cost)
+        Map<LocalDate, Double> alarmDailyMaxSpeed = new TreeMap<>();
+        Map<String, Double> alarmVehicleMaxSpeed = new HashMap<>();
+        LocalDate fromLocal = window.from().atZone(ZONE).toLocalDate();
+        LocalDate throughLocal = window.to().minusNanos(1).atZone(ZONE).toLocalDate();
+        List<String> speedAlarmIds = !origTeleIds.isEmpty() ? origTeleIds : origAlarmIds;
+        if (!speedAlarmIds.isEmpty() && !throughLocal.isBefore(fromLocal)) {
+            for (var alarmRow : original.sourceFacts(who, "source-alarm-events", speedAlarmIds, fromLocal, throughLocal)) {
+                var vals = alarmRow.values();
+                String alarmType = String.valueOf(vals.getOrDefault("报警类型", ""));
+                if (!alarmType.contains("超速")) continue;
+                Double spd = parseNullableNum(vals.get("车速(km/h)"));
+                if (spd == null || !Double.isFinite(spd) || spd <= 0 || spd > 250) continue;
+                if (spd > overlay.maxSpeed) overlay.maxSpeed = round2(spd);
+                String rawStart = vals.get("报警开始时间") instanceof String s ? s : "";
+                Instant startTs = parseBeijingTime(rawStart);
+                LocalDate d = startTs != null ? startTs.atZone(ZONE).toLocalDate() : alarmRow.date();
+                alarmDailyMaxSpeed.merge(d, spd, Math::max);
+                alarmVehicleMaxSpeed.merge(alarmRow.vehicleId(), spd, Math::max);
+                if (startTs != null) {
+                    int h = startTs.atZone(ZONE).getHour();
+                    double[] hs = hourlyVcuSpeed.computeIfAbsent(h, unused -> new double[3]);
+                    if (spd > hs[2]) hs[2] = spd;
+                }
             }
         }
 
@@ -2498,12 +2568,15 @@ public class ReportService {
         var allDates = new TreeSet<LocalDate>(opCounts.byDate().keySet());
         allDates.addAll(dailyEnergySpd.keySet());
         allDates.addAll(dailyVcuSpeed.keySet());
+        allDates.addAll(alarmDailyMaxSpeed.keySet());
         for (LocalDate d : allDates) {
             double[] vs = dailyVcuSpeed.get(d);
             double[] es = dailyEnergySpd.get(d);
-            double dAvg = vs != null && vs[1] > 0 ? round2(vs[0] / vs[1])
-                    : (es != null && es[1] > 0 ? round2(es[0] / es[1]) : 0.0);
-            double dMax = vs != null ? round2(vs[2]) : dAvg;
+            double dAvg = es != null && es[1] > 0 ? round2(es[0] / es[1])
+                    : (vs != null && vs[1] > 0 ? round2(vs[0] / vs[1]) : 0.0);
+            double vcuMax = vs != null ? vs[2] : 0.0;
+            double alarmMax = alarmDailyMaxSpeed.getOrDefault(d, 0.0);
+            double dMax = round2(Math.max(Math.max(vcuMax, alarmMax), dAvg));
             long pts = opCounts.byDate().getOrDefault(d, vs != null ? Math.round(vs[1]) : 0L);
             var row = new LinkedHashMap<String, Object>();
             row.put("business_date", d.toString());
@@ -2516,12 +2589,15 @@ public class ReportService {
             if (hs[1] > 0) {
                 overlay.hourlyAvgSpeed.put(h, round2(hs[0] / hs[1]));
                 overlay.hourlyMaxSpeed.put(h, round2(hs[2]));
+            } else if (hs[2] > 0) {
+                overlay.hourlyMaxSpeed.put(h, round2(hs[2]));
             }
         });
         for (String vid : origTeleIds) {
             long pts = opCounts.byVehicle().getOrDefault(vid, 0L);
             double[] vv = vehicleVcu.get(vid);
-            if (pts == 0 && vv == null && !overlay.vehicleMileages.containsKey(vid)) continue;
+            double alarmVehMax = alarmVehicleMaxSpeed.getOrDefault(vid, 0.0);
+            if (pts == 0 && vv == null && alarmVehMax <= 0 && !overlay.vehicleMileages.containsKey(vid)) continue;
             long mov = vv != null && vv[6] > 0 ? Math.round(pts * (vv[1] / vv[6])) : pts;
             long overspd = vv != null && vv[6] > 0 ? Math.round(pts * (vv[5] / vv[6])) : 0L;
             var row = new LinkedHashMap<String, Object>();
@@ -2530,7 +2606,7 @@ public class ReportService {
             row.put("moving_points", mov);
             row.put("overspeed_points", overspd);
             row.put("moving_avg_speed", vv != null && vv[1] > 0 ? round2(vv[0] / vv[1]) : overlay.movingAvgSpeed);
-            row.put("max_speed", vv != null ? round2(vv[2]) : overlay.maxSpeed);
+            row.put("max_speed", round2(Math.max(vv != null ? vv[2] : 0.0, alarmVehMax)));
             row.put("avg_soc", vv != null && vv[4] > 0 ? round2(vv[3] / vv[4]) : overlay.avgSoc);
             overlay.vehicleTelemetryRows.add(row);
         }
