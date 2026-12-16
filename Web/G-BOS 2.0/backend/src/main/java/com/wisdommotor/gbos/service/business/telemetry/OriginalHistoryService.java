@@ -158,11 +158,34 @@ public class OriginalHistoryService {
 
     /** 按分钟块顺序全量解码目标车辆区间内的逐秒样本（用于 1 Hz 能量积分与行程物理分析），避免全量驻留内存。 */
     public int streamFullSeconds(
+            RequestIdentity who, String system, String vehicleId, QueryWindow window,
+            java.util.function.Consumer<List<Map<String, Object>>> chunkConsumer) {
+        return readSeconds(who, system, vehicleId, window, chunkConsumer, false);
+    }
+
+    /** Resolve the same column names as the report, keeping only the requested numeric column. */
+    public int streamSignal(RequestIdentity who, String system, String vehicleId, QueryWindow window,
+                            String field, java.util.function.BiConsumer<Long,Object> sink) {
+        var codes = signalNames.entrySet().stream().filter(e -> field.equals(e.getValue()))
+                .map(Map.Entry::getKey).sorted().toList();
+        return readSeconds(who, system, vehicleId, window, rows -> {
+            for (var row : rows) {
+                Object value = row.get(field);
+                for (String code : codes) {
+                    if (value != null) break;
+                    value = row.get(code);
+                }
+                sink.accept(((Number)row.get("_epochSec")).longValue()*1000L, value);
+            }
+        }, true);
+    }
+
+    private int readSeconds(
             RequestIdentity who,
             String system,
             String vehicleId,
             QueryWindow window,
-            java.util.function.Consumer<List<Map<String, Object>>> chunkConsumer) {
+            java.util.function.Consumer<List<Map<String, Object>>> chunkConsumer, boolean strict) {
         if (vehicleId == null || vehicleId.isBlank()) return 0;
         long from = ceilingSecond(window.from()), to = ceilingSecond(window.to());
         long first = Math.floorDiv(from, 60) * 60, end = Math.floorDiv(to - 1, 60) * 60 + 60;
@@ -171,7 +194,7 @@ public class OriginalHistoryService {
         minuteBlocks.sort(Comparator.comparingLong(m -> m.key().minute()));
 
         int delivered = 0;
-        final int batchSize = 720;
+        final int batchSize = strict ? 60 : 720;
         for (int start = 0; start < minuteBlocks.size(); start += batchSize) {
             var slice = minuteBlocks.subList(start, Math.min(start + batchSize, minuteBlocks.size()));
             var keys = slice.stream().map(Minute::key).distinct().toList();
@@ -180,8 +203,12 @@ public class OriginalHistoryService {
             for (Minute block : slice) {
                 byte[] gz = rawPayloads.get(block.key());
                 byte[] secs = block.seconds();
-                if (gz == null || secs == null) continue;
+                if (gz == null || secs == null) {
+                    if (strict) throw new IllegalStateException("信号归档块缺失");
+                    continue;
+                }
                 var lines = unpack(gz);
+                if (strict && lines.size() != secs.length) throw new IllegalStateException("信号归档索引不完整");
                 for (int ordinal = 0; ordinal < Math.min(secs.length, lines.size()); ordinal++) {
                     long secEpoch = block.key().minute() + Byte.toUnsignedInt(secs[ordinal]);
                     if (secEpoch < from || secEpoch >= to) continue;

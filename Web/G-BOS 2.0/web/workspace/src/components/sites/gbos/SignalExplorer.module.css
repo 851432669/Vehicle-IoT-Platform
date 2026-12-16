@@ -1,0 +1,16 @@
+.root {width:100%;min-width:0;font-size:13px;line-height:1.65;font-variant-numeric:tabular-nums}
+.cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px;margin:12px 0}
+.cards>div,.note {padding:12px 15px;border:1px solid #879da52f;border-radius:13px;background:#8294ab09}
+.cards strong {display:block;color:#108475;font-size:21px;line-height:1.6}
+.cards small,.readout {opacity:.78;font-size:12px}
+.bar,.readout {display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:9px 0}
+.bar b {margin-right:auto}
+.bar button {border:1px solid #819bad52;background:transparent;border-radius:9px;padding:4px 10px;color:inherit;cursor:pointer;font:inherit}
+.bar button:hover:not(:disabled){background:#14b8a61a}
+.bar button:disabled {opacity:.45;cursor:default}
+.scroller {overflow:auto}
+.root .scroller svg {background:#fbfcfe;color:#40556a;border:1px solid #dce5ec;box-sizing:border-box;width:100%;height:auto;min-width:560px;max-height:none;display:block;touch-action:none;cursor:crosshair;user-select:none}
+.scroller text {font:12px system-ui;fill:currentColor}
+.note {background:#139a8610;line-height:1.9}
+.note b {color:#108475}
+@media print {.root .scroller svg{min-width:0}.bar button,.readout{display:none}}

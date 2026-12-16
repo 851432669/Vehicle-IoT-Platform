@@ -392,14 +392,14 @@ function exportReportPng(
         ctx.strokeStyle = color;
         ctx.fillStyle = color;
         for (const run of runs) {
-      ctx.beginPath();
+          ctx.beginPath();
           run.forEach(({ x, y }, index) => {
             const px = 600 + x * 448;
             const py = nextY + 196 - y * 120;
             if (run.length === 1) ctx.arc(px, py, 2, 0, Math.PI * 2);
             else if (index === 0) ctx.moveTo(px, py);
             else ctx.lineTo(px, py);
-      });
+          });
           if (run.length === 1) ctx.fill(); else ctx.stroke();
         }
       }
@@ -1010,6 +1010,18 @@ export function VehicleVisualReportModal({
   const effectiveSubsystemAnalysis = enrichSubsystemAnalysis(report?.subsystemAnalysis);
   const subsystemRoute = Object.keys(routeTitles).find(path => path.startsWith("/screen/dbcDataQuery/") && path.endsWith("/" + subsystem));
 
+  function openSignalDesk(vehicleId?:string,at?:string,until?:string) {
+    const q=new URLSearchParams({
+      vehicleId:vehicleId || report?.vehicleId || (selectedIds.length===1?selectedIds[0]:""),
+      from:report?.from||from,to:report?.to||to,system:effectiveSubsystemAnalysis?.system||subsystem,
+      field:effectiveSubsystemAnalysis?.focusedSignal?.field||signalField,
+    });
+    if(!vehicleId && selectedIds.length>1) q.set("vehicleIds",selectedIds.join(","));
+    if(at)q.set("at",at);
+    if(until)q.set("until",until);
+    window.open("/signal-analysis?"+q,"_blank","noopener,noreferrer");
+  }
+
   function handleSelectSignalField(nextField: string) {
     setSignalField(nextField);
     if (report?.subsystemAnalysis?.rawRows?.length) {
@@ -1043,7 +1055,7 @@ export function VehicleVisualReportModal({
         return;
       }
     }
-      void generate({ signalField: nextField });
+    void generate({ signalField: nextField });
   }
 
   function selectReportTemplate(template: ReportTemplateKind) {
@@ -1104,6 +1116,9 @@ export function VehicleVisualReportModal({
       ? [
           "",
           `## 子系统信号语义分析 (${effectiveSubsystemAnalysis.system})`,
+          ...(effectiveSubsystemAnalysis.sampleQuality ? [
+            `报告采样 v${effectiveSubsystemAnalysis.sampleQuality.version} · 有效 ${effectiveSubsystemAnalysis.sampleCount} 条 · 重复 ${effectiveSubsystemAnalysis.sampleQuality.duplicates} · 乱序 ${effectiveSubsystemAnalysis.sampleQuality.outOfOrder} · 无效 ${effectiveSubsystemAnalysis.sampleQuality.invalid}`,
+          ] : []),
           ...(effectiveSubsystemAnalysis.faultCodeSignals || [])
             .filter(f => f.faultSamples > 0)
             .slice(0, 6)
@@ -1120,7 +1135,7 @@ export function VehicleVisualReportModal({
             ),
           ...(effectiveSubsystemAnalysis.cumulativeSignals || [])
             .slice(0, 4)
-            .map(c => `- **累计增量 ${c.field}**：起 ${c.first} → 止 ${c.last}（净增 ${c.increment >= 0 ? "+" : ""}${c.increment}）`),
+            .map(c => `- **累计增量 ${c.field}**：${c.representativeVehicle || ""} 起 ${c.first} → 止 ${c.last}（净增 ${c.increment >= 0 ? "+" : ""}${c.increment}）`),
           ...(effectiveSubsystemAnalysis.stateSignals || [])
             .slice(0, 6)
             .map(st => `- **状态定义 ${st.field}**：采样观察到的切换 ${st.transitions === undefined ? "暂无统计" : `${st.transitions} 次`}（${st.topValues.map(t => `${t.decodedLabel || t.value}:${t.count}`).join("；")}）`),
@@ -1162,6 +1177,7 @@ export function VehicleVisualReportModal({
             </p>
           </div>
           <div className="ai-report-actions no-print">
+            <button type="button" onClick={()=>openSignalDesk()}>信号分析工作台 ↗</button>
             {onShare && <button type="button" onClick={shareReport} disabled={!report?.vehicleCount || loading}>
               <Share2 size={15} />
               <span>分享报告</span>
@@ -1428,6 +1444,11 @@ export function VehicleVisualReportModal({
 
         <div className="ai-report-body">
           {error && <div className="ai-report-error">{error}</div>}
+          {!loading && qualityOnly && !!report?.dataQuality?.gaps.length && <div className="ai-report-actions no-print">
+            {report.dataQuality.gaps.slice(0,3).map(gap=><button type="button" key={gap.vehicle+gap.from} onClick={()=>openSignalDesk(vehicles.find(v=>v.name===gap.vehicle||v.id===gap.vehicle)?.id,gap.from,gap.to)}>
+              回放断点 · {gap.vehicle} {gap.from} ↗
+            </button>)}
+          </div>}
           {pdfError && <div role="alert" className="ai-report-error">{pdfError}</div>}
           {loading && (
             <div className="ai-report-banner" role="status">
@@ -1466,6 +1487,7 @@ export function VehicleVisualReportModal({
                         const time = String(event.报警开始时间 || event.开始时间 || event.occurredAt || "");
                         return <li key={id}>
                           <span><strong>{title} · {alarm}</strong>{time && <small>{time}</small>}</span>
+                          {time && <button type="button" className="ai-drill-btn" onClick={()=>openSignalDesk(String(event.vehicleId||""),time,String(event.报警结束时间||event.结束时间||""))}>回放信号 ↗</button>}
                           {onAskAi && <button type="button" className="ai-drill-btn" onClick={() =>
                             onAskAi(`查报警事件 ID ${id}。只给关键证据、缺失数据和首要核查动作。`)}>
                             <Bot size={13} /> 分析此事件
@@ -1677,6 +1699,7 @@ export function VehicleVisualReportModal({
               {/* 子系统信号语义透视（故障码/枚举查定义，连续量/累计量看变化与增量） */}
               <SubsystemSignalPanel
                 analysis={effectiveSubsystemAnalysis}
+                windowDates={backend && (!initialReport || report.generatedAt !== initialReport.generatedAt) ? [report.from,report.to] : undefined}
                 subsystem={subsystem}
                 signalField={signalField}
                 onSelectField={handleSelectSignalField}

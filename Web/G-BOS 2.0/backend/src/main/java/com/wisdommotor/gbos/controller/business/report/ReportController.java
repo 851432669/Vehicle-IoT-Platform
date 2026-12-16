@@ -41,6 +41,12 @@ public class ReportController {
                 : service.query(who, report, query));
     }
 
+    @PostMapping("/signal-window/query")
+    @SaCheckPermission("gbos2:report:read")
+    public R<Map<String,Object>> signalWindow(@RequestBody BusinessQueryBo query) {
+        return R.ok(service.signalWindow(RequestIdentity.vehicleData(query.value("vehicleId")), query));
+    }
+
     /** 单车或车队图文体检报告聚合：汇总基础档案、里程趋势、速度分布与故障码排行。 */
     @PostMapping("/vehicle-profile/query")
     @SaCheckPermission("gbos2:report:read")

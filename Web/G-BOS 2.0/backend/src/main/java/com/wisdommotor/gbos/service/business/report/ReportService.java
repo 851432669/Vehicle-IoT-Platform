@@ -723,6 +723,66 @@ public class ReportService {
         return profile;
     }
 
+    private static final class SignalFields {
+        static final Set<String> NAMES = names();
+        private static Set<String> names() {
+            try (var stream=ReportService.class.getResourceAsStream("/original-signal-names.json")) {
+                return Set.copyOf(new com.fasterxml.jackson.databind.ObjectMapper()
+                    .readValue(stream, new com.fasterxml.jackson.core.type.TypeReference<Map<String,String>>() {}).values());
+            } catch (java.io.IOException error) {
+                throw new IllegalStateException("无法加载信号字典",error);
+            }
+        }
+    }
+
+    private final java.util.concurrent.Semaphore signalReads = new java.util.concurrent.Semaphore(2);
+
+    /** Full resolution statistics for one visible vehicle, independent of the overview sample. */
+    public Map<String,Object> signalWindow(RequestIdentity who, BusinessQueryBo query) {
+        String id = query.value("vehicleId"), field = query.value("signalField");
+        if (id.isBlank() || field.isBlank() || field.length()>256 || field.startsWith("_")
+                || !visibleVehicles(who, new BusinessQueryBo(1,1,Map.of("vehicleId",id))).containsKey(id))
+            throw new BusinessFault("QUERY_INVALID","请选择可见车辆和有效信号");
+        String system = DbcSystem.resolve(query.value("subsystem")).path();
+        var window = QueryWindow.from(query.filters());
+        if (Duration.between(window.from(),window.to()).compareTo(Duration.ofDays(31))>0)
+            throw new BusinessFault("QUERY_TOO_LARGE","单次最多分析31天");
+        int width;
+        try { width = Math.clamp(Integer.parseInt(query.value("pixels")), 240, 2048); }
+        catch (NumberFormatException invalid) { width = 900; }
+        if (!signalReads.tryAcquire()) throw new BusinessFault("QUERY_BUSY","正在读取其他信号，请稍后重试");
+        try {
+            boolean categorical = "state".equals(query.value("mode"));
+            if (categorical && !SignalFields.NAMES.contains(field))
+                throw new BusinessFault("QUERY_INVALID","此信号不在状态字典中");
+            var data = new SignalWindow(field, categorical);
+            var history = originalHistory();
+            int read = history == null ? 0 : history.streamSignal(who,system,id,window,field,data::add);
+            if (read == 0) {
+                // The native source is paginated newest first. Sort bounded hourly batches before analysis.
+                for (Instant start=window.from(); start.isBefore(window.to()); start=start.plusSeconds(3600)) {
+                    Instant end = start.plusSeconds(3600);
+                    if (end.isAfter(window.to())) end=window.to();
+                    var filters = Map.of("vehicleId",id,"from",start.toString(),"to",end.toString());
+                    var values = new TreeMap<Instant,Object>();
+                    for (int page=1;;page++) {
+                        var batch = telemetry.signals(who,system,new BusinessQueryBo(page,200,filters));
+                        for (var row : batch.rows()) {
+                            Instant t = (Instant)row.get("数据时间");
+                            if (!t.isBefore(start) && t.isBefore(end)) values.putIfAbsent(t,row.get(field));
+                        }
+                        if (page*200L>=batch.total()) break;
+                        if (batch.rows().isEmpty()) throw new BusinessFault("QUERY_INVALID","原始记录不完整");
+                    }
+                    values.forEach((time,value)->data.add(time.toEpochMilli(),value));
+                }
+            }
+            var result = data.result("raw".equals(query.value("detail")) ? 8192 : width*2);
+            result.put("source",read>0?"archive":"native");
+            return result;
+        } finally { signalReads.release(); }
+    }
+
     private Map<String, Object> buildSubsystemAnalysis(
             RequestIdentity who, List<String> ids, String subsystemRaw, String signalField, QueryWindow window) {
         String systemPath = DbcSystem.resolve(subsystemRaw).path();
@@ -738,7 +798,7 @@ public class ReportService {
                 collected.addAll(original.signalSamples(who, systemPath, fallbackIds, window));
             }
         }
-        collected.sort(Comparator.comparing(row -> (Instant) row.get("数据时间")));
+        var sampleQuality = SignalAnalysis.normalize(collected);
 
         Set<String> metaKeys = Set.of("_id", "vehicleId", "车牌号", "生产序号", "数据时间", "source");
         Set<String> availableFields = new LinkedHashSet<>();
@@ -760,7 +820,7 @@ public class ReportService {
                 Object val = entry.getValue();
                 Double numeric = parseNumericValue(val);
                 if (numeric != null) {
-                    if (ReportDeepDiveHelper.isPhysicalOutlier(key, numeric)) {
+                    if (!Double.isFinite(numeric) || ReportDeepDiveHelper.isPhysicalOutlier(key, numeric)) {
                         filteredTransientCount++;
                         continue;
                     }
@@ -800,7 +860,7 @@ public class ReportService {
                     filteredTransientCount += ReportDeepDiveHelper.filterIsolatedSpikes(vPts, fieldName);
                     cleaned.addAll(vPts);
                 }
-                cleaned.sort(Comparator.comparing(pt -> String.valueOf(pt.getOrDefault("time", ""))));
+                cleaned.sort(Comparator.comparing(pt -> Instant.parse(pt.get("time").toString())));
                 pts = cleaned;
                 entry.setValue(pts);
             }
@@ -832,6 +892,7 @@ public class ReportService {
         for (int i = 0; i < seriesLimit; i++) {
             Map<String, Object> stat = numericSignals.get(i);
             String fieldName = String.valueOf(stat.get("field"));
+            SignalAnalysis.attach(stat, numericSamples.get(fieldName));
             stat.put("series", ReportDeepDiveHelper.downsampleEnvelopeSeries(numericSamples.get(fieldName), 6, 120));
         }
 
@@ -858,7 +919,10 @@ public class ReportService {
         if (!targetField.isBlank()) {
             if (numericSamples.containsKey(targetField)) {
                 focused.put("kind", "numeric");
-                focused.put("points", ReportDeepDiveHelper.downsampleEnvelopeSeries(numericSamples.get(targetField), 6, 240));
+                numericSignals.stream().filter(stat -> targetField.equals(stat.get("field")))
+                        .filter(stat -> !stat.containsKey("vehicleMetrics")).findFirst()
+                        .ifPresent(stat -> SignalAnalysis.attach(stat, numericSamples.get(targetField)));
+                focused.put("points", ReportDeepDiveHelper.downsampleEnvelopeSeries(numericSamples.get(targetField), 6, 960));
                 focused.put(
                         "stats",
                         numericSignals.stream()
@@ -891,6 +955,7 @@ public class ReportService {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("system", systemPath);
+        result.put("sampleQuality", sampleQuality);
         result.put("sampleCount", collected.size());
         result.put("sampledVehicleCount", coveredVehicles.size());
         result.put("targetVehicleCount", ids.size());

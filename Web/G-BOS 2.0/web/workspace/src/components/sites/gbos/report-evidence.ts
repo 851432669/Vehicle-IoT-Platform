@@ -13,6 +13,7 @@ export interface EvidenceTable {
 }
 type Daily = NonNullable<RegenReportPayload["dailyTable"]>[number];
 export type ReportFigure = { title: string; caption: string } & (
+  | import("./signal-report").SignalPlot
   | { kind: "chart"; chart: ReportChart }
   | { kind: "overview"; days: NonNullable<RegenReportPayload["overviewDays"]> }
   | { kind: "heatmap"; days: Daily[]; metric: "regenKwh" | "netEnergyKwh" }
@@ -109,6 +110,9 @@ function faultEvidence(report: VehicleProfileReport, fault: FaultReportPayload, 
   if (s.uncataloguedCodeCount) findings.push({ title: "定义表待补充", text:
     s.uncataloguedCodeCount + " 类原报码缺少字典匹配，共 " + s.uncataloguedOccurrences + " 条，保留原始报码供复核。" });
   if (!s.totalCount) findings.push({ title: "本期结果", text: "当前返回的记录中没有命中所选等级和时长条件的故障。" });
+  const cluster=peak(fault.clusters,c=>c.count);
+  if(cluster&&cluster.count>1)findings.push({title:"集中报码时段",text:cluster.plateNo+" 在 "+cluster.startAt+" 至 "+cluster.endAt+
+    " 记录 "+cluster.count+" 条、涉及 "+cluster.distinctCodes+" 类。建议先查该时段首条报码及前后冻结帧，再核对后续报码顺序。"});
   const charts = reportCharts(report);
   return {
     title: fault.filters.exactLevel === 3 ? "VCU 三级故障情况汇报" : "VCU 故障情况汇报", scope: scope + " · " + selected,
@@ -155,6 +159,9 @@ function fleetEvidence(fleet: FleetOpsPayload, scope: string): ReportEvidence {
   const milePeak = peak(active, row => row.mileageKm);
   const energyPeak = peak(d.filter(hasEnergy), row => row.energyKwh);
   const ecPeak = peak(d.filter(row => row.ec100kmValid && row.ec100km != null), row => row.ec100km ?? 0);
+  const rates=d.flatMap(row=>row.ec100kmValid && row.ec100km!=null?[row.ec100km]:[]).sort((a,b)=>a-b);
+  const mid=Math.floor(rates.length/2);
+  const median=rates.length?(rates[mid]+rates[Math.floor((rates.length-1)/2)])/2:null;
   const partial = active.filter(row => row.ec100kmOmitReason === "INCOMPLETE_ENERGY");
   const excluded = d.flatMap(row => row.ec100kmValid ? [] : [[row.date,
     row.ec100kmOmitReason === "OFFLINE" ? "未见活动记录"
@@ -171,10 +178,13 @@ function fleetEvidence(fleet: FleetOpsPayload, scope: string): ReportEvidence {
     milePeak.date + "的日里程最高，为 " + n(milePeak.mileageKm, " km") +
     (energyPeak ? "。已记录能耗最高日为 " + energyPeak.date + "，" + n(energyPeak.energyKwh, " kWh") : "") +
     (ecPeak ? "。有效日百公里电耗最高为 " + n(ecPeak.ec100km, " kWh/100 km") + "（" + ecPeak.date + "）" : "") + "。" });
+  if(median!=null&&ecPeak?.ec100km!=null&&rates.length>=3) findings.push({title:"典型日电耗对照",
+    text:rates.length+" 个有效日的百公里电耗中位数为 "+n(median," kWh/100 km")+"，"+ecPeak.date+
+      " 的峰值比中位数高 "+n(ecPeak.ec100km-median," kWh/100 km")+"。当日活动车辆 "+ecPeak.activeVehicles+" 辆，里程 "+n(ecPeak.mileageKm," km")+"。"});
   if (excluded.length) findings.push({ title: "趋势断点", text:
     fleet.lowMileageOutliers.length + " 个低里程日和 " + partial.length + " 个能耗覆盖不足日可能扭曲效率比较。所有未计算日期与原因列在异常表。" });
   return {
-    title: "新能源车辆总体运行报告", scope: scope + (fleet.organizations.length ? " · " + fleet.organizations.join("、") : ""),
+    title: "新能源车辆总体运行报告", scope: scope + (fleet.roster.length===1?" · "+fleet.roster[0].plateNo:"") + (fleet.organizations.length ? " · " + fleet.organizations.join("、") : ""),
     metrics: [["车辆数", n(k.vehicleCount, " 辆")], ["有活动记录车辆日占比", pct(k.onlineRatePct)],
       ["累计里程", active.length ? n(k.totalMileageKm, " km") : "—"],
       ["已记录能耗", energyPeak ? n(k.totalEnergyKwh, " kWh") : "—"], ["百公里电耗", n(k.energyPer100Km, " kWh/100 km")]],
@@ -260,6 +270,12 @@ function regenEvidence(regen: RegenReportPayload, scope: string, from: string, t
     + pct(bestTrip.contributionPct) + "，回收 " + n(bestTrip.regenKwh, " kWh")
     + (highMileageTrip && highMileageTrip !== bestTrip ? "。最长行程 " + highMileageTrip.date + " " + highMileageTrip.window +
       " 行驶 " + n(highMileageTrip.mileageKm, " km") + "，贡献率 " + pct(highMileageTrip.contributionPct) : "") + "。" });
+  const discrepancy=peak(observedReconciliation,r=>Math.abs(r.detailNetEnergyKwh-r.platformEnergyKwh!));
+  if(discrepancy && Math.abs(discrepancy.detailNetEnergyKwh-discrepancy.platformEnergyKwh!)>=0.01){
+    findings.push({title:"优先复核日期",text:discrepancy.date+" 的净能耗差异最大。逐秒积分 "+n(discrepancy.detailNetEnergyKwh," kWh")+
+      "，平台日报 "+n(discrepancy.platformEnergyKwh," kWh")+"，相差 "+n(Math.abs(discrepancy.detailNetEnergyKwh-discrepancy.platformEnergyKwh!)," kWh")+
+      "。建议对照当日有效样本、缺口及积分边界。"});
+  }
   findings.push({ title: "与平台日报对账", text: observedReconciliation.length
     ? "有 " + observedReconciliation.length + " 天可对账。逐日净能耗绝对误差累计为 "
       + n(errorSum, " kWh") + "，严格不补帧口径为 " + n(strictErrorSum, " kWh") + "。"

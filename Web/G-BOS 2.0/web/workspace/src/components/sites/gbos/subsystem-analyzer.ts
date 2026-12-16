@@ -37,7 +37,22 @@ export interface SubsystemOption {
   fields: string[];
 }
 
+export interface VehicleMetrics {
+  count: number;
+  first: number;
+  last: number;
+  delta: number;
+  min: number;
+  max: number;
+  avg: number;
+  minAt: number;
+  maxAt: number;
+  skipped: number;
+  motion: ReturnType<typeof describeSignalMotion>;
+}
+
 export interface NumericSignalStat {
+  vehicleMetrics?: Record<string, VehicleMetrics>;
   field: string;
   semanticType?: SemanticType;
   unit?: string;
@@ -97,6 +112,8 @@ export interface FaultSignalStat {
 }
 
 export interface CumulativeSignalStat {
+  vehicleMetrics?: Record<string, VehicleMetrics>;
+  representativeVehicle?: string;
   field: string;
   unit?: string;
   description?: string;
@@ -120,6 +137,9 @@ export interface SignalTimelinePoint {
 }
 
 export interface SubsystemAnalysis {
+  sampleQuality?: {
+    version: string; input: number; usable: number; invalid: number; duplicates: number; outOfOrder: number;
+  };
   system: string;
   sampleCount: number;
   sampledVehicleCount?: number;
@@ -384,12 +404,16 @@ function buildFaultStatFromSamples(
 }
 
 /** 单车内比较真实相邻时刻。长缺口和同秒重复值不用于推断变化率。 */
-export function describeSignalMotion(points: { ts: number; value: number }[]) {
-  const ordered = [...new Map(points.filter(p => Number.isFinite(p.ts) && Number.isFinite(p.value)).map(p => [p.ts, p])).values()]
-    .sort((a, b) => a.ts - b.ts);
+export function motionGapLimit(ordered: { ts: number }[]) {
   const intervals = ordered.slice(1).map((p, i) => p.ts - ordered[i].ts).sort((a, b) => a - b);
   const median = intervals[Math.floor((intervals.length - 1) / 2)] ?? 0;
-  const threshold = Math.min(20 * 60_000, Math.max(2_000, 4 * median));
+  return Math.min(20 * 60_000, Math.max(2_000, 4 * median));
+}
+
+export function describeSignalMotion(points: { ts: number; value: number }[], gapLimit?: number) {
+  const ordered = [...new Map(points.filter(p => Number.isFinite(p.ts) && Number.isFinite(p.value)).map(p => [p.ts, p])).values()]
+    .sort((a, b) => a.ts - b.ts);
+  const threshold = gapLimit ?? motionGapLimit(ordered);
   let up = 0, down = 0, compared = 0, variation = 0, rate: number | null = null;
   let largestStep: { delta: number; at: number } | null = null;
   for (let i = 1; i < ordered.length; i++) {
@@ -414,15 +438,48 @@ export function describeSignalMotion(points: { ts: number; value: number }[]) {
   };
 }
 
+function representativeSeries(pts: SignalTimelinePoint[]) {
+  const seriesByVehicle = new Map<string, { plateNo: string; pts: { ts: number; value: number }[] }>();
+  for (const pt of pts) {
+    const ts = telemetryTime(pt.time);
+    if (!Number.isFinite(ts)) continue;
+    const vehicle = pt.vehicleId || pt.plateNo;
+    if (!vehicle) continue;
+    const entry = seriesByVehicle.get(vehicle) ?? { plateNo: pt.plateNo || vehicle, pts: [] };
+    entry.pts.push({ ts, value: Number(pt.value) });
+    seriesByVehicle.set(vehicle, entry);
+  }
+  return [...seriesByVehicle.entries()].sort(([a,x],[b,y]) => y.pts.length - x.pts.length || (a < b ? -1 : a > b ? 1 : 0))[0]?.[1];
+}
+
 /** 在前端对子系统采样行做语义感知聚合：连续量算变化趋势、故障码查 n8n 词典、枚举查协议定义。 */
 export function analyzeSubsystemRows(
   rows: Record<string, unknown>[],
   system: string,
   signalField?: string,
 ): SubsystemAnalysis {
-  const sorted = rows.map(row => ({ row, time: telemetryTime(row.数据时间 ?? row.recordedAt) }))
-    .sort((a, b) => (Number.isFinite(a.time) ? a.time : Infinity) - (Number.isFinite(b.time) ? b.time : Infinity))
-    .map(entry => entry.row);
+  const latest = new Map<string, number>();
+  const seen = new Map<string, Set<number>>();
+  const sampleQuality = { version: "0.11.0", input: rows.length, usable: 0, invalid: 0, duplicates: 0, outOfOrder: 0 };
+  const sorted = rows.flatMap(row => {
+    const time = telemetryTime(row.数据时间 ?? row.recordedAt);
+    const id = String(row.vehicleId || row.车牌号 || "").trim();
+    if (!Number.isFinite(time) || !id) {
+      sampleQuality.invalid++;
+      return [];
+    }
+    const times = seen.get(id) ?? new Set<number>();
+    if (times.has(time)) {
+      sampleQuality.duplicates++;
+      return [];
+    }
+    times.add(time);
+    seen.set(id, times);
+    if (time < (latest.get(id) ?? -Infinity)) sampleQuality.outOfOrder++;
+    else latest.set(id, time);
+    sampleQuality.usable++;
+    return [{ row, time }];
+  }).sort((a, b) => a.time - b.time).map(entry => entry.row);
   const availableFields = new Set<string>();
   const continuousSamples = new Map<string, SignalTimelinePoint[]>();
   const cumulativeSamples = new Map<string, SignalTimelinePoint[]>();
@@ -432,7 +489,7 @@ export function analyzeSubsystemRows(
 
   for (const row of sorted) {
     const time = String(row.数据时间 ?? row.recordedAt ?? "");
-    const vehicleId = String(row.vehicleId || "");
+    const vehicleId = String(row.vehicleId || row.车牌号 || "");
     const plateNo = String(row.车牌号 || vehicleId);
     for (const [key, val] of Object.entries(row)) {
       if (META_KEYS.has(key) || val == null) continue;
@@ -484,17 +541,7 @@ export function analyzeSubsystemRows(
   for (const [field, pts] of continuousSamples.entries()) {
     if (!pts.length) continue;
     const def = getSignalDefinition(field);
-    const seriesByVehicle = new Map<string, { plateNo: string; pts: { ts: number; value: number }[] }>();
-    for (const pt of pts) {
-      const ts = telemetryTime(pt.time);
-      if (!Number.isFinite(ts)) continue;
-      const vehicle = pt.vehicleId || pt.plateNo;
-      if (!vehicle) continue;
-      const entry = seriesByVehicle.get(vehicle) ?? { plateNo: pt.plateNo || vehicle, pts: [] };
-      entry.pts.push({ ts, value: Number(pt.value) });
-      seriesByVehicle.set(vehicle, entry);
-    }
-    const representative = [...seriesByVehicle.values()].sort((a, b) => b.pts.length - a.pts.length)[0];
+    const representative = representativeSeries(pts);
     const first = representative?.pts[0].value ?? Number(pts[0].value);
     const last = representative?.pts.at(-1)?.value ?? first;
     let min = Infinity,
@@ -530,8 +577,10 @@ export function analyzeSubsystemRows(
   for (const [field, pts] of cumulativeSamples.entries()) {
     if (!pts.length) continue;
     const def = getSignalDefinition(field);
-    const first = Number(pts[0].value);
-    const last = Number(pts[pts.length - 1].value);
+    const representative = representativeSeries(pts);
+    if (!representative) continue;
+    const first = representative.pts[0].value;
+    const last = representative.pts.at(-1)!.value;
     let min = Infinity,
       max = -Infinity;
     for (const pt of pts) {
@@ -540,6 +589,7 @@ export function analyzeSubsystemRows(
       if (v > max) max = v;
     }
     cumulativeSignals.push({
+      representativeVehicle: representative.plateNo,
       field,
       unit: def.unit,
       description: def.description,
@@ -672,6 +722,7 @@ export function analyzeSubsystemRows(
 
   return {
     system,
+    sampleQuality,
     sampleCount: sorted.length,
     sampledVehicleCount: new Set(sorted.map(row => String(row.vehicleId || "")).filter(Boolean)).size,
     filteredTransientCount,
@@ -681,7 +732,7 @@ export function analyzeSubsystemRows(
     faultCodeSignals,
     cumulativeSignals,
     focusedSignal,
-    rawRows: sorted,
+    rawRows: rows,
   };
 }
 
@@ -723,6 +774,8 @@ export function enrichSubsystemAnalysis(analysis?: SubsystemAnalysis | null): Su
         first: sig.first,
         last: sig.last,
         increment: sig.delta,
+        vehicleMetrics: sig.vehicleMetrics,
+        representativeVehicle: sig.representativeVehicle,
         min: sig.min,
         max: sig.max,
         series: sig.series,

@@ -324,6 +324,7 @@ export function GbosApp({ standaloneAssistant = false }: { standaloneAssistant?:
           onClearShare={() => setShareDraft(null)}
           onOpenReport={report => setReportModal({ open: true, report, vehicleId: report.vehicleId, from: report.from, to: report.to })} />}
         <V2Chrome navigate={navigate} actions={[
+          {id:"signal-analysis",title:"信号分析工作台",keywords:"多信号 同步波形 双游标 故障时间轴 事件回放",open:()=>window.open("/signal-analysis","_blank","noopener,noreferrer")},
           ...reportSearchEntries.map(({ template, title, keywords }) => ({
             id: template, title, keywords, open: () => setReportModal({ open: true, template }),
           })),
