@@ -594,16 +594,19 @@ export async function toolInspectSubsystemSignals(
 
   return {
     tool: "inspect_subsystem_signals",
-    summary: `已分析「${sub.label}」${analysis.sampleCount} 条采样：检出 ${activeFaults.length} 个异常故障码字段、${analysis.numericSignals.length} 个连续变化物理量、${analysis.stateSignals.length} 个状态定义信号。`,
+    summary: `「${sub.label}」共 ${page.total} 条，${page.total > (page.rows?.length ?? 0) ? "仅分析第一页" : "已分析"}有效 ${analysis.sampleCount} 条采样：检出 ${activeFaults.length} 个异常故障码字段、${analysis.numericSignals.length} 个连续变化物理量、${analysis.stateSignals.length} 个状态定义信号。`,
     data: {
       subsystem: sub.label,
       subsystemPath: sub.path,
       from,
       to,
       sampleCount: analysis.sampleCount,
+      totalRows: page.total,
+      sampledOnly: page.total > (page.rows?.length ?? 0),
+      sampleQuality: analysis.sampleQuality,
       activeFaults,
-      topContinuousTrends: analysis.numericSignals.slice(0, 5),
-      topCumulativeCounters: (analysis.cumulativeSignals || []).slice(0, 3),
+      topContinuousTrends: analysis.numericSignals.slice(0, 5).map(({ field, unit, representativeVehicle, first, last, delta, motion, min, max, avg }) => ({ field, unit, representativeVehicle, first, last, delta, motion, min, max, avg })),
+      topCumulativeCounters: (analysis.cumulativeSignals || []).slice(0, 3).map(({ field, unit, representativeVehicle, first, last, increment }) => ({ field, unit, representativeVehicle, first, last, increment })),
       topDefinitionStates: analysis.stateSignals.slice(0, 5).map(s => ({
         field: s.field,
         transitions: s.transitions,

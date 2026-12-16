@@ -2,23 +2,23 @@
 
 import { useState } from "react";
 import { REPORT_CHART_COLOR } from "./report-charts";
+import { api } from "./business-api";
+import SignalExplorer, { type WindowData } from "./SignalExplorer";
 import { telemetryTime } from "./beijing-time";
 
 import { AlertTriangle, ArrowUpRight, BookOpen, Cpu, TrendingUp } from "lucide-react";
 import {
   SUBSYSTEM_OPTIONS,
-  describeSignalMotion,
   getSemanticLabel,
   getSignalDefinition,
-  type CumulativeSignalStat,
   type FaultSignalStat,
-  type NumericSignalStat,
   type SignalTimelinePoint,
   type StateSignalStat,
   type SubsystemAnalysis,
 } from "./subsystem-analyzer";
 
 interface Props {
+  windowDates?: [string,string];
   analysis?: SubsystemAnalysis | null;
   subsystem: string;
   signalField: string;
@@ -26,20 +26,7 @@ interface Props {
   onOpenData?: () => void;
 }
 
-const SERIES_COLORS = [REPORT_CHART_COLOR.teal, REPORT_CHART_COLOR.violet, REPORT_CHART_COLOR.coral, "#f3cc78", "#7dbbfb", "#f49bc9"];
-const BJ_TICK_FMT = new Intl.DateTimeFormat("zh-CN", {
-  timeZone: "Asia/Shanghai",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-function formatBjTick(ms: number): string {
-  return Number.isFinite(ms) ? BJ_TICK_FMT.format(new Date(ms)).replace(/\//g, "-") : "";
-}
-
+const SERIES_COLORS = ["#078375", "#7651bd", "#bd4e29", "#96691e", "#2664bf", "#af4382"];
 function splitSegmentsByGap<T extends { ts: number }>(pts: T[], timeSpanMs: number): T[][] {
   if (pts.length <= 1) return pts.length ? [pts] : [];
   const deltas: number[] = [];
@@ -120,7 +107,7 @@ function faultLevelClass(level?: string): string {
 }
 
 /** 子系统语义分类透视面板：故障码/枚举只看协议与n8n词典定义，连续量/累计量看变化曲线与增量。 */
-export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelectField, onOpenData }: Props) {
+export function SubsystemSignalPanel({ windowDates, analysis, subsystem, signalField, onSelectField, onOpenData }: Props) {
   const scopeKey = `${analysis?.system || ""}:${analysis?.focusedSignal?.field || ""}`;
   const [vehicleSelection, setVehicleSelection] = useState<{ scopeKey: string; vehicleIds: string[] | null }>({
     scopeKey: "",
@@ -163,6 +150,7 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
   const byVehicle = new Map<string, { plateNo: string; pts: { time: string; ts: number; val: number }[] }>();
   if (isChartKind) {
     for (const pt of points) {
+      if (pt.value == null || !String(pt.value).trim()) continue;
       const val = Number(pt.value);
       const ts = telemetryTime(pt.time);
       if (!Number.isFinite(val) || !Number.isFinite(ts)) continue;
@@ -183,39 +171,11 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
   const displayedSeries = selectedIds.length
     ? vehicleSeries.filter(([vid]) => selectedIds.includes(vid))
     : vehicleSeries.slice(0, 1);
-  const allPts = displayedSeries.flatMap(([, s]) => s.pts);
-  const allVals = allPts.map(p => p.val);
-  const minVal = allVals.length ? Math.min(...allVals) : 0;
-  const maxVal = allVals.length ? Math.max(...allVals) : 1;
-  const span = Math.max(0.01, maxVal - minVal);
-  const validTs = allPts.map(p => p.ts).filter(Number.isFinite);
-  const minTimeMs = validTs.length ? Math.min(...validTs) : Number.NaN;
-  const maxTimeMs = validTs.length ? Math.max(...validTs) : Number.NaN;
-  const timeSpan = Number.isFinite(minTimeMs) && Number.isFinite(maxTimeMs) ? Math.max(0, maxTimeMs - minTimeMs) : 0;
-  const displayStats = displayedSeries.length === 1 && displayedSeries[0][1].pts.length > 0
-    ? (() => {
-        const pts = displayedSeries[0][1].pts;
-        const first = pts[0].val;
-        const last = pts[pts.length - 1].val;
-        const avg = pts.reduce((acc, p) => acc + p.val, 0) / pts.length;
-        return {
-          first: Number(first.toFixed(2)),
-          last: Number(last.toFixed(2)),
-          delta: Number((last - first).toFixed(2)),
-          min: Number(minVal.toFixed(2)),
-          max: Number(maxVal.toFixed(2)),
-          avg: Number(avg.toFixed(2)),
-          motion: describeSignalMotion(pts.map(p => ({ ts: p.ts, value: p.val }))),
-        };
-      })()
-    : null;
-
+  const quality = analysis.sampleQuality;
+  const metrics = focused?.stats && "vehicleMetrics" in focused.stats ? focused.stats.vehicleMetrics : undefined;
+  const selectedMetrics = displayedSeries.length === 1 ? metrics?.[displayedSeries[0][0]] : undefined;
   const focusedFaultStat =
     focused?.kind === "fault_code" ? (focused.stats as FaultSignalStat | undefined) : undefined;
-  const focusedNumStat =
-    focused?.kind === "numeric" ? (focused.stats as NumericSignalStat | undefined) : undefined;
-  const focusedCumStat =
-    focused?.kind === "cumulative" ? (focused.stats as CumulativeSignalStat | undefined) : undefined;
   const focusedStateStat =
     focused?.kind === "state" ? (focused.stats as StateSignalStat | undefined) : undefined;
 
@@ -245,6 +205,11 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
         )}
         {onOpenData && <button className="ai-drill-btn no-print" type="button" onClick={onOpenData}><ArrowUpRight size={14} /> 打开数据表</button>}
       </header>
+
+      {quality && <details className="signal-quality">
+        <summary>报告采样核查 · 有效 {quality.usable} / {quality.input} 条 · 重复 {quality.duplicates} · 乱序 {quality.outOfOrder} · 无效 {quality.invalid}</summary>
+        <p>分析版本 {quality.version} · 同车同一时刻保留首条，乱序记录按北京时间重排。统计范围为报告采样，原始断档请查看整车控制器数据完整性。</p>
+      </details>}
 
       {faultSignals.length > 0 && (
         <div className="ai-chart-card">
@@ -335,7 +300,7 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
                           {sig.unit && <small className="ai-muted-sub"> ({sig.unit})</small>}
                         </td>
                         <td>
-                          {sig.first} → {sig.last}
+                          {sig.representativeVehicle && <small className="ai-muted-sub">{sig.representativeVehicle} · </small>}{sig.first} → {sig.last}
                         </td>
                         <td style={{ color: "#176a56", fontWeight: 600 }}>
                           {sig.increment >= 0 ? "+" : ""}
@@ -410,23 +375,6 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
               {focusedDef?.canId && <em className="ai-protocol-hint">CAN ID: {focusedDef.canId}</em>}
             </div>
 
-            {focusedNumStat && displayStats && (
-              <span>
-                {displayedSeries[0][1].plateNo} · 起始 {displayStats.first} → 结束 {displayStats.last}
-                （首尾差 {displayStats.delta >= 0 ? "+" : ""}{displayStats.delta} · 区间 {displayStats.min}~{displayStats.max} · 均值 {displayStats.avg}）
-                · {displayStats.motion.trend}
-                {displayStats.motion.variation != null && ` · 累计波动 ${displayStats.motion.variation}`}
-                {displayStats.motion.ratePerMinute != null && ` · 最大变化率 ${displayStats.motion.ratePerMinute} ${focusedDef?.unit || ""}/分钟`}
-                {displayStats.motion.largestStep && ` · 最大相邻变化 ${displayStats.motion.largestStep.delta} 于 ${formatBjTick(displayStats.motion.largestStep.at)}`}
-              </span>
-            )}
-            {focusedNumStat && displayedSeries.length > 1 && <span>多车对照 · 起止、波动和变化率可切换单车查看</span>}
-            {focusedCumStat && "increment" in focusedCumStat && (
-              <span>
-                起始 {focusedCumStat.first} → 结束 {focusedCumStat.last}（净累计增量 {focusedCumStat.increment >= 0 ? "+" : ""}
-                {focusedCumStat.increment} {focusedCumStat.unit || ""}）
-              </span>
-            )}
             {focusedFaultStat && "occurrences" in focusedFaultStat && (
               <span>
                 共 {focusedFaultStat.totalSamples} 次采集 · 触发故障 {focusedFaultStat.faultSamples} 次 · 涉及{" "}
@@ -516,8 +464,8 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
                         fontSize: "inherit",
                       }}
                     >
-                    <i style={{ background: SERIES_COLORS[idx % SERIES_COLORS.length] }} />
-                    {s.plateNo} ({s.pts.length}点)
+                      <i style={{ background: SERIES_COLORS[idx % SERIES_COLORS.length] }} />
+                      {s.plateNo} ({s.pts.length}点)
                     </button>
                   );
                 })}
@@ -544,87 +492,27 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
                   </button>
                 )}
               </div>
-              <svg className="ai-speed-svg is-tall ai-report-mini-plot" viewBox="0 0 680 190">
-                <line x1="44" y1="24" x2="660" y2="24" stroke={REPORT_CHART_COLOR.grid} strokeWidth="0.6" strokeDasharray="3 3" />
-                <line x1="44" y1="84" x2="660" y2="84" stroke={REPORT_CHART_COLOR.grid} strokeWidth="0.6" strokeDasharray="3 3" />
-                <line x1="44" y1="145" x2="660" y2="145" stroke={REPORT_CHART_COLOR.grid} strokeWidth="1" />
-                <text x="4" y="27" fontSize="10" fill={REPORT_CHART_COLOR.muted}>
-                  {maxVal.toFixed(1)}
-                </text>
-                <text x="4" y="87" fontSize="10" fill={REPORT_CHART_COLOR.muted}>
-                  {((maxVal + minVal) / 2).toFixed(1)}
-                </text>
-                <text x="4" y="146" fontSize="10" fill={REPORT_CHART_COLOR.muted}>
-                  {minVal.toFixed(1)}
-                </text>
-                {Number.isFinite(minTimeMs) && (
-                  <>
-                    <text x="44" y="174" fontSize="10" fill={REPORT_CHART_COLOR.muted}>
-                      {formatBjTick(minTimeMs)}
-                    </text>
-                    {timeSpan > 0 && (
-                      <>
-                        <text x="350" y="174" textAnchor="middle" fontSize="10" fill={REPORT_CHART_COLOR.muted}>
-                          {formatBjTick(minTimeMs + timeSpan / 2)}
-                        </text>
-                        <text x="658" y="174" textAnchor="end" fontSize="10" fill={REPORT_CHART_COLOR.muted}>
-                          {formatBjTick(maxTimeMs)}
-                        </text>
-                      </>
-                    )}
-                  </>
-                )}
-                {displayedSeries.map(([vid, s]) => {
-                  const colorIdx = Math.max(0, vehicleSeries.findIndex(([id]) => id === vid));
-                  const color = SERIES_COLORS[colorIdx % SERIES_COLORS.length];
-                  const segments = splitSegmentsByGap(s.pts, timeSpan);
-                  const toCoord = (p: (typeof s.pts)[number]) => {
-                    const x = timeSpan > 0 ? 44 + ((p.ts - minTimeMs) / timeSpan) * 612 : 350;
-                    const y = 140 - ((p.val - minVal) / span) * 114;
-                    return { x, y, p };
-                  };
-                  return (
-                    <g key={vid}>
-                      {segments.map((seg, segIdx) => {
-                        const segCoords = seg.map(toCoord);
-                        const poly = segCoords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
-                        const area = segCoords.length > 1 && displayedSeries.length === 1
-                          ? `${segCoords[0].x.toFixed(1)},145 ${poly} ${segCoords[segCoords.length - 1].x.toFixed(1)},145`
-                          : "";
-                        return (
-                          <g key={segIdx}>
-                            {area && <polygon points={area} fill={color} opacity="0.14" />}
-                            {segCoords.length > 1 && (
-                              <polyline
-                                fill="none"
-                                stroke={color}
-                                strokeWidth={displayedSeries.length === 1 ? "2.2" : "1.8"}
-                                strokeLinejoin="round"
-                                strokeLinecap="round"
-                                points={poly}
-                              />
-                            )}
-                            {segCoords.length === 1 && (
-                              <circle cx={segCoords[0].x} cy={segCoords[0].y} r="3" fill={color}>
-                                <title>{`${s.plateNo} · ${segCoords[0].p.time}: ${segCoords[0].p.val}${focusedDef?.unit ? ` ${focusedDef.unit}` : ""}`}</title>
-                          </circle>
-                            )}
-                            {segCoords.length > 1 && segCoords.map((c, k) => {
-                              const stride = segCoords.length <= 24 ? 1 : Math.ceil(segCoords.length / 18);
-                              if (k !== 0 && k !== segCoords.length - 1 && k % stride !== 0) return null;
-                              return (
-                                <circle key={k} cx={c.x} cy={c.y} r="2.2" fill={color} opacity="0.85">
-                                  <title>{`${s.plateNo} · ${c.p.time}: ${c.p.val}${focusedDef?.unit ? ` ${focusedDef.unit}` : ""}`}</title>
-                                </circle>
-                              );
-                            })}
-                          </g>
-                        );
-                      })}
-                    </g>
-                  );
-                })}
-              </svg>
+              <SignalExplorer
+                key={JSON.stringify([scopeKey,windowDates, displayedSeries.map(([id,s])=>[id,s.pts[0].ts,s.pts.at(-1)?.ts,s.pts.length])])}
+                series={displayedSeries.map(([id,s])=>({...s,color:SERIES_COLORS[vehicleSeries.findIndex(([vid])=>vid===id)]}))}
+                load={windowDates ? async (pixels,zoom,signal)=>{
+                  const result: WindowData[]=[];
+                  for(const [vehicleId] of displayedSeries){
+                    const filters={
+                      vehicleId, subsystem:analysis.system || subsystem, signalField:focused.field,
+                      from:zoom ? new Date(Math.ceil(zoom[0])).toISOString() : windowDates[0],
+                      to:zoom ? new Date(Math.floor(zoom[1])+1).toISOString() : windowDates[1],
+                      pixels:String(pixels),detail:zoom?"raw":"plot"
+                    };
+                    result.push(await api<WindowData>("/gbos2/reports/signal-window/query","POST",
+                      {page:1,pageSize:1,filters},signal));
+                  }
+                  return result;
+                } : undefined}
+                metrics={selectedMetrics}
+                unit={focusedDef?.unit}
+                range={focusedDef?.range}
+              />
             </>
           )}
 
@@ -645,7 +533,7 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
       <div className="ai-chart-card">
         <h4>
           <TrendingUp size={15} />
-          <span>连续变化物理量排行（可看变化曲线 · 点击切换上方视图）</span>
+          <span>连续变化物理量排行 · 抽样概览{windowDates ? "（点击信号查看全量统计）" : ""}</span>
         </h4>
         {numericSignals.length ? (
           <div className="ai-fault-table-wrap">
@@ -656,7 +544,7 @@ export function SubsystemSignalPanel({ analysis, subsystem, signalField, onSelec
                   <th>变化曲线</th>
                   <th>样本最多车辆 · 起 → 止</th>
                   <th>首尾差 / 累计波动</th>
-                  <th>实际区间 / 协议范围</th>
+                  <th>采样区间 / 协议范围</th>
                 </tr>
               </thead>
               <tbody>

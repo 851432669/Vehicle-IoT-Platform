@@ -1,3 +1,5 @@
+import {investigate} from "./diagnostic";
+import {diagnosticReader} from "./diagnostic-reader";
 import { accessLevel } from "@/lib/access-policy";
 import {
   TOOL_POLICY_META,
@@ -1974,6 +1976,15 @@ export async function runAgentChat(
     userId: String(ctx.identity.user.userId),
     isAdmin: accessLevel(ctx.identity) === "admin",
   });
+
+  const checked=latest&&await investigate(diagnosticReader(ctx,llm,options?.abortSignal),latest,workingContext,options?.uiContext?.vehicleId);
+  if(checked){
+    for(const step of checked.trace)onEvent?.({type:"tool_done",...step});
+    onEvent?.({type:"delta",text:checked.reply});
+    return {mode:checked.usedModel?"llm":"local-rag",model:checked.usedModel?llm?.model:undefined,
+      reply:checked.reply,toolTrace:checked.trace,actions:checked.actions,citations:[],confirmations:[],
+      knowledgeStats:knowledgeStats(String(ctx.identity.user.tenantId)),updatedContext:checked.memory};
+  }
 
   if (!latest) {
     return {

@@ -1,0 +1,11 @@
+.modal{margin:auto;width:min(980px,94vw);height:min(780px,90vh);background:#f6f9fb;color:#163649;border:0;padding:26px;border-radius:18px;text-align:left;white-space:normal;overflow:auto;font:15px/1.65 "Microsoft YaHei",sans-serif}
+.modal::backdrop{background:#132e4166}
+.modal .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.modal strong{margin-right:auto;font-size:18px}
+.modal p{margin:14px 0;color:#506475;white-space:pre-wrap}
+.modal button,.modal input:not([type=checkbox]),.modal select{background:white;border:1px solid #c5d6df;color:#184553;padding:8px 12px;border-radius:9px;font:inherit}
+.modal button,.modal summary{cursor:pointer}
+.modal button:hover,.modal .bar:nth-of-type(2) button{background:#116954;color:white}
+.modal button:disabled{opacity:.5;cursor:default}
+.modal details{background:white;border-bottom:1px solid #e0e9ee;padding:12px 16px}
+.modal summary{list-style:revert}

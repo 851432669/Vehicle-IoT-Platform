@@ -1,5 +1,6 @@
 "use client";
 
+import { AiEvaluation } from "./AiEvaluation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -150,6 +151,7 @@ const TOOL_LABELS: Record<string, string> = {
   query_fault_alarms: "查询报警",
   correlate_fault_freeze_frame: "核查故障冻结帧",
   get_vehicle_profile_report: "读取车辆报告",
+  signal_event:"异常依据",signal_window:"原始信号与统计",vehicle_scope:"查询范围",vehicle_records:"业务记录",diagnostic_plan:"查询计划",
   get_telemetry_playback: "查询历史轨迹",
   generate_daily_risk_brief: "汇总车队风险",
   context_memory: "加载会话范围",
@@ -457,6 +459,7 @@ export function AiAssistantDrawer({
   const [meta, setMeta] = useState<{ mode: string; model?: string | null; knowledgeCount: number } | null>(null);
 
   // 自带模型 API 配置状态
+  const [canEvaluate,setCanEvaluate]=useState(false);
   const [llmConfig, setLlmConfig] = useState<MaskedLlmConfig | null>(null);
   const [presets, setPresets] = useState<PresetItem[]>([]);
   const [localOllamaAvailable, setLocalOllamaAvailable] = useState(true);
@@ -493,9 +496,10 @@ export function AiAssistantDrawer({
     ]);
     if (chatRes?.ok && !signal?.aborted) {
       const payload = (await chatRes.json()) as {
-        data?: { mode?: string; model?: string | null; knowledgeStats?: { total?: number } };
+        data?: { canEvaluate?:boolean; mode?: string; model?: string | null; knowledgeStats?: { total?: number } };
       };
       if (payload?.data) {
+        setCanEvaluate(payload.data.canEvaluate===true);
         setMeta({
           mode: payload.data.mode === "llm" ? `自有 API (${payload.data.model || "已连接"})` : "本地 Hybrid RAG",
           model: payload.data.model,
@@ -1050,6 +1054,7 @@ export function AiAssistantDrawer({
   }, [open, autoAskRequest, onConsumeAutoAsk]);
 
   function handleAction(action: AgentAction, reportPayload?: VehicleProfileReport) {
+    if(action.type==="navigate"&&action.path?.startsWith("/signal-analysis?")){window.open(action.path,"_blank","noopener,noreferrer");return;}
     if (action.type === "focus_vehicle" && action.vehicleId) {
       if (standalone) {
         navigate(action.path || "/index", { vehicleId: action.vehicleId, plateNo: action.plateNo });
@@ -1128,6 +1133,7 @@ export function AiAssistantDrawer({
           </div>
 
           <div className="ai-drawer-head-actions">
+            {canEvaluate&&<AiEvaluation/>}
             <button
               type="button"
               className={`ai-head-btn${showLlmPanel ? " is-active" : ""}${llmConfig?.configured ? " is-connected" : ""}`}
@@ -1768,7 +1774,7 @@ export function AiAssistantDrawer({
                     )}
                     {msg.toolTrace && msg.toolTrace.length > 0 && (
                       <details className="ai-msg-citations ai-query-details">
-                        <summary><Wrench size={13} /> 查询过程 ({msg.toolTrace.length})</summary>
+                        <summary><Wrench size={13} /> 分析依据 ({msg.toolTrace.length})</summary>
                         <ul>{msg.toolTrace.map((step, i) => <li key={i}>
                           <strong>{TOOL_LABELS[step.tool] || "查询记录"}</strong>
                           {step.summary && <p>{step.summary}</p>}

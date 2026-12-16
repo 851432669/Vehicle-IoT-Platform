@@ -63,11 +63,13 @@ export function VehicleFolderPicker({ vehicles, selectedIds, onChange, emptyMean
     const dialog = trigger.closest(".ai-report-modal");
     if (dialog) observer.observe(dialog);
     window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
     viewport?.addEventListener("resize", position);
     viewport?.addEventListener("scroll", position);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
       viewport?.removeEventListener("resize", position);
       viewport?.removeEventListener("scroll", position);
     };

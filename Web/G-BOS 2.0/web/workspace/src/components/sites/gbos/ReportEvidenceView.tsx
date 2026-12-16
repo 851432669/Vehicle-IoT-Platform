@@ -49,7 +49,8 @@ export function ReportEvidenceSectionView({ section }: { section: EvidenceSectio
 }
 
 export function ReportEvidenceView({ evidence }: { evidence: ReportEvidence }) {
-  return <article className="report-evidence" aria-label={evidence.title}>
+  const root=useRef<HTMLElement>(null);
+  return <article ref={root} className="report-evidence" aria-label={evidence.title}>
     <header className="report-evidence-cover">
       <h3>{evidence.title}</h3>
       <p>{evidence.scope}</p>
@@ -65,6 +66,10 @@ export function ReportEvidenceView({ evidence }: { evidence: ReportEvidence }) {
         </div>)}
       </div>
     </section>
+    <nav className="no-print" aria-label="报告目录" style={{display:"flex",flexWrap:"wrap",gap:8}}>
+      {[...evidence.sections.map(s=>s.title),"数据来源与计算口径"].map((title,i)=>
+        <button type="button" key={i} onClick={()=>root.current?.querySelectorAll(":scope > section")[i+1]?.scrollIntoView({block:"start"})}>{i+1}　{title}</button>)}
+    </nav>
     {evidence.sections.map(section => <ReportEvidenceSectionView key={section.title} section={section} />)}
     <section>
       <h3>数据来源与计算口径</h3>
