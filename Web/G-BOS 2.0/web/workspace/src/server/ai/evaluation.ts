@@ -63,7 +63,7 @@ export async function regression(){
 }
 
 // Re-read exact samples independently of the window metrics. No expected vehicle values are embedded.
-export async function live(reader:Reader,vehicle:string,day:string){
+export async function live(reader:Reader,vehicle:string,day:string,onRow?:(row:Score)=>void){
  const out:Score[]=[],cars=await reader.cars();
  const target=cars.filter(c=>c.aliases.some(v=>v.toLowerCase()===vehicle.toLowerCase()));
  if(target.length!==1)throw Error("vehicle");
@@ -79,6 +79,7 @@ export async function live(reader:Reader,vehicle:string,day:string){
    let passed=false;
    try{passed=!!r&&r.memory.analysis?.id===id&&r.memory.lastFrom===day&&await verify(r)}catch{}
    out.push({group:"实车复核",question:q,expected,actual:r?.reply||"未取得结果",passed,ms:Math.round(performance.now()-start),tools:r?.trace.map(t=>t.summary)||[]});
+   onRow?.(out[out.length-1]);
    return r;
  };
  const prefix=vehicle+" "+day+" ";

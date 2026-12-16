@@ -7,6 +7,27 @@ import s from "./AiEvaluation.module.css";
 import type {EvaluationSummary} from "@/server/ai/session-store";
 type Run=EvaluationSummary & {rows:Score[];history:EvaluationSummary[]};
 const names:Record<string,string>={live:"实车",regression:"样例",model:"模型计划"};
+async function readRun(res:Response,progress:(row:Score)=>void):Promise<Run>{
+ if(!res.headers.get("content-type")?.includes("application/x-ndjson"))return res.json();
+ if(!res.body)throw Error("未收到评测结果");
+ const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+ let buffer="";
+ try{
+   for(;;){
+     const {done,value}=await reader.read();
+     if(done)throw Error("评测连接中断，请重试");
+     const lines=(buffer+value).split("\n");
+     buffer=lines.pop()||"";
+     for(const line of lines){
+       if(!line.trim())continue;
+       const event=JSON.parse(line);
+       if(event.type==="row")progress(event.row);
+       if(event.type==="done")return event.data;
+       if(event.type==="error")throw Error("请检查车辆全名、日期和查询权限");
+     }
+   }
+ }finally{reader.releaseLock()}
+}
 export function AiEvaluation(){
  const ref=useRef<HTMLDialogElement>(null);
  const ctrl=useRef<AbortController|null>(null);
@@ -14,15 +35,17 @@ export function AiEvaluation(){
  const [vehicle,setVehicle]=useState(""),[date,setDate]=useState(beijingDate());
  const [runs,setRuns]=useState<Run[]>([]),[idx,select]=useState(0);
  const [status,notify]=useState(""),[busy,loading]=useState(false),[failed,filter]=useState(false);
+ const [partial,setPartial]=useState<Score[]>([]);
  const report=runs[idx],rows=report?.rows||[],pass=rows.filter(r=>r.passed).length;
  async function run(mode:string){
    const controller=new AbortController();ctrl.current=controller;
-   loading(true);notify(mode==="model"?"模型计划评测中…":mode==="live"?"正在回查原始帧…":"正在运行固定样例…");
+   setPartial([]);loading(true);notify(mode==="model"?"模型计划评测中…":mode==="live"?"正在回查原始帧…":"正在运行固定样例…");
    try{
-     const res=await fetch("/api/ai/evaluation",{method:"POST",headers:{"Content-Type":"application/json"},
+     const res=await fetch("/api/ai/evaluation",{method:"POST",headers:{Accept:mode==="live"?"application/x-ndjson":"application/json","Content-Type":"application/json"},
        body:JSON.stringify({mode,vehicle,date}),signal:controller.signal});
      if(!res.ok)throw Error(res.status===412?"请先接入模型":res.status===403?"仅管理员可评测":res.status===409?"当前评测仍在执行":"请检查登录状态、车辆全名、日期和查询权限");
-     const data:Run=await res.json();
+     const data=await readRun(res,row=>setPartial(prev=>[...prev,row]));
+     setPartial([]);
      setHistory(data.history);setRuns(old=>[data,...old].slice(0,10));select(0);filter(false);notify("");
    }catch(e){notify(controller.signal.aborted?"已取消":e instanceof Error?e.message:"评测未完成")}
    finally{loading(false);ctrl.current=null}
@@ -39,7 +62,7 @@ export function AiEvaluation(){
      fetch("/api/ai/evaluation",{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(setHistory).catch(()=>setHistory([]));
    }}>AI 评测中心</button>
    <dialog aria-label="AI 评测中心" className={s.modal} ref={ref} onClose={()=>ctrl.current?.abort()}>
-    <div className={s.bar}><strong>AI 评测中心　v0.12.0</strong><button onClick={()=>ref.current?.close()}>关闭</button></div>
+    <div className={s.bar}><strong>AI 评测中心　v0.12.1</strong><button onClick={()=>ref.current?.close()}>关闭</button></div>
     <p>固定样例使用模拟车辆。实车复核按北京时间查询一天，核对峰值、断档、突变和多轮追问。两项都运行本地诊断，不调用外部模型。</p>
     <div className={s.bar}>
      <button disabled={busy} onClick={()=>run("regression")}>运行 100 条固定样例</button>
@@ -54,6 +77,9 @@ export function AiEvaluation(){
      {history.map(h=><p key={h.at}>{beijingTime(h.at)}　{names[h.mode]} · {h.model}　v{h.version}　{h.passed}/{h.total} 通过　{h.ms} ms {h.tokens!=null?" · "+h.tokens+" tokens":""}</p>)}
     </details>
     <p role="status">{status}</p>
+    {partial.length>0&&<section aria-live="polite"><strong>本次实车复核 · 已完成 {partial.length} 项</strong>
+     {partial.map(row=><p key={row.question}>{row.passed?"通过":"未通过"} · {row.question}　{row.actual}</p>)}
+    </section>}
     {report&&<>
       <div className={s.bar}>
        <strong>{pass} / {rows.length} 通过　{report.ms} ms</strong>
