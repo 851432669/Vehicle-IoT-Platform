@@ -153,7 +153,7 @@ export async function callGbosBackend<T>(
     },
     body: hasJsonBody ? JSON.stringify(body ?? {}) : undefined,
     cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(endpoint === "/gbos2/reports/signal-window/query" ? 90_000 : 15_000),
   });
   const payload = (await response.json()) as { code?: number; message?: string; msg?: string; data?: T };
   if (!response.ok || (payload.code != null && payload.code !== 200)) {
