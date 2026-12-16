@@ -5,6 +5,7 @@ import type { AccountIdentity } from "@/lib/access-policy";
 import type { AgentAction, AgentInlineWidget, AutoExecutedAction, PendingConfirmation } from "./tools";
 
 export interface SessionWorkingContext {
+  analysis?: import("./diagnostic").Scope;
   lastVehicleId?: string;
   lastVehicleName?: string;
   lastSubsystem?: string;
@@ -90,6 +91,26 @@ function userDir(identity: AccountIdentity): string {
   const dir = path.join(resolveAiDataDir(), ownerNamespace(identity));
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+
+// Store aggregate scores only. Raw vehicle readings stay in the live response.
+export type EvaluationSummary={version:string;mode:string;model:string;at:string;passed:number;total:number;ms:number;tokens?:number};
+export function evaluationHistory(identity:AccountIdentity,entry?:EvaluationSummary){
+ const file=path.join(userDir(identity),"evaluation-summary.json");
+ let entries:EvaluationSummary[]=[];
+ if(fs.existsSync(file)){
+   const values=JSON.parse(fs.readFileSync(file,"utf8"));
+   if(!Array.isArray(values))throw Error("评测记录格式错误");
+   entries=values;
+ }
+ if(entry){
+   entries=[entry,...entries].slice(0,30);
+   const tmp=file+"."+crypto.randomUUID()+".tmp";
+   fs.writeFileSync(tmp,JSON.stringify(entries),"utf8");
+   fs.renameSync(tmp,file);
+ }
+ return entries;
 }
 
 function assertValidSessionId(sessionId: string): string {

@@ -247,6 +247,11 @@ function evidencePage(evidence: ReportEvidence, number: number, continued: strin
   return { canvas, ctx };
 }
 
+export async function buildEvidencePdf(evidence:ReportEvidence){
+  await document.fonts.ready;
+  return encodeReportPdf(await evidencePages(evidence));
+}
+
 async function evidencePages(evidence: ReportEvidence) {
   const pages: Awaited<ReturnType<typeof jpegPage>>[] = [];
   let page = evidencePage(evidence, 1, "");
@@ -354,14 +359,29 @@ async function evidencePages(evidence: ReportEvidence) {
     await write(item.text, 20);
     y += 9;
   }
+  const contents=[...evidence.sections.map(section=>section.title),"数据来源与计算口径"];
+  await heading("报告目录", 27, contents.length*38);
+  const directory=page;
+  const directoryIndex=pages.length;
+  const positions:number[]=[];
+  const pageNumbers:number[]=[];
+  for (const [i,title] of contents.entries()){
+    positions.push(y+20);
+    await write(String(i+1).padStart(2,"0")+"     "+title,20,blue);
+  }
+  // Keep the directory canvas until pagination of variable-height tables is complete.
+  pages.push({bytes:new Uint8Array(0),width:WIDTH,height:HEIGHT});
+  page=evidencePage(evidence,pages.length+1,"");
+  y=213;
   for (const section of evidence.sections) {
     continued = section.title;
     const next = section.figures?.[0];
     await heading(section.title, 27, next ? reportFigureHeight(next) + 64 : 220);
+    pageNumbers.push(pages.length+1);
     if (section.note) await write(section.note, 18, MUTED);
     for (const figure of section.figures ?? []) {
       const height = reportFigureHeight(figure);
-      await reserve(height + 80);
+      await reserve(height + 30 + wrap(page.ctx, figure.caption, width - 3, 16).length * 25);
       paintEvidenceFigure(page.ctx, figure, left, y, width);
       y += height + 6;
       await write(figure.caption, 16, MUTED);
@@ -371,10 +391,13 @@ async function evidencePages(evidence: ReportEvidence) {
   }
   continued = "数据来源与计算口径";
   await heading(continued, 27, 56);
+  pageNumbers.push(pages.length+1);
   for (const [index, method] of evidence.methods.entries()) {
     await write(String(index + 1) + "  " + method, 18, MUTED);
   }
   pages.push(await jpegPage(page.canvas));
+  pageNumbers.forEach((n,i)=>label(directory.ctx,"P. "+n,WIDTH-138,positions[i],18,MUTED));
+  pages[directoryIndex]=await jpegPage(directory.canvas);
   return pages;
 }
 

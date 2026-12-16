@@ -1,0 +1,45 @@
+.desk{height:100dvh;overflow:auto;background:#f1f5f7;color:#183047;padding:0 2vw 36px;font:14px/1.5 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.desk *{box-sizing:border-box}
+.desk header,.toolbar,.heading,.help,.events>div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.desk header{height:68px}.desk header span,.help b{margin-left:auto}
+.desk h1,.desk h2{margin:0;font-weight:650}.desk h1{font-size:21px}.desk h2{font-size:16px}
+.desk a,.summary button,.desk summary{color:#117460}
+.desk select,.desk input,.desk button{font:inherit;background:white;border:1px solid #d6e1e7;border-radius:8px;color:inherit;padding:7px 11px;max-width:100%}
+.desk button,.desk summary{cursor:pointer}.desk button:hover:not(:disabled){background:#e2f4ef;color:#026b56}.desk button:disabled{opacity:.52}
+.toolbar,.desk aside,.desk section{border:1px solid #dae3e9;border-radius:15px;background:white;padding:15px;min-width:0}
+.toolbar :global(.ai-folder-trigger){width:260px;max-width:100%;height:37px;color:#125e52}
+.toolbar :global(.ai-folder-trigger) span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cars{display:flex;align-items:center;gap:8px;overflow-x:auto;padding-top:12px;white-space:nowrap}
+.cars strong{font-size:13px;color:#53697d}
+.cars button{padding:5px 12px;border-radius:18px}
+.cars button[aria-pressed=true]{background:#107360;color:white;border-color:#107360}
+.toolbar button:first-of-type{color:white;background:#107360}
+.grid{display:grid;grid-template-columns:245px minmax(0,1fr);gap:15px;margin-top:15px;align-items:start}
+.desk aside{position:sticky;top:10px}.desk aside>input,.desk aside>select{margin-top:10px;width:100%}
+.list{max-height:calc(100dvh - 335px);overflow:auto;margin-top:14px}
+.list summary{padding:9px 5px;font-weight:600}.list label{display:flex;align-items:center;gap:7px;padding:6px 3px;cursor:pointer;font-size:13px;overflow-wrap:anywhere}
+.list label:has(:checked){color:#08745d;background:#ecf7f4;border-radius:7px}.list input{accent-color:#127760}
+.heading{margin:4px 0 12px}.heading span,.help,.desk small{color:#61768a;font-size:12px}.heading button:first-of-type{margin-left:auto}
+.help{margin:10px 0 16px}.chart{border:1px solid #dce6eb;border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:182px minmax(0,1fr);border-bottom:1px solid #dce6eb;align-items:stretch}
+.row>strong{padding:10px 16px;font-size:13px}
+.info{padding:9px 12px;border-left:4px solid;background:#f8fafb;min-height:105px;overflow-wrap:anywhere}
+.info>*{display:block}.info strong{font-size:13px}.info b{font-size:16px}
+.info button{float:right;border:0;background:none;padding:0 3px}
+.lane,.rail{position:relative;background:linear-gradient(90deg,#e4ebef 1px,transparent 1px) 0 0/25% 100%,linear-gradient(#eaf0f4 1px,transparent 1px) 0 0/100% 50%}
+.rail button{position:absolute;top:9px;height:20px;background:#de5858;min-width:5px;border:0;padding:0}
+.lane small,.rail small{position:absolute;top:50%;left:12px;transform:translateY(-50%);pointer-events:none}
+.lane svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none;user-select:none}
+.pins{position:absolute;left:6px;top:2px;background:#ffffffdc;font-size:12px;pointer-events:none}
+.axis{margin-left:182px;display:flex;justify-content:space-between;font-size:11px;padding:7px 2px;color:#53697d}
+.events{max-height:215px;overflow:auto}.events>div{padding:6px;border-top:1px solid #edf0f2;font-size:13px}
+.summary{margin-top:16px;border-radius:12px;background:#eff8f6;padding:16px}.summary p{font-size:13px;margin:7px 0}.summary button{padding:1px 5px;color:#067059}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.desk aside{position:static}.list{max-height:140px}.row{grid-template-columns:130px minmax(0,1fr)}.axis{margin-left:130px}.axis span:nth-child(even){display:none}.desk header span{display:none}.toolbar{gap:6px}}
+
+.diagnostics{background:#f7fafb;border:1px solid #dae6e7;border-radius:12px;padding:12px 16px;margin:16px 0;color:#244250;font-size:13px}
+.diagnostics details{color:#56717e;line-height:1.85}
+.findings{max-height:280px;overflow:auto}
+.findings article{display:flex;align-items:center;justify-content:space-between;gap:10px;background:white;padding:10px 14px;border-left:3px solid #df942d;border-radius:6px;margin-top:8px;line-height:1.8}
+.findings strong{color:#97500e}
+.findings button{flex:none}
+.context{margin-top:12px;background:#e9f6f2;border-radius:10px;padding:12px;line-height:1.9}

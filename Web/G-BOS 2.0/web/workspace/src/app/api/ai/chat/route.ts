@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     code: 200,
     data: {
+      canEvaluate: owner.isAdmin,
       mode: masked.configured ? "llm" : "local-rag",
       model: masked.configured ? masked.model : null,
       provider: masked.configured ? masked.provider : null,

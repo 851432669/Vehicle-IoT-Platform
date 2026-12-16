@@ -1,6 +1,7 @@
 import { paintReportChart } from "./report-charts";
 import type { ReportFigure } from "./report-evidence";
 
+import {beijingTime} from "./beijing-time";
 const ink = "#162d43";
 const secondary = "#465d70";
 const line = "#dbe4ed";
@@ -33,7 +34,9 @@ export function paintEvidenceFigure(ctx: CanvasRenderingContext2D, figure: Repor
   ctx.strokeStyle = line;
   ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
   text(ctx, figure.title, 20, 31, 22);
-  if (figure.kind === "overview") {
+  if (figure.kind === "signal") {
+    signalPlot(ctx,figure,width);
+  } else if (figure.kind === "overview") {
     overview(ctx, figure, width);
   } else if (figure.kind === "heatmap") {
     heatmap(ctx, figure, width);
@@ -41,6 +44,39 @@ export function paintEvidenceFigure(ctx: CanvasRenderingContext2D, figure: Repor
     scatter(ctx, figure, width);
   }
   ctx.restore();
+}
+
+
+function signalPlot(ctx:CanvasRenderingContext2D,fig:Extract<ReportFigure,{kind:"signal"}>,width:number){
+  const {start,end,track,marker}=fig,m=track.metrics!;
+  const x=(at:number)=>128+(width-184)*(at-start)/Math.max(1,end-start);
+  const y=(v:number)=>m.max===m.min?145:226-160*(v-m.min)/(m.max-m.min);
+  const ticks=track.labels?[...new Set(track.points.map(p=>p[1]))].sort((a,b)=>a-b):[m.min,(m.min+m.max)/2,m.max];
+  for(const v of new Set(ticks)){
+    ctx.strokeStyle=line;ctx.beginPath();ctx.moveTo(x(start),y(v));ctx.lineTo(x(end),y(v));ctx.stroke();
+    ctx.textAlign="right";
+    text(ctx,track.labels?.[v]?.slice(0,7)??String(+v.toFixed(3)),116,y(v)+6,15,secondary);
+  }
+  for(let i=0;i<=4;i++){
+    const ms=start+(end-start)*i/4;
+    ctx.textAlign=i===4?"right":i===0?"left":"center";
+    text(ctx,beijingTime(ms).slice(end-start>=86400000?5:11),x(ms),267,16,secondary);
+  }
+  ctx.beginPath();
+  track.points.forEach(([at,v,l,r],i)=>{
+    if(l!=null&&r!=null){ctx.fillStyle="#f8bb493b";ctx.fillRect(x(l),52,x(r)-x(l),188)}
+    if(!i||l!=null){ctx.moveTo(x(at),y(v));ctx.lineTo(x(at)+0.3,y(v))}
+    else if(track.labels)ctx.lineTo(x(at),y(track.points[i-1][1]));
+    ctx.lineTo(x(at),y(v));
+  });
+  ctx.lineWidth=2;ctx.lineCap="round";ctx.strokeStyle="#08796d";ctx.stroke();
+  if(marker!=null){
+    ctx.strokeStyle="#c94740";ctx.beginPath();ctx.setLineDash([6,4]);ctx.moveTo(x(marker),48);ctx.lineTo(x(marker),242);ctx.stroke();
+  }
+  if(!track.labels){
+    ctx.beginPath();ctx.arc(x(m.maxAt),y(m.max),5,0,2*Math.PI);ctx.fillStyle=blue;ctx.fill();
+    ctx.textAlign="right";text(ctx,"峰值 "+m.max+"   "+beijingTime(m.maxAt).slice(5),width-24,30,17,blue);
+  }
 }
 
 function overview(ctx: CanvasRenderingContext2D, figure: Extract<ReportFigure, {kind: "overview"}>, width: number) {
