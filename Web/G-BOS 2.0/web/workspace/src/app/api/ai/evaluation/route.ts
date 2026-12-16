@@ -30,18 +30,42 @@ export async function POST(request:NextRequest){
  const key=JSON.stringify([identity.user.tenantId,identity.user.userId]);
  if(running.has(key))return new NextResponse(null,{status:409});
  running.add(key);
+ const execute=async(progress?: (row:import("@/server/ai/evaluation").Score)=>void)=>{
  try{
    const start=Date.now();
    const llm=body.mode==="model"?getLlmConfig({tenantId:String(identity.user.tenantId),userId:String(identity.user.userId),isAdmin:true}):null;
    if(body.mode==="model"&&!llm)return new NextResponse(null,{status:412});
    let tokens:number|undefined;
    const reader=diagnosticReader({token,identity},llm,request.signal,n=>{tokens=(tokens??0)+n});
-   const rows=body.mode==="live"?await live(reader,vehicle.trim(),date):body.mode==="model"?await modelChecks(reader.plan!):await regression();
-   const summary={mode:body.mode,ms:Date.now()-start,at:new Date().toISOString(),version:"0.12.0",model:llm?.fastModel||llm?.model||"本地规则",
+   const rows=body.mode==="live"?await live(reader,vehicle.trim(),date,progress):body.mode==="model"?await modelChecks(reader.plan!):await regression();
+   const summary={mode:body.mode,ms:Date.now()-start,at:new Date().toISOString(),version:"0.12.1",model:llm?.fastModel||llm?.model||"本地规则",
      passed:rows.filter(r=>r.passed).length,total:rows.length,tokens};
    const history=evaluationHistory(identity,summary);
    return NextResponse.json({rows,...summary,history},
      {headers:{"Cache-Control":"private, no-store"}});
  }catch{return new NextResponse(null,{status:422})}
  finally{running.delete(key)}
+ }
+ if(body.mode!=="live"||request.headers.get("accept")!=="application/x-ndjson")return execute();
+ const encoder=new TextEncoder();
+ let closed=false;
+ const stream=new ReadableStream<Uint8Array>({
+   async start(controller){
+     function send(event:unknown){
+       if(!closed&&!request.signal.aborted)controller.enqueue(encoder.encode(JSON.stringify(event)+"\n"));
+     }
+     const heartbeat=setInterval(()=>send({type:"pending"}),5000);
+     try{
+       send({type:"pending"});
+       const response=await execute(row=>send({type:"row",row}));
+       if(response.ok)send({type:"done",data:await response.json()});
+       else send({type:"error"});
+     }finally{
+       clearInterval(heartbeat);
+       if(!closed)controller.close();
+     }
+   },
+   cancel(){closed=true}
+ });
+ return new Response(stream,{headers:{"Content-Type":"application/x-ndjson","Cache-Control":"private, no-store, no-transform","X-Accel-Buffering":"no"}});
 }
