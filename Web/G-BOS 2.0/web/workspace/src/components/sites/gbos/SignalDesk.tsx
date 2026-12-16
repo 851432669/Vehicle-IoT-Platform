@@ -83,7 +83,7 @@ export default function SignalDesk(){
   const [cursor,move]=useState<number>();
   const [drag,setDrag]=useState<number>();
   const down=useRef<number|undefined>(undefined);
-  const startDrag=(n:number|undefined)=>{down.current=n;setDrag(n)};
+  const startDrag=setDrag;
   const [playing,play]=useState(false);
   const [hover,setHover]=useState<{ms:number;values:Record<string,Track>}>();
   const [pins,pin]=useState<number[]>([]);
@@ -92,6 +92,7 @@ export default function SignalDesk(){
   const [radius,setRadius]=useState(300);
   const [scheme,setScheme]=useState<Record<string,string[]>>({});
   const [owner,setOwner]=useState("");
+  const [rule,setRule]=useState("");
   const [retry,refresh]=useState(0);
   const [a,b]=windowMs??[day(dates[0]),day(dates[1])+86400000-1];
   const valid=Number.isFinite(a)&&b>a&&b-a<31*86400000;
@@ -109,6 +110,9 @@ export default function SignalDesk(){
   useEffect(()=>{
     const controller=new AbortController();
     const q=new URLSearchParams(location.search);
+    async function init(){
+    await Promise.resolve();
+    if(controller.signal.aborted)return;
     const date=q.get("from")||beijingDate();
     setDates([date,q.get("to")||date]);
     const key=(q.get("system")||V)+"|"+q.get("field");
@@ -120,7 +124,6 @@ export default function SignalDesk(){
       if(until>at && until-at<30*86400000){setWindow([at-60000,until+60000]);pin([at,until])}
       else setWindow([at-300000,at+300000]);
     }
-    async function init(){
       const user=await api<{permissions:string[];user:{userId:string;tenantId:string}}>("/system/user/getInfo","GET",undefined,controller.signal);
       const can=(v:string)=>user.permissions?.some(p=>p==="*"||p==="*:*:*"||p===v);
       if(!can("gbos2:report:read"))throw new Error("当前账号没有报表读取权限");
@@ -149,8 +152,10 @@ export default function SignalDesk(){
   const [loadedScope,setLoadedScope]=useState("");
   const token=JSON.stringify([car,a,b,keys,retry,!!windowMs]);
   useEffect(()=>{
-    setLoadedScope("");
     const controller=new AbortController(), sig=controller.signal;
+    queueMicrotask(()=>{
+    if(sig.aborted)return;
+    setLoadedScope("");
     setTracks({});setEvents([]);setNote("");setRule("");
     if(!car||!valid)return;
     async function alarms(){
@@ -179,13 +184,16 @@ export default function SignalDesk(){
       }
     }
     void Promise.all([alarmTask,run()]).then(()=>{if(!sig.aborted)setLoadedScope(token)});
+    });
     return ()=>controller.abort();
   },[car,a,b,valid,keys,windowMs,retry,token]);
 
   useEffect(()=>{
     const c=new AbortController();
-    setExact({});
     async function run(){
+      await Promise.resolve();
+      if(c.signal.aborted)return;
+      setExact({});
       for(const ms of pins)for(const key of keys){
         if(c.signal.aborted)return;
         if(tracks[key]?.raw||!tracks[key]||sample(tracks[key],ms)!=="—")continue;
@@ -204,7 +212,11 @@ export default function SignalDesk(){
     const timer=setInterval(()=>move(old=>Math.min((old??a)+1000,b)),1000);
     return ()=>clearInterval(timer);
   },[playing,a,b]);
-  useEffect(()=>{if(cursor===b)play(false)},[cursor,b]);
+  useEffect(()=>{
+    if(cursor!==b||!playing)return;
+    const stop=setTimeout(()=>play(false),0);
+    return ()=>clearTimeout(stop);
+  },[cursor,b,playing]);
   useEffect(()=>{
     if(cursor==null||drag!=null||!car||!keys.every(key=>tracks[key]))return;
     const c=new AbortController();
@@ -220,7 +232,6 @@ export default function SignalDesk(){
     return ()=>{clearTimeout(timer);c.abort()};
   },[cursor,drag,keys,tracks,car]);
 
-  const [rule,setRule]=useState("");
   const diagnosis=useMemo(()=>diagnose(tracks),[tracks]);
   const filtered=diagnosis.findings.filter(f=>!rule||f.title===rule);
   const checked=Object.values(tracks).filter(t=>t.diagnostics&&t.points.length).length;
@@ -312,7 +323,7 @@ export default function SignalDesk(){
             <b>{at!=null?tick(at):"移动查看同一秒绘图值"}</b></div>
           <div className={s.chart}>
             <div className={s.row}><strong>事件时间轴</strong>
-              <div className={s.rail}>{events.map((e,i)=><button key={i} title={e.title+" "+tick(e.at)} style={{left:x(e.at)/10+"%",width:Math.max(.45,(x(Math.min(b,e.end??e.at))-x(e.at))/10)+"%"}} onClick={()=>center(e.at)}/>)}
+              <div className={s.rail}>{events.map((e,i)=><button key={i} title={e.title+" "+tick(e.at)} style={{left:x(e.at)/10+"%",width:Math.max(.45,(x(Math.min(b,e.end??e.at))-x(e.at))/10)+"%"}} onClick={()=>center(e.at,radius)}/>)}
               {!events.length&&<small>{eventNote||"本窗未返回报警"}</small>}</div>
             </div>
             {keys.map((key,i)=>{
@@ -329,11 +340,11 @@ export default function SignalDesk(){
                 <div className={s.lane}>
                   {!t?.points.length&&<small>{!t?"读取中…":t.error||"该时段没有有效记录"}</small>}
                   <svg viewBox="0 0 1000 96" preserveAspectRatio="none" aria-label={o.field}
-                    onPointerDown={e=>{if(e.button!==0)return;play(false);e.currentTarget.setPointerCapture(e.pointerId);startDrag(time(e));move(time(e))}}
-                    onPointerMove={e=>{if(!playing)move(time(e))}} onPointerLeave={()=>{if(drag==null&&!playing)move(undefined)}} onPointerCancel={reset}
+                    onPointerDown={e=>{if(e.button!==0)return;play(false);e.currentTarget.setPointerCapture(e.pointerId);down.current=time(e);startDrag(down.current);move(down.current)}}
+                    onPointerMove={e=>{if(!playing)move(time(e))}} onPointerLeave={()=>{if(drag==null&&!playing)move(undefined)}} onPointerCancel={()=>{down.current=undefined;reset()}}
                     onDoubleClick={()=>{choose(undefined);zoom()}}
                     onPointerUp={e=>{
-                      const drag=down.current;
+                      const drag=down.current;down.current=undefined;
                       if(drag==null)return;
                       const end=time(e);startDrag(undefined);
                       if(Math.abs(x(end)-x(drag))>7&&Math.abs(end-drag)>=2000)zoom([Math.min(end,drag),Math.max(end,drag)]);
@@ -396,9 +407,9 @@ export default function SignalDesk(){
           {eventNote&&<small>{eventNote}</small>}
           <div className={s.events}>{incidents.length===0?<p>当前区间没有可回放的事件</p>:incidents.slice(0,200).map((e,i)=>
             <div key={i}><b style={{color:e.gap?"#995510":"#c13944"}}>{e.title}</b>
-            <button onClick={()=>center(e.at)}>{tick(e.at)}</button>
+            <button onClick={()=>center(e.at,radius)}>{tick(e.at)}</button>
             {!e.gap&&<button onClick={()=>center(e.at,30)}>报警前后分析</button>}
-            {e.end!=null?<><span>{seconds(e.end-e.at)}</span><button onClick={()=>center(e.end!)}>{e.gap?"间隔后":"结束"} {tick(e.end)}</button>
+            {e.end!=null?<><span>{seconds(e.end-e.at)}</span><button onClick={()=>center(e.end!,radius)}>{e.gap?"间隔后":"结束"} {tick(e.end)}</button>
             {e.end>e.at&&e.end<=b&&<button onClick={()=>compare(e.at,e.end!)}>对照两端</button>}</>:<small>无结束记录</small>}</div>)}</div>
           {incidents.length>200&&<small>展示前 200 项，缩小时间窗可查看其他记录。</small>}
           <div className={s.summary}><strong>窗口分析</strong>
