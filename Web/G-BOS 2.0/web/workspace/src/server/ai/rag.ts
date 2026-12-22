@@ -1,3 +1,4 @@
+import {localRank} from "./bge.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -6,7 +7,8 @@ import { modelFetch, getLlmConfig, type LlmOwner } from "./llm-config";
 
 export type KnowledgeCategory = "protocol" | "signal" | "navigation" | "custom";
 
-export interface KnowledgeDoc {
+import {metadata,compatibility,splitProtocol,type Fit,type NodeInfo} from "./protocol-tree.ts";
+export interface KnowledgeDoc extends NodeInfo {
   id: string;
   category: KnowledgeCategory;
   scope: string;
@@ -47,7 +49,20 @@ export function findMaintenanceSop(tenantId: string, scope: MaintenanceSopScope)
   });
 }
 
-const STATIC_DOCS = knowledgeIndex as KnowledgeDoc[];
+const STATIC_DOCS:KnowledgeDoc[] = (knowledgeIndex as KnowledgeDoc[]).flatMap(doc=>{
+ const loc=doc.source.match(/\(第\s*\d+\s*[页行]\)/)?.[0];
+ if(!loc)return [doc];
+ const documentId=doc.source.replace(loc,"").trim();
+ const fit=metadata({},documentId+" "+doc.title);
+ return splitProtocol(doc.content,doc.id,fit).map((chunk,i)=>({...doc,...chunk,documentId,location:loc,parentId:doc.id,id:i?doc.id+"-"+i:doc.id,part:i+1}));
+});
+export function sourceContext(tenantId:string,id:string){
+ const docs=[...listCustomKnowledgeDocs(tenantId),...STATIC_DOCS];
+ const doc=docs.find(d=>d.id===id&&(d.scope==="public_protocol"||d.scope==="tenant:"+tenantId));
+ if(!doc)return null;
+ const siblings=doc.parentId?docs.filter(d=>d.scope===doc.scope&&d.parentId===doc.parentId):[doc];
+ return {doc,parts:siblings.sort((x,y)=>(x.part||0)-(y.part||0)).map(d=>({id:d.id,content:d.content}))};
+}
 
 /** 车联网口语 -> CAN/协议专业术语扩展映射（Hybrid RAG 语义召回层）。 */
 const SEMANTIC_EXPANSIONS: [RegExp, string[]][] = [
@@ -111,10 +126,10 @@ function writeCustomKnowledgeDocs(tenantId: string, docs: KnowledgeDoc[]): void 
 /** 将上传的维保手册/协议/CSV 文本按段落切分为 ~650 字重叠知识块写入租户自定义库。 */
 export function addCustomKnowledgeDoc(
   tenantId: string,
-  input: { title: string; source: string; category?: KnowledgeCategory; content: string },
+  input: { title: string; source: string; category?: KnowledgeCategory; fit?:Fit; content: string },
 ): { addedCount: number; docIds: string[] } {
   const cleanTitle = input.title.trim().slice(0, 80) || "自定义文档";
-  const cleanSource = input.source.trim().slice(0, 80) || "用户上传";
+  const cleanSource = input.source.trim().slice(0, 200) || "用户上传";
   const sopScope = sopScopeFromTitle(cleanTitle);
   if (sopScope && (sopScope.length !== 4 || sopScope.some(value => !value) || /^用户上传/.test(cleanSource))) {
     throw new Error("维修 SOP 标题需填车型、协议版本、子系统、故障码，来源需填写手册名称及版本。");
@@ -122,19 +137,11 @@ export function addCustomKnowledgeDoc(
   const cleanText = input.content.replace(/\r\n/g, "\n").trim();
   if (!cleanText) throw new Error("文档内容不能为空");
 
-  const chunks: string[] = [];
-  const chunkSize = 650;
-  const overlap = 100;
-  for (let start = 0; start < cleanText.length; start += chunkSize - overlap) {
-    const slice = cleanText.slice(start, start + chunkSize).trim();
-    if (slice) chunks.push(slice);
-    if (start + chunkSize >= cleanText.length) break;
-    if (chunks.length >= 60) break;
-  }
-
   const now = new Date().toISOString();
   const groupId = crypto.randomUUID().slice(0, 8);
   const existing = listCustomKnowledgeDocs(tenantId);
+  const chunks=splitProtocol(cleanText,groupId,metadata(input.fit,cleanSource+" "+cleanTitle));
+  if(chunks.length+existing.length>600)throw Error("超过共享库 600 片容量，未写入。请整理旧资料或拆分文件。");
   const created: KnowledgeDoc[] = chunks.map((chunk, i) => ({
     id: `custom-${groupId}-${i + 1}`,
     category: input.category || "custom",
@@ -142,7 +149,7 @@ export function addCustomKnowledgeDoc(
     source: cleanSource,
     title: chunks.length > 1 ? `${cleanTitle} (${i + 1}/${chunks.length})` : cleanTitle,
     keywords: tokenize(cleanTitle).slice(0, 12),
-    content: chunk,
+    ...chunk,
     createdAt: now,
   }));
 
@@ -292,7 +299,7 @@ async function fetchEmbeddings(
 /** 同步精确/语义检索：覆盖静态知识库 + 当前租户自定义上传文档，支持 MMR 来源多样性去重。 */
 export function searchKnowledge(
   query: string,
-  options?: { category?: KnowledgeCategory | "all"; limit?: number; tenantId?: string },
+  options?: { category?: KnowledgeCategory | "all"; fit?:Fit; limit?: number; tenantId?: string },
 ): KnowledgeHit[] {
   const clean = query.trim();
   if (!clean) return [];
@@ -312,7 +319,7 @@ export function searchKnowledge(
 
   const candidates: KnowledgeHit[] = [];
   for (const doc of allDocs) {
-    if (sopScopeFromTitle(doc.title)) continue;
+    if (sopScopeFromTitle(doc.title)||compatibility(doc.fit,options?.fit)==="不匹配") continue;
     if (category !== "all" && doc.category !== category) continue;
     if (doc.scope !== "public_protocol" && (!options?.tenantId || doc.scope !== `tenant:${options.tenantId}`)) {
       continue;
@@ -347,7 +354,8 @@ export function searchKnowledge(
 
     // 若为用户主动上传的自定义手册且命中关键词，额外小幅加权优先参考
     const customBoost = doc.category === "custom" ? 3 : 0;
-    const total = exactScore + Math.min(semanticScore, 24) + (exactScore + semanticScore > 0 ? customBoost : 0);
+    const matched=compatibility(doc.fit,options?.fit)==="限定条件匹配";
+    const total = exactScore + Math.min(semanticScore, 24) + (exactScore + semanticScore > 0 ? customBoost+(matched?12:0) : 0);
     if (total > 0) {
       candidates.push({ doc, score: Math.round(total * 100) / 100 });
     }
@@ -358,9 +366,12 @@ export function searchKnowledge(
   const selected: KnowledgeHit[] = [];
   const perSourceCount = new Map<string, number>();
   const maxPerSource = Math.max(2, Math.ceil(limit / 2));
+  const parents=new Set<string>();
   const deferred: KnowledgeHit[] = [];
 
   for (const hit of candidates) {
+    if(hit.doc.parentId&&parents.has(hit.doc.parentId))continue;
+    if(hit.doc.parentId)parents.add(hit.doc.parentId);
     const cnt = perSourceCount.get(hit.doc.source) || 0;
     if (cnt < maxPerSource) {
       selected.push(hit);
@@ -377,9 +388,9 @@ export function searchKnowledge(
 }
 
 /** 异步真双路混合检索：在 BM25 + 语义扩展召回的候选集上叠加云端 Embedding 向量重排（网关不支持时自动无感降级）。 */
-export async function searchKnowledgeHybrid(
+async function fallbackKnowledge(
   query: string,
-  options?: { category?: KnowledgeCategory | "all"; limit?: number; tenantId?: string; owner?: LlmOwner },
+  options?: { category?: KnowledgeCategory | "all"; fit?:Fit; limit?: number; tenantId?: string; owner?: LlmOwner },
 ): Promise<KnowledgeHit[]> {
   const limit = Math.min(Math.max(options?.limit ?? 6, 1), 12);
   const bm25Hits = searchKnowledge(query, { ...options, limit: Math.max(limit * 3, 14) });
@@ -444,4 +455,66 @@ export function knowledgeStats(tenantId?: string) {
   const customDocs = tenantId ? listCustomKnowledgeDocs(tenantId) : [];
   counts.custom = customDocs.length;
   return { total: STATIC_DOCS.length + counts.custom, ...counts };
+}
+
+type Options=NonNullable<Parameters<typeof fallbackKnowledge>[1]>;
+function terms(text:string){
+ return text.toLowerCase().match(/[a-z0-9][a-z0-9_.\/-]*|[\u4e00-\u9fff]+/g)?.flatMap(t=>
+   /^[\u4e00-\u9fff]{2,}$/.test(t)?Array.from({length:t.length-1},(_,i)=>t.slice(i,i+2)):[t])||[];
+}
+function bm25(query:string,docs:KnowledgeDoc[]){
+ const tokens=new Set(terms(query));
+ const counts=new Map<string,number>();
+ const rows=docs.map(doc=>{
+   const words=terms(doc.title+" "+doc.title+" "+doc.content+" "+(doc.keywords||[]).join(" "));
+   const freq=new Map<string,number>();
+   for(const w of words)if(tokens.has(w))freq.set(w,(freq.get(w)||0)+1);
+   for(const w of freq.keys())counts.set(w,(counts.get(w)||0)+1);
+   return {freq,len:words.length};
+ });
+ const mean=rows.reduce((n,r)=>n+r.len,0)/rows.length||1;
+ return rows.map(({freq,len})=>{
+   let value=0;
+   for(const [w,tf] of freq){
+     const df=counts.get(w)!;
+     value+=Math.log(1+(docs.length-df+.5)/(df+.5))*tf*2.2/(tf+1.2*(.25+.75*len/mean));
+   }
+   return value;
+ });
+}
+export async function retrieve(query:string,options:Options={}){
+ const docs=[...STATIC_DOCS,...(options.tenantId?listCustomKnowledgeDocs(options.tenantId):[])].filter(d=>
+   (d.scope==="public_protocol"||options.tenantId&&d.scope==="tenant:"+options.tenantId)&&
+   (!options.category||options.category==="all"||d.category===options.category)&&
+   !sopScopeFromTitle(d.title)&&compatibility(d.fit,options.fit)!=="不匹配");
+ const bm=bm25(query,docs);
+ const lexical=bm.map((score,i)=>({doc:docs[i],score})).filter(h=>h.score>0).sort((a,b)=>b.score-a.score);
+ const limit=Math.max(1,Math.min(12,options.limit||6));
+ const rewritten=query.replace(/油门(?:踏板)?|电门/g,"加速踏板").replace(/刹车(?:踏板)?/g,"制动踏板").replace(/车子跑多快|时速/g,"车速").replace(/剩余电量/g,"电池荷电状态");
+ const signalLookup=/开度|信号|报文|状态|CAN ID/i.test(query)&&!/故障|报警|失效/.test(query);
+ const semantic=signalLookup?rewritten.replace(/(?:加速|制动)踏板.{0,10}开度/g,m=>m.slice(0,4)+"开度"):rewritten;
+ const rank=docs.length&&query.trim()?await localRank(semantic,docs.map(d=>d.title+"\n"+d.content),bm):null;
+ if(!rank?.ids?.length){
+   const fallback=await fallbackKnowledge(query,options);
+   return {engine:"本地关键词回退",lexical,mixed:lexical,hits:fallback};
+ }
+ const mixed=rank.ids.map(i=>({doc:docs[i],score:bm[i]}));
+ const pinned=query.match(/\b(?:0x[\da-f]{4,8}|\d{5}|S\d{10})\b/i)?.[0]?.toLowerCase();
+ const ranked=mixed.map(({doc},i)=>{
+   const exact=pinned&&doc.title.toLowerCase().includes(pinned);
+   const match=compatibility(doc.fit,options.fit)==="限定条件匹配";
+   const field=doc.title.match(/^\[[^\]]+\]\s*(.*?)\s*\(0x/i)?.[1];
+   const signal=signalLookup&&field&&semantic.includes(field);
+   return {doc,score:rank.scores[i]+(signal?5:0)+(exact?30:0)+(match?1:0)};
+ }).sort((a,b)=>b.score-a.score);
+ const seen=new Set<string>();
+ const hits=ranked.filter(({doc})=>{
+    const k=doc.parentId||doc.id;
+    if(seen.has(k))return false;
+    seen.add(k);return true;
+ }).slice(0,limit);
+ return {engine:"BM25 + BGE-M3 稠密/稀疏 + BGE Reranker",lexical,mixed,hits};
+}
+export async function searchKnowledgeHybrid(query:string,options:Options={}){
+ return (await retrieve(query,options)).hits;
 }

@@ -1,5 +1,5 @@
 import {callGbosBackend,hasPermission,type ToolContext} from "./tools";
-import {fields,type Reader} from "./diagnostic";
+import {fields,systemOf,categorical,type Reader} from "./diagnostic";
 import {modelFetch,type LlmRuntimeConfig} from "./llm-config";
 
 export function diagnosticReader(ctx:ToolContext,llm?:LlmRuntimeConfig|null,signal?:AbortSignal,recordUsage?:(count:number)=>void):Reader{
@@ -27,8 +27,8 @@ export function diagnosticReader(ctx:ToolContext,llm?:LlmRuntimeConfig|null,sign
    async read(vehicleId,key,start,end){
      if(!allowed("report")||!fields[key])throw Error("scope");
      return query<Awaited<ReturnType<Reader["read"]>>>("reports/signal-window",{vehicleId,
-       subsystem:key>=5?"DrivingMotor":"vehicleControlUnit",signalField:fields[key],
-       from:new Date(start).toISOString(),to:new Date(end+1).toISOString(),mode:key===4?"state":"number",
+       subsystem:systemOf(key),signalField:fields[key],
+       from:new Date(start).toISOString(),to:new Date(end+1).toISOString(),mode:categorical(key)?"state":"number",
        pixels:"1000",detail:end-start<=600000?"raw":"plot"});
    },
    async records(vehicleId,kind,from,to){
@@ -44,11 +44,22 @@ export function diagnosticReader(ctx:ToolContext,llm?:LlmRuntimeConfig|null,sign
      if(!Number.isFinite(data.total))throw Error("events");
      return (kind==="fault"?"带报码事件":"报警事件")+" "+data.total+" 条。";
    },
+   schedule:llm?async (question,allowed)=>{
+     const timeout=AbortSignal.timeout(8000);
+     const res=await modelFetch(llm.baseUrl,"/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+llm.apiKey,"Content-Type":"application/json"},
+       body:JSON.stringify({model:llm.fastModel||llm.model,temperature:0,max_tokens:100,messages:[
+         {role:"system",content:"按用户关注顺序安排只读查询。gap 断档，spike 踏板突变，fault 故障，alarm 报警，energy 能耗，max 峰值，min 最低，avg 均值。只返回下列任务的 JSON 数组，每项一次，禁止增删或添加参数。"+JSON.stringify(allowed)},
+         {role:"user",content:question.slice(0,600)}]}),signal:signal?AbortSignal.any([signal,timeout]):timeout});
+     if(!res.ok)throw Error("schedule");
+     const data=await res.json();
+     if(Number.isSafeInteger(data.usage?.total_tokens))recordUsage?.(data.usage.total_tokens);
+     return String(data.choices?.[0]?.message?.content||"").trim();
+   }:undefined,
    plan:llm?async question=>{
      const timeout=AbortSignal.timeout(8000);
      const res=await modelFetch(llm.baseUrl,"/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+llm.apiKey,"Content-Type":"application/json"},
        body:JSON.stringify({model:llm.fastModel||llm.model,temperature:0,max_tokens:16,messages:[
-         {role:"system",content:"仅返回查询计划代码。综合诊断选 scan，仅核查采样中断选 gap，仅核查短时跳变选 spike。禁止输出数据、指令或解释。"},
+         {role:"system",content:"复核时按问题要求在 spike 和 gap 中选一项。仅返回查询计划代码。综合诊断选 scan，仅核查采样中断选 gap，仅核查短时跳变选 spike。禁止输出数据、指令或解释。"},
          {role:"user",content:question.slice(0,600)}]}),signal:signal?AbortSignal.any([signal,timeout]):timeout});
      if(!res.ok)throw Error("plan");
      const data=await res.json();

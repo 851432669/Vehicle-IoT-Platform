@@ -22,6 +22,7 @@ export interface StoredCitation {
   source: string;
   category: string;
   snippet: string;
+  partId?:string;
 }
 
 export interface StoredTokenUsage {
@@ -43,6 +44,7 @@ export interface StoredChatMessage {
   citations?: StoredCitation[];
   confirmations?: PendingConfirmation[];
   autoExecutions?: AutoExecutedAction[];
+  evidence?: import("./evidence").Evidence;
   widgets?: AgentInlineWidget[];
   reportPayload?: Record<string, unknown>;
   usage?: StoredTokenUsage;
@@ -95,7 +97,7 @@ function userDir(identity: AccountIdentity): string {
 
 
 // Store aggregate scores only. Raw vehicle readings stay in the live response.
-export type EvaluationSummary={version:string;mode:string;model:string;at:string;passed:number;total:number;ms:number;tokens?:number};
+export type EvaluationSummary={suite?:string;failedIds?:string[];version:string;metrics?:string;mode:string;model:string;at:string;passed:number;total:number;ms:number;tokens?:number};
 export function evaluationHistory(identity:AccountIdentity,entry?:EvaluationSummary){
  const file=path.join(userDir(identity),"evaluation-summary.json");
  let entries:EvaluationSummary[]=[];

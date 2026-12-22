@@ -1,5 +1,6 @@
 "use client";
 
+import {CaseLibrary} from "./CaseLibrary";
 import { AiEvaluation } from "./AiEvaluation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -55,6 +56,11 @@ import type {
   PendingConfirmation,
 } from "@/server/ai/tools";
 import type { MaskedLlmConfig } from "@/server/ai/llm-config";
+import {VehicleVersions} from "./VehicleVersions";
+import {EvidenceCard} from "./EvidenceCard";
+import type {Evidence} from "@/server/ai/evidence";
+import {ProtocolSource} from "./ProtocolSource";
+import {metadata,keys,type Fit} from "@/server/ai/protocol-tree";
 import type { KnowledgeDoc } from "@/server/ai/rag";
 import type { UiPageContext } from "@/server/ai/agent";
 
@@ -72,7 +78,7 @@ interface Citation {
   title: string;
   source: string;
   category: string;
-  snippet: string;
+  snippet: string; partId?:string;
 }
 
 interface ChatMessage {
@@ -88,7 +94,7 @@ interface ChatMessage {
   citations?: Citation[];
   confirmations?: PendingConfirmation[];
   autoExecutions?: AutoExecutedAction[];
-  widgets?: AgentInlineWidget[];
+  evidence?: Evidence; widgets?: AgentInlineWidget[];
   reportPayload?: VehicleProfileReport;
   usage?: StoredTokenUsage;
   feedback?: "up" | "down";
@@ -480,6 +486,8 @@ export function AiAssistantDrawer({
   const [customDocs, setCustomDocs] = useState<KnowledgeDoc[]>([]);
   const [sharedKnowledgeCount, setSharedKnowledgeCount] = useState<number | null>(null);
   const [knowledgeWritable, setKnowledgeWritable] = useState(false);
+  const [kbSource,setKbSource]=useState("");
+  const [kbFit,setKbFit]=useState<Fit>({});
   const [kbTitle, setKbTitle] = useState("");
   const [kbContent, setKbContent] = useState("");
   const [kbBusy, setKbBusy] = useState(false);
@@ -605,7 +613,7 @@ export function AiAssistantDrawer({
           citations: m.citations,
           confirmations: m.confirmations,
           autoExecutions: m.autoExecutions,
-          widgets: m.widgets,
+          evidence:m.evidence,widgets: m.widgets,
           reportPayload: m.reportPayload as VehicleProfileReport | undefined,
           usage: m.usage,
           feedback: m.feedback,
@@ -740,7 +748,7 @@ export function AiAssistantDrawer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: kbTitle.trim() || "维保/协议补充资料",
-          source: "用户上传知识",
+          source: kbSource.trim()||"用户上传知识",fit:kbFit,
           category: "custom",
           content: kbContent,
         }),
@@ -752,7 +760,7 @@ export function AiAssistantDrawer({
       };
       if (!res.ok || payload.code !== 200) throw new Error(payload.message || "入库失败");
       setCustomDocs(payload.data?.customDocs || []);
-      setKbTitle("");
+      setKbTitle("");setKbSource("");setKbFit({});
       setKbContent("");
       setKbNotice(`已切片入库 ${payload.data?.addedCount ?? 1} 条知识！`);
       void refreshMetaAndConfig();
@@ -895,7 +903,7 @@ export function AiAssistantDrawer({
             citations?: Citation[];
             confirmations?: PendingConfirmation[];
             autoExecutions?: AutoExecutedAction[];
-            widgets?: AgentInlineWidget[];
+            evidence?: Evidence; widgets?: AgentInlineWidget[];
             reportPayload?: VehicleProfileReport;
             updatedContext?: SessionWorkingContext;
             usage?: StoredTokenUsage;
@@ -923,7 +931,7 @@ export function AiAssistantDrawer({
             citations: payload.data!.citations,
             confirmations: payload.data!.confirmations,
             autoExecutions: payload.data!.autoExecutions,
-            widgets: payload.data!.widgets,
+            evidence:payload.data!.evidence,widgets: payload.data!.widgets,
             reportPayload: payload.data!.reportPayload,
             usage: payload.data!.usage,
           },
@@ -988,6 +996,7 @@ export function AiAssistantDrawer({
               citations: (data.citations as Citation[]) || [],
               confirmations: (data.confirmations as PendingConfirmation[]) || [],
               autoExecutions: (data.autoExecutions as AutoExecutedAction[]) || [],
+              evidence:assistantMessage?.evidence || data.evidence as Evidence|undefined,
               widgets: (data.widgets as AgentInlineWidget[] | undefined) || assistantMessage?.widgets,
               reportPayload: data.reportPayload as VehicleProfileReport | undefined,
               usage: (data.usage as StoredTokenUsage | undefined) || assistantMessage?.usage,
@@ -1133,7 +1142,7 @@ export function AiAssistantDrawer({
           </div>
 
           <div className="ai-drawer-head-actions">
-            {canEvaluate&&<AiEvaluation/>}
+            {canEvaluate&&<><CaseLibrary/><AiEvaluation/></>}
             <button
               type="button"
               className={`ai-head-btn${showLlmPanel ? " is-active" : ""}${llmConfig?.configured ? " is-connected" : ""}`}
@@ -1407,10 +1416,11 @@ export function AiAssistantDrawer({
           <section className="ai-llm-panel">
             <div className="ai-llm-panel-head">
               <strong>企业共享知识库</strong>
-              <small>支持 .txt / .md / .csv / .json 文件或直接粘贴内容</small>
+              <small>PDF · XLSX · DOCX · TXT · MD · CSV · JSON</small>
             </div>
             <p>资料入库后保存在平台服务器，供本企业账号的 AI 检索引用。入库只处理文本和检索索引。启用外部模型时，问题和命中的片段可能发送给已配置的模型服务。</p>
             {knowledgeWritable && <>
+            <VehicleVersions/>
             <div className="ai-kb-upload-row">
               <input
                 value={kbTitle}
@@ -1419,19 +1429,30 @@ export function AiAssistantDrawer({
               />
               <label className="ai-kb-file-btn">
                 <Upload size={12} />
-                <span>导入文本文件</span>
+                <span>导入技术资料</span>
                 <input
                   type="file"
-                  accept=".txt,.md,.csv,.json"
+                  disabled={kbBusy} accept=".txt,.md,.csv,.json,.pdf,.xlsx,.docx"
                   onChange={e => {
                     const file = e.target.files?.[0];
                     if (!file) return;
-                    if (!kbTitle) setKbTitle(file.name.replace(/\.[^.]+$/, ""));
-                    void file.text().then(txt => setKbContent(txt.slice(0, 120_000)));
+                    e.target.value="";
+                    setKbBusy(true);setKbContent("");setKbNotice("正在本机解析…");
+                    void import("./protocol-import").then(m=>m.parseProtocol(file)).then(({text,blank})=>{
+                      setKbTitle(file.name.replace(/\.[^.]+$/, ""));setKbSource(file.name);
+                      setKbFit(metadata({},file.name));setKbContent(text);
+                      setKbNotice("已解析 "+text.length+" 字符"+(blank?"，"+blank+" 页未提取到文字":"")+"，请核对来源和版本后入库");
+                    }).catch(e=>setKbNotice(e.message||"解析失败")).finally(()=>setKbBusy(false));
                   }}
                 />
               </label>
             </div>
+            <div className="ai-kb-upload-row"><input aria-label="资料来源" placeholder="原文件名或资料来源" value={kbSource} onChange={e=>setKbSource(e.target.value)}/></div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
+            {keys.map((k,i)=><label className="ai-kb-upload-row" key={k}>
+              {["适用车型","控制器","固件版本","协议版本"][i]}
+              <input style={{minWidth:0}} maxLength={80} placeholder={["如 WSD5351R1EV","VCU / MCU / BMS","未指定","未指定"][i]} value={kbFit[k]||""} onChange={e=>setKbFit({...kbFit,[k]:e.target.value})}/>
+            </label>)}</div>
             <textarea
               className="ai-kb-textarea"
               rows={3}
@@ -1450,7 +1471,7 @@ export function AiAssistantDrawer({
               <div className="ai-kb-list">
                 {customDocs.slice(0, 8).map(doc => (
                   <div key={doc.id}>
-                    <span>{doc.title}</span>
+                    <span>{doc.title}<ProtocolSource id={doc.id}/></span>
                     {knowledgeWritable && <button type="button" onClick={() => void handleDeleteKnowledge(doc.id)} title="删除该切片">
                       <Trash2 size={12} />
                     </button>}
@@ -1593,6 +1614,15 @@ export function AiAssistantDrawer({
             )}
 
             <div className="ai-drawer-prompts">
+              <select aria-label="检索与诊断方式" disabled={sending} style={{padding:"5px 10px",border:"1px solid var(--v-line)",background:"var(--v-surface)",color:"inherit",borderRadius:16,fontSize:12}}
+                value={input.match(/^(直接检索|假设问题检索|子问题检索|回溯问题检索|多系统联合诊断|自主诊断)：/)?.[1]||""}
+                onChange={e=>{
+                  const q=input.replace(/^(直接检索|假设问题检索|子问题检索|回溯问题检索|多系统联合诊断|自主诊断)：/,"");
+                  setInput((e.target.value?e.target.value+"：":"")+q);
+                }}>
+                <option value="">自动选择</option>
+                {["直接检索","假设问题检索","子问题检索","回溯问题检索","多系统联合诊断","自主诊断"].map(k=><option key={k}>{k}</option>)}
+              </select>
               {messages.length <= 1 && !liveStream && QUICK_PROMPTS.map(({ label, prompt }) => (
                 <button key={prompt} type="button" onClick={() => void send(prompt)} disabled={sending}>
                   <Sparkles size={12} />
@@ -1657,6 +1687,7 @@ export function AiAssistantDrawer({
                       </div>
                     )}
 
+                    {msg.evidence&&<EvidenceCard evidence={msg.evidence}/>}
                     {msg.widgets && msg.widgets.length > 0 && (
                       <div className="ai-widgets-list">
                         {msg.widgets.map((w, idx) => (
@@ -1767,6 +1798,7 @@ export function AiAssistantDrawer({
                               <strong>{c.title}</strong>
                               <small>{c.source} · {c.category === "navigation" ? "平台指引" : "知识库"}</small>
                               <p>{c.snippet}</p>
+                              {c.partId&&<ProtocolSource id={c.partId}/>}
                             </li>
                           ))}
                         </ul>

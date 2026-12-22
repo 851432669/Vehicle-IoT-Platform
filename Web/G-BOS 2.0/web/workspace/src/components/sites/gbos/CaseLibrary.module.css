@@ -1,0 +1,10 @@
+.modal{margin:auto;width:min(760px,94vw);max-height:85dvh;overflow:auto;border:none;border-radius:18px;background:#fff;color:#173e42;padding:24px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.modal::backdrop{background:#122e3966}
+.modal header,.modal form{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.modal header{font-size:19px}.modal p{margin:10px 0;color:#496370}
+.modal fieldset{padding:0;border:0;min-width:0}
+.modal input,.modal select,.modal button{border:1px solid #d0e2df;border-radius:9px;background:white;padding:9px 12px;font:inherit;color:inherit;max-width:100%;min-width:0}
+.modal select{width:100%}.modal input{flex:1 1 190px}
+.modal button,.modal summary{cursor:pointer}.modal button{background:#086b59;color:#fff;font-size:14px}
+.modal article{padding:14px 18px;background:#f4f9f8;border:1px solid #dfede9;border-radius:12px;margin:12px 0}
+.modal article p:first-child,.modal summary{color:#08725c;font-weight:600}.modal summary{margin-bottom:10px}.modal small{color:#647683}
