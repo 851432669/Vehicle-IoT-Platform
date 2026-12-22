@@ -25,10 +25,11 @@ const hooks = registerHooks({
 const {
   parseBeijingTimestamp, toolCorrelateFaultFreezeFrame, toolGetVehicleProfileReport, toolQueryFaultAlarms,
 } = await import("../src/server/ai/tools.ts");
-const { addCustomKnowledgeDoc, findMaintenanceSop, searchKnowledge } = await import("../src/server/ai/rag.ts");
+const { sourceContext,addCustomKnowledgeDoc, findMaintenanceSop, searchKnowledge } = await import("../src/server/ai/rag.ts");
 const { analyzeVehicleReport } = await import("../src/server/ai/report-analyzer.ts");
 const { analyzeSubsystemRows, faultCodeVariants, lookupFaultCode } = await import("../src/components/sites/gbos/subsystem-analyzer.ts");
 const { extractEventIdHint, finalizeAgentWidgets, runAgentChat, selectToolsForTurn } = await import("../src/server/ai/agent.ts");
+const {planSearch}=await import("../src/server/ai/retrieval-strategy.ts");
 hooks.deregister();
 
 const ctx = {
@@ -295,4 +296,41 @@ test("eventId prompts route to freeze-frame lookup and isolate target widgets", 
   assert.equal(res.data.vehicleId, "43573e02-53a7-4184-bf30-5077155fa284");
   assert.equal(res.data.evidence?.code, "0x046C");
   assert.equal(res.widgets?.[0]?.kind, "freeze_strip");
+});
+
+
+test("technical parents preserve complete page, select one child and isolate tenants and versions",t=>{
+ const dir=mkdtempSync(join(tmpdir(),"gbos-parent-"));
+ const old=process.env.GBOS2_AI_DIR;
+ process.env.GBOS2_AI_DIR=join(dir,"sessions");
+ t.after(()=>{if(old===undefined)delete process.env.GBOS2_AI_DIR;else process.env.GBOS2_AI_DIR=old;rmSync(dir,{recursive:true,force:true})});
+ const fit={vehicleModel:"TEST42",controller:"MCU",firmware:"1.1",protocolVersion:"V1"};
+ const body="## 第7页\n"+"CANQZ 参数标定。".repeat(160);
+ const doc=addCustomKnowledgeDoc("qa",{title:"台架规范",source:"测试.pdf",fit,content:body+"\n## 第8页\n后续章节"});
+ const id=doc.docIds[1];
+ const context=sourceContext("qa",id);
+ assert.equal(context.parts.map(p=>p.content).join("").trim(),body);
+ assert.equal(sourceContext("other",id),null);
+ const query=f=>searchKnowledge("CANQZ",{tenantId:"qa",fit:f}).filter(h=>h.doc.source==="测试.pdf");
+ assert.equal(query(fit).length,1);
+ for(const key of Object.keys(fit))assert.equal(query({...fit,[key]:"OTHER"}).length,0);
+ assert.equal(sourceContext("qa",doc.docIds.at(-1)).doc.location,"第8页");
+});
+test("source metadata resolves original rule and protocol pages",()=>{
+ const rule=sourceContext("qa","resolve-3").doc;
+ assert.equal(rule.location,"(第3行)");
+ assert.deepEqual(rule.fit,{vehicleModel:"WSD5351R1EV",controller:"VCU",protocolVersion:"V0.1"});
+ const page=sourceContext("qa","mcu-pdf-p15");
+ assert.equal(page.doc.fit.controller,"MCU");
+ assert.equal(page.parts.length,2);
+ assert.match(page.parts.map(p=>p.content).join(""),/MCU 逻辑/);
+});
+
+test("retrieval routing distinguishes mechanism, cause, subqueries and explicit selection",()=>{
+ assert.equal(planSearch("协议 01142").kind,"direct");
+ assert.equal(planSearch("电机过热可能的原因").kind,"hypothesis");
+ assert.equal(planSearch("电机限速背后的控制逻辑").kind,"back");
+ assert.deepEqual(planSearch("加速踏板和制动踏板").queries,["加速踏板","制动踏板"]);
+ assert.equal(planSearch("直接检索：电机过热的原因").kind,"direct");
+ assert.equal(planSearch("子问题检索：踏板、制动、电压、车速、扭矩").omitted,true);
 });

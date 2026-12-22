@@ -1,3 +1,4 @@
+import {audit} from "./quality.ts";
 import {fields,investigate,type Reader,type Result} from "./diagnostic.ts";
 import {beijingTime} from "../../components/sites/gbos/beijing-time.ts";
 
@@ -78,7 +79,9 @@ export async function live(reader:Reader,vehicle:string,day:string,onRow?:(row:S
    const r=await investigate(src,q,prior?.memory);
    let passed=false;
    try{passed=!!r&&r.memory.analysis?.id===id&&r.memory.lastFrom===day&&await verify(r)}catch{}
-   out.push({group:"实车复核",question:q,expected,actual:r?.reply||"未取得结果",passed,ms:Math.round(performance.now()-start),tools:r?.trace.map(t=>t.summary)||[]});
+   const qc=r&&["max","gap","spike"].includes(r.memory.analysis?.kind||"")?await audit(src,r):null;
+   if(qc&&(qc.errors.length||!qc.verified.length))passed=false;
+   out.push({group:"实车复核",question:q,expected,actual:qc?qc.grade+" · "+r!.reply:r?.reply||"未取得结果",passed,ms:Math.round(performance.now()-start),tools:r?.trace.map(t=>t.summary)||[]});
    onRow?.(out[out.length-1]);
    return r;
  };
@@ -107,10 +110,19 @@ export async function live(reader:Reader,vehicle:string,day:string,onRow?:(row:S
      if(speed==null||brake==null||!r.reply.includes(beijingTime(t).slice(5)+"　"+fields[0]+" "+speed+"，"+fields[2]+" "+brake))return false;
    }return true;
  },spike);
+ await run(prefix+"查报警、故障记录和能耗","按同一车辆日期调用三项记录查询，并逐项核对",async r=>{
+   if(!r.trace.some(t=>t.tool==="diagnostic_plan")||r.trace.filter(t=>t.tool==="vehicle_records").length!==3)return false;
+   for(const kind of ["alarm","fault","energy"]){
+     if(!r.reply.includes(await reader.records(id,kind,day,day)))return false;
+   }
+   return true;
+ });
+ await run(prefix+"自主诊断","混合事件分类核对，复查原始帧与报表记录",async r=>
+   !!r.memory.analysis?.automatic&&r.trace.filter(t=>t.tool==="vehicle_records").length===3&&!!r.memory.analysis.events?.length);
  return out;
 }
 
-export async function modelChecks(plan:NonNullable<Reader["plan"]>){
+export async function modelChecks(plan:NonNullable<Reader["plan"]>,scheduler?:Reader["schedule"]){
  const rows:Score[]=[];
  for(const [question,expected] of [
    ["请分析这台车全天各路信号的异常","scan"],
@@ -125,6 +137,17 @@ export async function modelChecks(plan:NonNullable<Reader["plan"]>){
     try{const code=await plan(question);actual=["scan","gap","spike"].includes(code)?code:"未返回有效计划"}catch{}
     rows.push({group:"模型计划",question,expected,actual,passed:actual===expected,ms:Math.round(performance.now()-start),tools:["只发送固定示例问题"]});
     if(actual==="请求失败")break;
+ }
+ if(scheduler&&rows.every(r=>r.actual!=="请求失败")){
+   const question="优先查能耗，再确认报警和故障记录";
+   const start=performance.now();
+   let actual="请求失败";
+   try{
+     const codes=JSON.parse(await scheduler(question,["alarm","fault","energy"]));
+     actual=JSON.stringify(codes);
+   }catch{}
+   const expected=JSON.stringify(["energy","alarm","fault"]);
+   rows.push({group:"多工具规划",question,expected,actual,passed:actual===expected,ms:Math.round(performance.now()-start),tools:["仅发送固定示例"]});
  }
  return rows;
 }

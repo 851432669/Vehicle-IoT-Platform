@@ -9,12 +9,15 @@ import {
   type ToolPolicyMeta,
 } from "@/lib/ai-action-policy";
 import { SUBSYSTEM_OPTIONS, analyzeSubsystemRows } from "@/components/sites/gbos/subsystem-analyzer";
-import { findMaintenanceSop, type MaintenanceSopScope, searchKnowledge, searchKnowledgeHybrid, type KnowledgeCategory, type KnowledgeHit } from "./rag";
+import {strategySearch} from "./retrieval-strategy";
+import { findMaintenanceSop, type MaintenanceSopScope, searchKnowledge, type KnowledgeCategory, type KnowledgeHit } from "./rag";
 
 export { TOOL_POLICY_META, canUseTool, hasPermission, isSelfMonitorPreferenceWrite };
 export type { ActionPermissionTier, ToolPolicyMeta };
 
+import {queryFit,compatibility,describe,type Fit} from "./protocol-tree";
 export interface ToolContext {
+  knowledgeFit?:Fit;
   token: string;
   identity: AccountIdentity;
 }
@@ -457,7 +460,9 @@ export async function toolSearchKnowledge(
     };
   }
 
-  const hits = await searchKnowledgeHybrid(args.query, {
+  const fit={...queryFit(args.query),...ctx.knowledgeFit};
+  const {hits,summary} = await strategySearch(args.query, {
+    fit,
     category: args.category || "all",
     limit: args.limit ?? 5,
     tenantId: String(ctx.identity.user.tenantId),
@@ -482,10 +487,10 @@ export async function toolSearchKnowledge(
 
   return {
     tool: "search_knowledge",
-    summary: `知识库命中 ${hits.length} 条相关参考条目。`,
+    summary,
     data: hits.map(h => ({
       title: h.doc.title,
-      source: h.doc.source,
+      source: [h.doc.source,h.doc.location,describe(h.doc.fit),compatibility(h.doc.fit,fit)].filter(Boolean).join(" · "),
       category: h.doc.category,
       path: h.doc.path,
       content: h.doc.content.slice(0, 600),
