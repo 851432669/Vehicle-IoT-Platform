@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import {binding,updateBinding} from "../src/server/ai/vehicle-versions.ts";
+test("vehicle bindings are isolated by tenant, vehicle, controller and revision",t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"gbos-bind-"));
+ const previous=process.env.GBOS2_AI_DIR;
+ process.env.GBOS2_AI_DIR=path.join(dir,"sessions");
+ t.after(()=>{if(previous)process.env.GBOS2_AI_DIR=previous;else delete process.env.GBOS2_AI_DIR;fs.rmSync(dir,{recursive:true,force:true})});
+ const data={fit:{vehicleModel:"Test",controller:"MCU",firmware:"F2",protocolVersion:"V1"},source:"test",revision:""};
+ const update=body=>updateBinding("a","1","admin",body);
+ assert.throws(()=>update({...data,source:""}));
+ assert.throws(()=>update({...data,fit:{controller:"BMS"}}));
+ const saved=update(data);
+ assert.equal(binding("a","1","MCU").fit.firmware,"F2");
+ assert.equal(binding("b","1","MCU"),null);
+ assert.equal(binding("a","2","MCU"),null);
+ assert.equal(binding("a","1","VCU"),null);
+ assert.throws(()=>update(data));
+ const changed=update({...data,revision:saved.revision,fit:{...data.fit,firmware:"F3"}});
+ assert.equal(changed.fit.firmware,"F3");
+ update({...data,revision:changed.revision,remove:true});
+ assert.equal(binding("a","1","MCU"),null);
+});

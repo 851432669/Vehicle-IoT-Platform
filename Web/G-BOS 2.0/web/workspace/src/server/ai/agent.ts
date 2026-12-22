@@ -1,8 +1,14 @@
-import {investigate} from "./diagnostic";
+import {binding,controllers} from "./vehicle-versions";
+import {queryFit,describe,compatibility,type Fit} from "./protocol-tree";
+import {buildEvidence} from "./evidence";
+import {audit,protocolStatus} from "./quality";
+import {caseSearch} from "./case-library";
+import {investigate,range} from "./diagnostic";
 import {diagnosticReader} from "./diagnostic-reader";
 import { accessLevel } from "@/lib/access-policy";
 import {
   TOOL_POLICY_META,
+  callGbosBackend,hasPermission,
   canUseTool,
   resolveVehicleIdentifier,
   toolAnalyzeFaultClusters,
@@ -38,6 +44,7 @@ import {
   type ToolExecutionResult,
 } from "./tools";
 import { modelFetch, getLlmConfig, isLocalOllamaUrl, probeLocalOllamaTier, type LlmOwner, type LlmRuntimeConfig } from "./llm-config";
+import {strategySearch,strategyNames} from "./retrieval-strategy";
 import { knowledgeStats, searchKnowledge, type KnowledgeHit } from "./rag";
 import type { SessionWorkingContext, StoredTokenUsage } from "./session-store";
 
@@ -67,9 +74,10 @@ export interface AgentChatResponse {
   reply: string;
   toolTrace: { tool: string; summary: string }[];
   actions: AgentAction[];
-  citations: { title: string; source: string; category: string; snippet: string }[];
+  citations: { title: string; source: string; category: string; snippet: string; partId?:string }[];
   confirmations: PendingConfirmation[];
   autoExecutions?: AutoExecutedAction[];
+  evidence?: import("./evidence").Evidence;
   widgets?: AgentInlineWidget[];
   reportPayload?: Record<string, unknown>;
   knowledgeStats: ReturnType<typeof knowledgeStats>;
@@ -911,16 +919,17 @@ function dedupeActions(actions: AgentAction[]): AgentAction[] {
   });
 }
 
-function formatCitations(hits: KnowledgeHit[]) {
+function formatCitations(hits: KnowledgeHit[],fit:Fit={}) {
   const seen = new Set<string>();
-  const out: { title: string; source: string; category: string; snippet: string }[] = [];
+  const out: { title: string; source: string; category: string; snippet: string; partId?:string }[] = [];
   for (const h of hits) {
     if (seen.has(h.doc.id)) continue;
     seen.add(h.doc.id);
     out.push({
       title: h.doc.title,
-      source: h.doc.source,
+      source: [h.doc.source,h.doc.location&&!h.doc.source.includes(h.doc.location)?h.doc.location:"",describe(h.doc.fit),h.doc.fit&&compatibility(h.doc.fit,fit)].filter(Boolean).join(" · "),
       category: h.doc.category,
+      partId:h.doc.id,
       snippet: h.doc.content.slice(0, 220),
     });
   }
@@ -1313,7 +1322,7 @@ async function runLlmAgent(
         reply: streamedText || "已完成多轮查询，请查看下方工具轨迹与快捷操作。",
         toolTrace: trace,
         actions: dedupeActions(actions),
-        citations: formatCitations(citationHits),
+        citations: formatCitations(citationHits,ctx.knowledgeFit),
         confirmations,
         autoExecutions,
         widgets: finalizeAgentWidgets(widgets, { eventId: eventIdHint, vehicleId: focusVehicleId, fleetScope: fleetScopeHint }),
@@ -1394,7 +1403,7 @@ async function runLlmAgent(
     reply: "已完成多轮工具调度，请查看下方汇总结论与操作卡片。",
     toolTrace: trace,
     actions: dedupeActions(actions),
-    citations: formatCitations(citationHits),
+    citations: formatCitations(citationHits,ctx.knowledgeFit),
     confirmations,
     autoExecutions,
     widgets: finalizeAgentWidgets(widgets, { eventId: eventIdHint, vehicleId: focusVehicleId, fleetScope: fleetScopeHint }),
@@ -1930,7 +1939,7 @@ async function runLocalRagAgent(
     reply: finalText,
     toolTrace: trace,
     actions: dedupeActions(actions),
-    citations: formatCitations(citationHits),
+    citations: formatCitations(citationHits,ctx.knowledgeFit),
     confirmations,
     autoExecutions,
     widgets: finalizeAgentWidgets(widgets, { eventId, vehicleId: matchedVehicleId, fleetScope: wantsFleetScope }),
@@ -1955,7 +1964,12 @@ export async function runAgentChat(
   options?: { uiContext?: UiPageContext; abortSignal?: AbortSignal },
 ): Promise<AgentChatResponse> {
   const latest = [...messages].reverse().find(m => m.role === "user")?.content?.trim() || "";
-  if (isNavigationHelp(latest)) {
+  if (/^(直接检索|假设问题检索|子问题检索|回溯问题检索|多系统联合诊断)[：:]?\s*$/.test(latest)) {
+    const reply="请填写要检索的问题，联合诊断请提供车辆和日期或沿用当前分析对象。";
+    onEvent?.({type:"delta",text:reply});
+    return {mode:"local-rag",reply,toolTrace:[],citations:[],actions:[],confirmations:[],knowledgeStats:knowledgeStats(String(ctx.identity.user.tenantId)),updatedContext:workingContext||{}};
+  }
+  if (isNavigationHelp(latest)&&!Object.values(strategyNames).some(k=>latest.startsWith(k))) {
     onEvent?.({ type: "tool_start", tool: "navigate_workspace" });
     const result = toolNavigateWorkspace(ctx, { query: latest });
     onEvent?.({ type: "tool_done", tool: result.tool, summary: result.summary });
@@ -1977,12 +1991,124 @@ export async function runAgentChat(
     isAdmin: accessLevel(ctx.identity) === "admin",
   });
 
-  const checked=latest&&await investigate(diagnosticReader(ctx,llm,options?.abortSignal),latest,workingContext,options?.uiContext?.vehicleId);
+  if(/相似案例|历史故障案例|类似案例|历史案例/.test(latest)){
+    const replyCase=(reply:string,updatedContext=workingContext||{}):AgentChatResponse=>{onEvent?.({type:"delta",text:reply});return ({
+      mode:"local-rag",reply,updatedContext,toolTrace:[{tool:"fault_cases",summary:"同车历史故障 · 按时间排除当前与后续事件"}],
+      actions:[],citations:[],confirmations:[],knowledgeStats:knowledgeStats(String(ctx.identity.user.tenantId))});};
+    if(accessLevel(ctx.identity)!=="admin")return replyCase("故障案例库目前仅供管理员查阅。");
+    try{
+      const car=latest.match(/[a-z]+(?:-[a-z]+)*-?\d{3,}[a-z\d-]*/i)?.[0]||workingContext?.lastVehicleName;
+      if(!car)return replyCase("请指定车辆全名和日期。");
+      const text=latest.replace(car,"");
+      const date=/\d[./年月-]\d|今天|昨天|前天/.test(text)?range(text).from:workingContext?.lastFrom||beijingDate();
+      onEvent?.({type:"stage",message:"检索同车历史故障与已确认维修结果"});
+      const result=await caseSearch(ctx,car,date);
+      const {name,id,ref,similar,partial}=result;
+      const memory={lastVehicleId:id,lastVehicleName:name,lastFrom:date,lastTo:date};
+      if(!ref)return replyCase(name+" "+date+" 未找到可用的带码事件。",memory);
+      const lines=similar.map(c=>c.at+" · "+c.code+" · "+c.reasons.join("、")+(c.review?"。已确认原因："+c.review.cause+"；措施："+c.review.repair+"；验证："+c.review.proof:"。仅有报码，未经维修确认。"));
+      return replyCase(name+" · 以当日最近事件 "+ref.at+" "+ref.code+" 为参照，回查 30 天。"+(partial?"结果不完整。":"")+"\n"+(lines.join("\n")||"未找到更早的相似案例。")+"\n可在故障案例库切换参照事件。相似记录不能确认本次故障原因。",memory);
+    }catch{return replyCase("无法查询案例，请核对车辆全名、日期和访问权限。")}
+  }
+  const explicitStrategy=Object.values(strategyNames).some(k=>latest.startsWith(k));
+  const started=Date.now();
+  let diagnosticTokens:number|undefined;
+  const reader=diagnosticReader(ctx,llm,options?.abortSignal,n=>{diagnosticTokens=(diagnosticTokens??0)+n});
+  const checked=!explicitStrategy&&latest&&await investigate({...reader,progress:message=>onEvent?.({type:"stage",message})},latest,workingContext,options?.uiContext?.vehicleId);
+  const auto=checked&&checked.memory.analysis?.automatic&&checked.trace.some(t=>t.tool==="signal_event");
+  const subject=auto?(checked.memory.analysis!.keys.includes(1)?"加速踏板突变":"DC/DC 断档"):latest;
+  const scope=queryFit(subject);
+  let vehicle=checked?checked.memory.analysis?.id:undefined;
+  if(!vehicle&&/协议|依据|信号定义|来源/.test(latest)){
+    const plate=latest.match(/[a-z]+(?:-[a-z]+)*-?\d{3,}[a-z\d-]*/i)?.[0];
+    if(plate&&!/^WSD|^S\d{10}/i.test(plate)){
+      const resolved=await resolveVehicleIdentifier(ctx,plate).catch(()=>null);
+      if(resolved&&"id" in resolved)vehicle=resolved.id;
+    }else if(!plate)vehicle=workingContext?.lastVehicleId||options?.uiContext?.vehicleId;
+  }
+  if(!scope.controller){
+    if(/DC\s*\/?\s*DC|踏板|油门|整车控制器/i.test(subject))scope.controller="VCU";
+    else if(/电机控制器|电机转矩/.test(latest))scope.controller="MCU";
+    else if(/车载充电机|OBC/i.test(latest))scope.controller="OBC";
+    else if(/TBOX/i.test(latest))scope.controller="TBOX";
+  }
+  let associated=false;
+  if(vehicle&&/协议|依据|信号定义|来源|断档|突变/.test(subject)&&hasPermission(ctx.identity,"gbos2:asset:read")){
+    try{
+      for(let page=1;page<=25;page++){
+        const data=await callGbosBackend<{total:number;rows:Record<string,string>[]}>(ctx,"POST","/gbos2/assets/vehicles/query",{page,pageSize:200,filters:{}});
+        const row=data.rows.find(v=>[v._id,v.vehicleId,v.id].includes(vehicle));
+        if(row){
+          const model=row.车型?.trim();
+          if(model&&!["—","-","未知"].includes(model))scope.vehicleModel=model;
+          if(scope.controller&&controllers.includes(scope.controller.toUpperCase())){
+            const saved=binding(String(ctx.identity.user.tenantId),String(vehicle),scope.controller.toUpperCase());
+            if(saved&&(!scope.vehicleModel||!saved.fit.vehicleModel||scope.vehicleModel===saved.fit.vehicleModel)){
+              Object.assign(scope,saved.fit);associated=true;
+            }
+          }
+          break;
+        }
+        if(page*200>=data.total||!data.rows.length)break;
+      }
+    }catch{/* Unavailable vehicle metadata must not be inferred from the signal. */}
+  }
+  ctx={...ctx,knowledgeFit:scope};
+  if(explicitStrategy){
+    const tenantId=String(ctx.identity.user.tenantId);
+    const result=await strategySearch(latest,{tenantId,fit:scope,limit:5});
+    const trace=[{tool:"search_knowledge",summary:result.summary}];
+    const lines=result.branches.map((branch,i)=>{
+      const doc=branch[0]?.doc;
+      const label=result.queries[i];
+      if(!doc)return label+" · 未找到可用资料";
+      const excerpt=doc.content.replace(/\s+/g," ").slice(0,140);
+      return label+" · "+doc.title+"（"+compatibility(doc.fit,scope)+"）\n"+excerpt;
+    });
+    const prefix=result.kind==="hypothesis"?"以下是待验证的排查方向，不能据此确认故障。\n":"";
+    const reply=prefix+(lines.join("\n\n")||"请填写检索问题。")+(result.omitted?"\n本次仅检索前四项。":"");
+    onEvent?.({type:"tool_done",...trace[0]});onEvent?.({type:"delta",text:reply});
+    return {mode:"local-rag",reply,toolTrace:trace,citations:formatCitations(result.hits,scope),actions:[],confirmations:[],knowledgeStats:knowledgeStats(tenantId),updatedContext:workingContext||{}};
+  }
   if(checked){
+    const hits:KnowledgeHit[]=[];
+    let protocol="";
+    if(vehicle&&checked.trace.some(t=>t.tool==="signal_window")&&/协议|依据|信号定义|来源|断档|突变/.test(subject)){
+      const term=auto?(subject.includes("踏板")?"加速踏板":"DC/DC 状态"):/dc\s*\/?\s*dc|断档/i.test(latest)?"DC/DC 状态":/油门|加速踏板|踏板突变/.test(latest)?"加速踏板":/车速/.test(latest)?"车速":latest;
+      const fit={...scope};
+      if(!fit.controller&&(term==="DC/DC 状态"||term==="加速踏板"))fit.controller="VCU";
+      const lookup=auto?term:/为什么|原因|原理|机制|可能|排查/.test(latest)?latest:/联合诊断|跨系统|多系统/.test(latest)&&/踏板/.test(latest)?"加速踏板开度和制动踏板开度":term;
+      onEvent?.({type:"stage",message:"核对技术协议与控制器适用性"});
+      const result=await strategySearch(lookup,{fit,tenantId:String(ctx.identity.user.tenantId),limit:12});
+      const refs=result.hits
+        .filter(h=>h.doc.location&&compatibility(h.doc.fit,fit)!=="不匹配"&&(lookup!==term||(h.doc.title+" "+h.doc.content).includes(term))).slice(0,3);
+      hits.push(...refs);
+      protocol=protocolStatus(fit,refs.map(h=>h.doc.fit||{}),associated);
+      const status=[associated?"已读取控制器关联":"未确认控制器关联",scope.vehicleModel?"档案车型 "+scope.vehicleModel:"车型未确认",scope.firmware?"指定固件 "+scope.firmware:"固件版本未确认",
+        refs.length?"候选资料 "+refs.length+" 条，适用性须核对":"没有匹配的协议资料"].join(" · ");
+      checked.trace.push({tool:"search_knowledge",summary:status+" · "+result.summary});
+      if(auto||/协议|依据|来源/.test(latest))checked.reply+="\n"+status+"。";
+    }
+    const analysis=checked.memory.analysis;
+    let evidence=buildEvidence(checked);
+    if(analysis&&checked.trace.some(t=>t.tool==="signal_event"||t.tool==="vehicle_records"||(t.tool==="signal_window"&&t.summary.includes("有效点")))&&
+      (analysis.automatic||["max","min","gap","spike","energy","alarm","fault"].includes(analysis.kind))&&
+      !/仅凭这些信号|无法取得完整数据/.test(checked.reply)){
+      onEvent?.({type:"stage",message:"回查关键读数与证据来源"});
+      const quality=await audit(reader,checked);
+      const summary=[quality.grade,...quality.verified,...quality.errors,...quality.missing,protocol,Date.now()-started+" ms",
+        diagnosticTokens==null?(checked.usedModel?"模型未返回用量":""):"已报告 "+diagnosticTokens+" tokens"].filter(Boolean).join(" · ");
+      checked.trace.push({tool:"quality_check",summary});
+      if(quality.errors.length){
+        checked.reply="诊断回答与证据不一致，已拦截。请核查原始数据。";
+        evidence=undefined;
+      }else if(evidence)evidence.quality=summary;
+      else checked.reply+="\n质量检查 · "+summary;
+    }
     for(const step of checked.trace)onEvent?.({type:"tool_done",...step});
     onEvent?.({type:"delta",text:checked.reply});
     return {mode:checked.usedModel?"llm":"local-rag",model:checked.usedModel?llm?.model:undefined,
-      reply:checked.reply,toolTrace:checked.trace,actions:checked.actions,citations:[],confirmations:[],
+      reply:checked.reply,evidence,toolTrace:checked.trace,actions:checked.actions,citations:formatCitations(hits,scope),confirmations:[],
       knowledgeStats:knowledgeStats(String(ctx.identity.user.tenantId)),updatedContext:checked.memory};
   }
 
