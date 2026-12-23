@@ -44,7 +44,7 @@ export async function POST(request:NextRequest){
    const rows=body.mode==="quality"?await qualityChecks():check?check.rows:body.mode==="live"?await live(reader,vehicle.trim(),date,progress):body.mode==="model"?await modelChecks(reader.plan!,reader.schedule):[...await regression(),...await qualityChecks()];
    const hash=(s:string)=>createHash("sha256").update(s).digest("hex").slice(0,20);
    const ids=rows.map(r=>hash(JSON.stringify([r.group,r.question,r.expected])));
-   const summary={suite:hash(JSON.stringify(ids)),failedIds:ids.filter((_,i)=>!rows[i].passed),mode:body.mode,ms:Date.now()-start,at:new Date().toISOString(),version:"0.12.9",metrics:check?.metrics,model:check?.model||llm?.fastModel||llm?.model||"本地规则",
+   const summary={suite:hash(JSON.stringify(ids)),failedIds:ids.filter((_,i)=>!rows[i].passed),mode:body.mode,ms:Date.now()-start,at:new Date().toISOString(),version:"0.12.10",metrics:check?.metrics,model:check?.model||llm?.fastModel||llm?.model||"本地规则",
      passed:rows.filter(r=>r.passed).length,total:rows.length,tokens};
    const history=evaluationHistory(identity,summary);
    return NextResponse.json({rows,ids,...summary,history},

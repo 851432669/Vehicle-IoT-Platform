@@ -30,6 +30,14 @@ public class OriginalHistoryMapper {
     private static final String REPORT_VEHICLE_JOIN = """
             JOIN gb2_vehicle v ON v.id=h.vehicle_id AND v.tenant_id=h.tenant_id
             """;
+    // Only signal analysis may reuse verified, content-addressed minute blocks.
+    // Always re-read the authorized index; normal archive/integrity reads bypass this cache.
+    private record Block(RequestIdentity who, String system, Key key, String path, String digest) {}
+    private final com.github.benmanes.caffeine.cache.Cache<Block, byte[]> verified =
+            com.github.benmanes.caffeine.cache.Caffeine.newBuilder()
+                    .maximumWeight(24L * 1024 * 1024)
+                    .weigher((Block k, byte[] v) -> 512 + v.length)
+                    .expireAfterWrite(java.time.Duration.ofMinutes(5)).build();
     private final JdbcTemplate jdbc;
     private final CanArchiveStorage cosStorage;
 
@@ -110,6 +118,14 @@ public class OriginalHistoryMapper {
     }
 
     public Map<Key, byte[]> payloads(RequestIdentity who, String system, List<Key> keys) {
+        return loadBlocks(who, system, keys, false);
+    }
+
+    public Map<Key, byte[]> signalBlocks(RequestIdentity who, String system, List<Key> keys) {
+        return loadBlocks(who, system, keys, true);
+    }
+
+    private Map<Key, byte[]> loadBlocks(RequestIdentity who, String system, List<Key> keys, boolean reuse) {
         if (keys.isEmpty()) return Map.of();
         var args = new ArrayList<Object>(List.of(who.tenantId(), who.deptId(), system));
         for (Key key : keys) {
@@ -133,7 +149,10 @@ public class OriginalHistoryMapper {
             if (ref.bytes() != null && ref.bytes().length > 0) {
                 result.put(ref.key(), ref.bytes());
             } else if (ref.cosKey() != null && !ref.cosKey().isBlank()) {
-                remote.add(ref);
+                var block = new Block(who, system, ref.key(), ref.cosKey(), ref.sha256());
+                byte[] hit = reuse ? verified.getIfPresent(block) : null;
+                if (hit != null) result.put(ref.key(), hit.clone());
+                else remote.add(ref);
             }
         }
         if (!remote.isEmpty()) {
@@ -147,6 +166,9 @@ public class OriginalHistoryMapper {
                 if (ref.sha256() != null && !ref.sha256().isBlank()
                         && !OriginalSignalObjectKey.sha256Hex(bytes).equals(ref.sha256())) {
                     throw new IllegalStateException("原站历史 COS 对象摘要校验失败: " + ref.cosKey());
+                }
+                if (reuse && ref.sha256() != null && !ref.sha256().isBlank()) {
+                    verified.put(new Block(who, system, ref.key(), ref.cosKey(), ref.sha256()), bytes.clone());
                 }
                 result.put(ref.key(), bytes);
             }

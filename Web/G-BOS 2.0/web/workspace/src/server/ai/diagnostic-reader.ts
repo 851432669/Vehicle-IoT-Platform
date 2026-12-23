@@ -1,3 +1,4 @@
+import {reuseWindows} from "./reuse-windows";
 import {callGbosBackend,hasPermission,type ToolContext} from "./tools";
 import {fields,systemOf,categorical,type Reader} from "./diagnostic";
 import {modelFetch,type LlmRuntimeConfig} from "./llm-config";
@@ -24,13 +25,13 @@ export function diagnosticReader(ctx:ToolContext,llm?:LlmRuntimeConfig|null,sign
      }
      return cars;
    },
-   async read(vehicleId,key,start,end){
+   read:reuseWindows(async (vehicleId,key,start,end)=>{
      if(!allowed("report")||!fields[key])throw Error("scope");
      return query<Awaited<ReturnType<Reader["read"]>>>("reports/signal-window",{vehicleId,
        subsystem:systemOf(key),signalField:fields[key],
        from:new Date(start).toISOString(),to:new Date(end+1).toISOString(),mode:categorical(key)?"state":"number",
        pixels:"1000",detail:end-start<=600000?"raw":"plot"});
-   },
+   }),
    async records(vehicleId,kind,from,to){
      if(kind==="energy"){
        if(!allowed("report"))throw Error("scope");

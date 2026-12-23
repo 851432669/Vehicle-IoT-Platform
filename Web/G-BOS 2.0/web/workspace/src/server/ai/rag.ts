@@ -493,7 +493,7 @@ export async function retrieve(query:string,options:Options={}){
  const rewritten=query.replace(/油门(?:踏板)?|电门/g,"加速踏板").replace(/刹车(?:踏板)?/g,"制动踏板").replace(/车子跑多快|时速/g,"车速").replace(/剩余电量/g,"电池荷电状态");
  const signalLookup=/开度|信号|报文|状态|CAN ID/i.test(query)&&!/故障|报警|失效/.test(query);
  const semantic=signalLookup?rewritten.replace(/(?:加速|制动)踏板.{0,10}开度/g,m=>m.slice(0,4)+"开度"):rewritten;
- const rank=docs.length&&query.trim()?await localRank(semantic,docs.map(d=>d.title+"\n"+d.content),bm):null;
+ const rank=docs.length&&query.trim()?await localRank(semantic,docs.map(d=>d.title+"\n"+d.content),bm,options.tenantId||""):null;
  if(!rank?.ids?.length){
    const fallback=await fallbackKnowledge(query,options);
    return {engine:"本地关键词回退",lexical,mixed:lexical,hits:fallback};
