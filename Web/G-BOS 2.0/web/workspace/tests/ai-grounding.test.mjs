@@ -334,3 +334,54 @@ test("retrieval routing distinguishes mechanism, cause, subqueries and explicit 
  assert.equal(planSearch("直接检索：电机过热的原因").kind,"direct");
  assert.equal(planSearch("子问题检索：踏板、制动、电压、车速、扭矩").omitted,true);
 });
+
+test("local-rag handles greeting, signal definition, fault meaning, and multi-branch snippet summary", async t => {
+  mockBackend(t, path => {
+    if (path === "/gbos2/events/query") return { total: 0, rows: [] };
+    return { total: 0, rows: [] };
+  });
+
+  const greet = await runAgentChat(ctx, [{ role: "user", content: "你好，请问你是谁？能帮我做什么？" }]);
+  assert.equal(greet.mode, "local-rag");
+  assert.deepEqual(greet.toolTrace, []);
+  assert.deepEqual(greet.citations, []);
+  assert.match(greet.reply, /G-BOS 车联网智能助手/);
+
+  const colloquial = await runAgentChat(
+    ctx,
+    [{ role: "user", content: "油门踩了多少看哪个开度信号" }],
+    { lastVehicleId: "v-mem", lastVehicleName: "SIM-MEM" },
+  );
+  assert.equal(colloquial.toolTrace.some(step => step.tool === "search_knowledge"), true);
+  assert.match(colloquial.reply, /加速踏板开度/);
+  assert.doesNotMatch(colloquial.reply, /请指定一辆可见车辆/);
+
+  const faultMeaning = await runAgentChat(ctx, [{ role: "user", content: "故障码 01136 对应什么" }]);
+  assert.match(faultMeaning.reply, /故障码 01136（2级）/);
+  assert.match(faultMeaning.reply, /电机温度大于150℃/);
+
+  const back = await runAgentChat(ctx, [{ role: "user", content: "电机限速背后的控制逻辑" }]);
+  assert.match(back.reply, /MCU 逻辑/);
+  assert.doesNotMatch(back.reply, /\n威驰腾（福建）汽车有限公司$/);
+
+  const split = await runAgentChat(ctx, [{ role: "user", content: "加速踏板开度和制动踏板开度" }]);
+  assert.match(split.reply, /加速踏板开度/);
+  assert.match(split.reply, /制动踏板开度/);
+
+  const oralGreet = await runAgentChat(ctx, [{ role: "user", content: "你能干啥？" }]);
+  assert.deepEqual(oralGreet.toolTrace, []);
+  assert.deepEqual(oralGreet.citations, []);
+  assert.match(oralGreet.reply, /G-BOS 车联网智能助手/);
+
+  for (const noise of ["？？？", "what？", "wtf", "为什么这样"]) {
+    const res = await runAgentChat(ctx, [{ role: "user", content: noise }]);
+    assert.deepEqual(res.toolTrace, [], `expected no tool call for ${noise}`);
+    assert.deepEqual(res.citations, [], `expected no citations for ${noise}`);
+    assert.match(res.reply, /无法定位到具体的车辆或技术资料/);
+  }
+  assert.equal(planSearch("为什么这样").kind, "direct");
+
+  const offTopic = await runAgentChat(ctx, [{ role: "user", content: "今天天气怎么样" }]);
+  assert.deepEqual(offTopic.citations, []);
+  assert.match(offTopic.reply, /未在当前知识库中找到/);
+});
