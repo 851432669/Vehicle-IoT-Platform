@@ -498,22 +498,39 @@ export async function retrieve(query:string,options:Options={}){
    const fallback=await fallbackKnowledge(query,options);
    return {engine:"本地关键词回退",lexical,mixed:lexical,hits:fallback};
  }
- const mixed=rank.ids.map(i=>({doc:docs[i],score:bm[i]}));
- const pinned=query.match(/\b(?:0x[\da-f]{4,8}|\d{5}|S\d{10})\b/i)?.[0]?.toLowerCase();
- const ranked=mixed.map(({doc},i)=>{
-   const exact=pinned&&doc.title.toLowerCase().includes(pinned);
-   const match=compatibility(doc.fit,options.fit)==="限定条件匹配";
-   const field=doc.title.match(/^\[[^\]]+\]\s*(.*?)\s*\(0x/i)?.[1];
-   const signal=signalLookup&&field&&semantic.includes(field);
-   return {doc,score:rank.scores[i]+(signal?5:0)+(exact?30:0)+(match?1:0)};
- }).sort((a,b)=>b.score-a.score);
- const seen=new Set<string>();
- const hits=ranked.filter(({doc})=>{
-    const k=doc.parentId||doc.id;
-    if(seen.has(k))return false;
-    seen.add(k);return true;
- }).slice(0,limit);
- return {engine:"BM25 + BGE-M3 稠密/稀疏 + BGE Reranker",lexical,mixed,hits};
+  const mixed = rank.ids.map(i => ({ doc: docs[i], score: bm[i] }));
+  const pinned = query.match(/\b(?:0x[\da-f]{4,8}|\d{5}|S\d{10})\b/i)?.[0]?.toLowerCase();
+  const ranked = mixed
+    .map(({ doc, score: bmScore }, i) => {
+      const exact = Boolean(pinned && doc.title.toLowerCase().includes(pinned));
+      const match = compatibility(doc.fit, options.fit) === "限定条件匹配";
+      const field = doc.title.match(/^\[[^\]]+\]\s*(.*?)\s*\(0x/i)?.[1];
+      const signal = Boolean(signalLookup && field && semantic.includes(field));
+      const rawScore = rank.scores[i];
+      return {
+        doc,
+        bmScore,
+        rawScore,
+        exact,
+        signal,
+        score: rawScore + (signal ? 5 : 0) + (exact ? 30 : 0) + (match ? 1 : 0),
+      };
+    })
+    .filter(({ bmScore, rawScore, exact, signal }) =>
+      exact || signal || (bmScore > 0 ? rawScore >= -2.5 : rawScore >= 1.0),
+    )
+    .sort((a, b) => b.score - a.score);
+  const seen = new Set<string>();
+  const hits: KnowledgeHit[] = ranked
+    .filter(({ doc }) => {
+      const k = doc.parentId || doc.id;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .slice(0, limit)
+    .map(({ doc, score }) => ({ doc, score }));
+  return { engine: "BM25 + BGE-M3 稠密/稀疏 + BGE Reranker", lexical, mixed, hits };
 }
 export async function searchKnowledgeHybrid(query:string,options:Options={}){
  return (await retrieve(query,options)).hits;

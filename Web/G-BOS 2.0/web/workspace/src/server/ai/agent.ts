@@ -1414,6 +1414,35 @@ async function runLlmAgent(
   };
 }
 
+/** 提取知识切片的正文摘要，跳过 PDF 页眉等模板行并合并多余空白。 */
+function extractDocSnippet(doc: KnowledgeHit["doc"], maxLen = 160): string {
+  const rawLines = doc.content
+    .split(/\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+  const meaningful = rawLines.filter(
+    line => !/^(?:威驰腾（福建）汽车有限公司|页码\s*[:：]?\s*\d+|第\s*\d+\s*页|copyright\b)/i.test(line),
+  );
+  const text = (meaningful.length ? meaningful : rawLines).join(" ").replace(/\s+/g, " ").trim();
+  if (!text) return doc.title;
+  return text.length > maxLen ? text.slice(0, maxLen) + "…" : text;
+}
+
+/** 识别本地规则模式下的通用问候与能力咨询，避免误触发知识库检索。 */
+function isLocalGreetingOrHelp(prompt: string): boolean {
+  const trimmed = prompt.trim();
+  const unit = "(?:你好|您好|嗨|哈喽|早上好|下午好|晚上好|在吗|请问你是谁|你是谁|你是什么|你能做什么|你能干啥|你能干嘛|你会什么|你会干啥|你会干嘛|能帮我做什么|能帮我干啥|有啥用|有什么用|有什么功能|怎么用|咋用)";
+  return new RegExp(`^${unit}(?:[，,。！？!?\\s]+${unit})*(?:呢|呀|吗|谢谢)?[？?！!。]*$`, "i").test(trimmed);
+}
+
+/** 识别纯标点、短语气词、吐槽或无对象的元追问，避免误触发知识库硬凑文档。 */
+function isNonQueryChatter(prompt: string): boolean {
+  const trimmed = prompt.trim();
+  if (!trimmed) return true;
+  if (/^[\s\p{P}\p{S}]+$/u.test(trimmed)) return true;
+  return /^(?:what|wtf|huh|eh|oh|ok|okay|hi|hello|hey|yo|test|123|嗯+|啊+|哦+|喔+|哈+|呵呵|呃+|额+|汗|晕|无语|卧槽|什么鬼|啥意思|什么意思啊?|为什么这样|为啥这样|为什么会这样|怎么回事|咋回事|不对|不对吧|答非所问|没听懂|听不懂|你说啥|看不懂|乱答)[？?！!。.,，\s]*$/i.test(trimmed);
+}
+
 /** 本地 Hybrid RAG + 全业务工具 + 页面感知兜底引擎（支持冻结帧、晨报、能耗、维保与两档权限交互）。 */
 async function runLocalRagAgent(
   ctx: ToolContext,
@@ -1504,9 +1533,76 @@ async function runLocalRagAgent(
   const wantsPlayback = /(轨迹|回放|停留|超速|历史路径)/.test(prompt);
   const wantsVehicle = (/(车|车队|在线|离线|行驶|状态|soc|多少辆)/.test(prompt) || Boolean(explicitVehicleHint)) && !wantsSetVehiclePref && !wantsCommandPropose && !wantsRulePropose;
   const wantsSop = /维修\s*SOP|维修手册|维修步骤|处置方案|解决方案/i.test(prompt);
-  const wantsKnowledge = wantsSop ||
-    /(0x[0-9a-f]+|协议|报文|can|采集|解析|信号|字节|dm1|电机|mcu|什么意思|怎么定义)/i.test(prompt) ||
+  const wantsFaultMeaning =
+    Boolean(fcHint) &&
+    /(对应|什么意思|含义|解释|定义|是什么|怎么修|原因|触发|退出|限速|保护|说明)/.test(prompt);
+  const wantsKnowledge = wantsSop || wantsFaultMeaning ||
+    /(0x[0-9a-f]+|协议|报文|can|采集|解析|信号|字节|dm1|电机|mcu|什么意思|怎么定义|对应什么|怎么读|如何读)/i.test(prompt) ||
     Boolean(fcHint);
+
+  if (
+    !eventId &&
+    !explicitVehicleHint &&
+    !fcHint &&
+    !subHint &&
+    !wantsKnowledge &&
+    !wantsNav &&
+    !wantsDailyBrief &&
+    !wantsFreezeFrame &&
+    !wantsMaint &&
+    !wantsEnergy &&
+    !wantsFenceCmd &&
+    !wantsReport &&
+    !wantsFault &&
+    !wantsPlayback
+  ) {
+    if (isLocalGreetingOrHelp(prompt)) {
+      const reply = [
+        "我是 G-BOS 车联网智能助手（当前为本地检索与规则模式，未连接大语言模型）。",
+        "我可以帮你：",
+        "- 检索协议文档、CAN 信号定义与故障码释义（支持直接/假设/子问题/回溯四类策略）",
+        "- 查询车辆实时状态、报警故障记录、维保到期与能耗数据",
+        "- 执行指定车辆的断档/踏板突变诊断及工作台页面导航",
+        "",
+        "如需通用对话或综合归纳，请先在模型设置中启用云端或本地 LLM。",
+      ].join("\n");
+      onEvent?.({ type: "delta", text: reply });
+      return {
+        mode: "local-rag",
+        reply,
+        toolTrace: [],
+        actions: [],
+        citations: [],
+        confirmations: [],
+        autoExecutions: [],
+        widgets: [],
+        knowledgeStats: knowledgeStats(String(ctx.identity.user.tenantId)),
+        updatedContext: nextContext,
+      };
+    }
+    if (isNonQueryChatter(prompt)) {
+      const reply = [
+        "当前为本地检索与规则模式（未连接大语言模型），这段输入无法定位到具体的车辆或技术资料。",
+        "你可以直接发送：",
+        "- **信号/协议查询**：例如「加速踏板开度」「故障码 01136 对应什么」「电机限速背后的控制逻辑」",
+        "- **车辆与诊断**：例如「查 WZ3357 2026-12-04 自主诊断」",
+        "- **页面导航**：例如「报警记录在哪看」",
+      ].join("\n");
+      onEvent?.({ type: "delta", text: reply });
+      return {
+        mode: "local-rag",
+        reply,
+        toolTrace: [],
+        actions: [],
+        citations: [],
+        confirmations: [],
+        autoExecutions: [],
+        widgets: [],
+        knowledgeStats: knowledgeStats(String(ctx.identity.user.tenantId)),
+        updatedContext: nextContext,
+      };
+    }
+  }
 
   let matchedVehicleId: string | undefined;
   let vehicleHint = explicitVehicleHint;
@@ -1907,13 +2003,15 @@ async function runLocalRagAgent(
     onEvent?.({ type: "tool_done", tool: ragRes.tool, summary: ragRes.summary });
     if (ragRes.citations) citationHits.push(...ragRes.citations);
     if (ragRes.actions) actions.push(...ragRes.actions);
-    if (ragRes.citations?.length && (wantsSop || wantsDetail || !sections.length)) {
+    if (ragRes.citations?.length && (wantsSop || wantsDetail || wantsFaultMeaning || wantsKnowledge || !sections.length)) {
+      const caveat = ragRes.summary.startsWith("假设问题检索")
+        ? "以下是待验证的排查方向，不能据此确认故障。\n"
+        : "";
       const top = ragRes.citations
-        .slice(0, wantsDetail ? 3 : 1)
-        .map(h => wantsDetail ? `- **${h.doc.title}**\n  ${h.doc.content.slice(0, 180)}`
-          : h.doc.content.split(/\n/).find(line => line.trim())?.trim().slice(0, 160) || h.doc.title)
+        .slice(0, 3)
+        .map(h => `- **${h.doc.title}**\n  ${extractDocSnippet(h.doc, wantsDetail ? 200 : 160)}`)
         .join("\n");
-      sections.push(`**文档参考**\n${top}`);
+      sections.push(`**文档参考**\n${caveat}${top}`);
     } else if (wantsSop) {
       sections.push(ragRes.summary);
     }
@@ -1926,8 +2024,9 @@ async function runLocalRagAgent(
   }
 
   if (!sections.length) {
+    const cleanPrompt = prompt.trim().slice(0, 40);
     sections.push(
-      "请说一下要查的车辆、故障码或日期，我可以按这个范围继续查。",
+      `未在当前知识库中找到与「${cleanPrompt}」高度相关的协议、信号或故障码资料。请补充更具体的信号名、故障码（如 01136）、CAN ID（如 0x0CFF3F27）或车牌号后重试。`,
     );
   }
 
@@ -2062,7 +2161,7 @@ export async function runAgentChat(
       const doc=branch[0]?.doc;
       const label=result.queries[i];
       if(!doc)return label+" · 未找到可用资料";
-      const excerpt=doc.content.replace(/\s+/g," ").slice(0,140);
+      const excerpt=extractDocSnippet(doc,160);
       return label+" · "+doc.title+"（"+compatibility(doc.fit,scope)+"）\n"+excerpt;
     });
     const prefix=result.kind==="hypothesis"?"以下是待验证的排查方向，不能据此确认故障。\n":"";
