@@ -65,7 +65,7 @@ export function AiEvaluation(){
      fetch("/api/ai/evaluation",{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(setHistory).catch(()=>setHistory([]));
    }}>AI 评测中心</button>
    <dialog aria-label="AI 评测中心" className={s.modal} ref={ref} onClose={()=>ctrl.current?.abort()}>
-    <div className={s.bar}><strong>AI 评测中心　v0.12.9</strong><button onClick={()=>ref.current?.close()}>关闭</button></div>
+    <div className={s.bar}><strong>AI 评测中心　v0.12.10</strong><button onClick={()=>ref.current?.close()}>关闭</button></div>
     <p>固定样例使用模拟车辆。实车复核按北京时间查询一天，核对峰值、断档、突变、多轮追问和跨工具查询。两项都运行本地诊断，不调用外部模型。</p>
     <div className={s.bar}>
      <button disabled={busy} onClick={()=>run("regression")}>自动回归（100 条样例 + 质量检查）</button>
