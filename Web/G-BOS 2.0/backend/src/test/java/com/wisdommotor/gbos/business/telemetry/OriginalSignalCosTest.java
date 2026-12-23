@@ -78,6 +78,11 @@ class OriginalSignalCosTest {
         var manyLoaded = cosMapper.payloads(who, "整车控制器", manyKeys);
         assertEquals(60, manyLoaded.size());
 
+        var first = cosMapper.signalBlocks(who, "整车控制器", keys);
+        first.get(keys.getFirst())[0] ^= 0x21;
+        assertArrayEquals(cosPayload, cosMapper.signalBlocks(who, "整车控制器", keys).get(keys.getFirst()));
+        assertTrue(cosMapper.signalBlocks(new RequestIdentity("other", 100L, 1L), "整车控制器", keys).isEmpty());
+
         // Corrupt COS bytes -> checksum failure.
         objects.get(cosKey)[0] ^= 0x55;
         assertThrows(IllegalStateException.class, () -> cosMapper.payloads(who, "整车控制器", List.of(keys.get(0))));
