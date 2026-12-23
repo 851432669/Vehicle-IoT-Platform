@@ -1,3 +1,4 @@
+import {rankCache} from "./rank-cache.ts";
 import {createConnection} from "node:net";
 import {spawn,type ChildProcessWithoutNullStreams} from "node:child_process";
 import {createInterface} from "node:readline";
@@ -47,8 +48,11 @@ function infer(input:string):Promise<Result|null>{
    worker.stdin.write(input+"\n");
  });
 }
-export function localRank(q:string,texts:string[],bm:number[]){
- const next=queue.then(()=>infer(JSON.stringify({q:q.slice(0,500),texts,bm})));
+const ranked=rankCache(input=>{
+ const next=queue.then(()=>infer(input));
  queue=next.then(()=>{},()=>{});
  return next.catch(()=>null);
+});
+export function localRank(q:string,texts:string[],bm:number[],tenant:string){
+ return ranked(JSON.stringify({q:q.slice(0,500),texts,bm}),tenant);
 }

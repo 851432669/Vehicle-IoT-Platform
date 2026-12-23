@@ -160,7 +160,7 @@ public class OriginalHistoryService {
     public int streamFullSeconds(
             RequestIdentity who, String system, String vehicleId, QueryWindow window,
             java.util.function.Consumer<List<Map<String, Object>>> chunkConsumer) {
-        return readSeconds(who, system, vehicleId, window, chunkConsumer, false);
+        return readSeconds(who, system, vehicleId, window, chunkConsumer, null);
     }
 
     /** Resolve the same column names as the report, keeping only the requested numeric column. */
@@ -177,7 +177,46 @@ public class OriginalHistoryService {
                 }
                 sink.accept(((Number)row.get("_epochSec")).longValue()*1000L, value);
             }
-        }, true);
+        }, columns(field, codes));
+    }
+
+    private static Set<String> columns(String field, List<String> codes) {
+        var selected = new HashSet<>(codes);
+        selected.add(field);
+        return selected;
+    }
+
+    // Read only the selected columns, preserving both wrapped and plain JSON records.
+    static Map<String,Object> project(ObjectMapper mapper, String line, Set<String> selected) {
+        try (var parser = mapper.createParser(line)) {
+            var first = parser.nextToken();
+            if (first == com.fasterxml.jackson.core.JsonToken.VALUE_STRING) {
+                line = parser.getText();
+            } else if (first != com.fasterxml.jackson.core.JsonToken.START_OBJECT) {
+                throw new IllegalStateException("归档记录格式错误");
+            } else {
+                return selectedFields(parser, selected);
+            }
+        } catch (IOException ex) { throw new IllegalStateException("信号归档读取失败", ex); }
+        try (var inner = mapper.createParser(line)) {
+            if (inner.nextToken() != com.fasterxml.jackson.core.JsonToken.START_OBJECT)
+                throw new IllegalStateException("归档记录格式错误");
+            return selectedFields(inner, selected);
+        } catch (IOException ex) { throw new IllegalStateException("信号归档读取失败", ex); }
+    }
+
+    private static Map<String,Object> selectedFields(com.fasterxml.jackson.core.JsonParser parser,
+                                                     Set<String> selected) throws IOException {
+        var result = new HashMap<String,Object>(4);
+        while (parser.nextToken() == com.fasterxml.jackson.core.JsonToken.FIELD_NAME) {
+            String name = parser.currentName();
+            parser.nextToken();
+            if (selected.contains(name)) result.put(name, parser.readValueAs(Object.class));
+            else parser.skipChildren();
+        }
+        if (parser.currentToken() != com.fasterxml.jackson.core.JsonToken.END_OBJECT)
+            throw new IllegalStateException("信号归档不完整");
+        return result;
     }
 
     private int readSeconds(
@@ -185,7 +224,8 @@ public class OriginalHistoryService {
             String system,
             String vehicleId,
             QueryWindow window,
-            java.util.function.Consumer<List<Map<String, Object>>> chunkConsumer, boolean strict) {
+            java.util.function.Consumer<List<Map<String, Object>>> chunkConsumer, Set<String> selected) {
+        boolean strict = selected != null;
         if (vehicleId == null || vehicleId.isBlank()) return 0;
         long from = ceilingSecond(window.from()), to = ceilingSecond(window.to());
         long first = Math.floorDiv(from, 60) * 60, end = Math.floorDiv(to - 1, 60) * 60 + 60;
@@ -194,11 +234,11 @@ public class OriginalHistoryService {
         minuteBlocks.sort(Comparator.comparingLong(m -> m.key().minute()));
 
         int delivered = 0;
-        final int batchSize = strict ? 60 : 720;
+        final int batchSize = strict ? 120 : 720;
         for (int start = 0; start < minuteBlocks.size(); start += batchSize) {
             var slice = minuteBlocks.subList(start, Math.min(start + batchSize, minuteBlocks.size()));
             var keys = slice.stream().map(Minute::key).distinct().toList();
-            var rawPayloads = mapper.payloads(who, system, keys);
+            var rawPayloads = strict ? mapper.signalBlocks(who, system, keys) : mapper.payloads(who, system, keys);
             var rows = new ArrayList<Map<String, Object>>();
             for (Minute block : slice) {
                 byte[] gz = rawPayloads.get(block.key());
@@ -212,7 +252,7 @@ public class OriginalHistoryService {
                 for (int ordinal = 0; ordinal < Math.min(secs.length, lines.size()); ordinal++) {
                     long secEpoch = block.key().minute() + Byte.toUnsignedInt(secs[ordinal]);
                     if (secEpoch < from || secEpoch >= to) continue;
-                    var row = decode(lines.get(ordinal));
+                    var row = strict ? project(json, lines.get(ordinal), selected) : decode(lines.get(ordinal));
                     row.put("_epochSec", secEpoch);
                     rows.add(row);
                 }

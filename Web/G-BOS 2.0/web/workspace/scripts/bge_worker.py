@@ -75,8 +75,14 @@ def search(req):
     for i in sorted(range(len(texts)),key=req["bm"].__getitem__,reverse=True)[:3]:
         if req["bm"][i]>0 and i not in ids:ids.append(i)
     pairs=[rt.encode(q,texts[i]).ids for i in ids]
-    logits=[]
-    for i in range(0,len(pairs),4):logits+=run(rank,pairs[i:i+4]).reshape(-1).tolist()
+    # Batch similar sequence lengths to avoid padding short questions to the longest passage.
+    order=sorted(range(len(pairs)),key=lambda i:len(pairs[i]))
+    logits=[0.0]*len(pairs)
+    for i in range(0,len(order),4):
+        positions=order[i:i+4]
+        values=run(rank,[pairs[j] for j in positions]).reshape(-1).tolist()
+        for j,value in zip(positions,values,strict=True):
+            logits[j]=value
     return {"ids":ids,"scores":logits,"sparse":sum(x>0 for x in sparse)}
 
 import socket as _socket
