@@ -7,8 +7,10 @@ export function planSearch(question:string){
  const electrical=/dc\s*\/?\s*dc|低压供电|断档|掉线/i.test(q),pedal=/踏板|油门|电门/.test(q);
  const thermal=/过热|过温|冷却|温度过高/.test(q);
  const parts=q.split(/以及|分别|同时|还有|[、，；;？?]|和|与/).map(x=>x.trim()).filter(x=>x.length>=2);
+ const hasDomainSignal=/dc\s*\/?\s*dc|低压|供电|断档|掉线|踏板|油门|电门|制动|刹车|过热|过温|冷却|温度|动力|限速|跑不快|提速|充电|电池|电压|电流|电机|vcu|bms|mcu|高压|绝缘|故障|报警|车速|转速|扭矩|转矩|能耗|空调|气压|胎压|0x[\da-f]+|\d{5}/i.test(q);
+ const isMetaWhy=/^(?:为什么(?:这样|会这样|啊|呢|呀)?|为啥(?:这样|呢|啊|呀)?)[？?！!。]*$/.test(q);
  const kind:Strategy=explicit??(/原理|机制|背后|工作逻辑|控制逻辑/.test(q)?"back":
-   /可能|原因|为什么|排查|无动力|没动力|跑不快/.test(q)?"hypothesis":
+   !isMetaWhy&&(hasDomainSignal||q.length>=8)&&/可能|原因|为什么|排查|无动力|没动力|跑不快/.test(q)?"hypothesis":
    parts.length>1&&/分别|同时|以及|还有|和|与|、|；/.test(q)?"split":"direct");
  let queries=[q];
  if(kind==="hypothesis"){

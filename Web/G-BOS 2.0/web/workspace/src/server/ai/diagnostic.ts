@@ -89,6 +89,7 @@ export async function investigate(reader:Reader,q:string,memory:SessionWorkingCo
  if(/电机.*响应/.test(q)&&!keys.length)keys.push(5,6);
  const hint=q.match(/[a-z]+(?:-[a-z]+)*-?\d{3,}[a-z\d-]*|[\u4e00-\u9fa5]{1,6}-\d{5,}/i)?.[0];
  if(/删除|修改|下发|处置|忽略|误报|处理报警|处理告警|消警|导出|报告|冻结帧|故障码|0x[\da-f]+|充电记录/i.test(q))return null;
+ if(!hint&&/(?:看哪个|哪个|什么)(?:开度|报文|协议)?信号|信号(?:定义|含义|解释|是什么|怎么读|如何读)|怎么(?:读取|解析)|CAN\s*ID|什么意思|对应什么/i.test(q))return null;
  if(!old&&!hint&&!keys.length&&!uiId&&!memory.lastVehicleId&&!/自主诊断|断档|完整性/.test(q))return null;
  if(!kind&&keys.length&&/查看|看看|查询|分析|换成|\d[:：]\d/.test(q))kind="max";
  if(!kind&&old&&/换成|再看|改成|最长|换到|换为/.test(q))kind=old.kind==="align"?"scan":old.kind;
